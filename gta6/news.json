@@ -1,0 +1,39 @@
+{
+  "updated": "2026-11-29",
+  "items": [
+    {
+      "id": "2026-11-29-rilis",
+      "date": "2026-11-29",
+      "tag": "Aplikasi",
+      "title": "Panduan Leonida sudah aktif",
+      "body": "Ada 91 misi cerita dari 5 chapter, peta rahasia, panduan uang, senjata, dan tips. Tab ini akan terus diisi temuan terbaru dari komunitas."
+    },
+    {
+      "id": "2026-11-29-alien-2314",
+      "date": "2026-11-29",
+      "tag": "Easter egg",
+      "title": "Kode 2314 membuka fasilitas alien bawah tanah",
+      "body": "Pemain melaporkan keypad di pintu masuk sebuah fasilitas riset menerima kode 2314, lalu lift membawa turun ke fasilitas rahasia. Kabarnya terkait penculikan alien di Port Gellhorn jam 2 sampai 3 pagi.",
+      "src": "Quero Bolsa",
+      "status": "Laporan pemain"
+    },
+    {
+      "id": "2026-11-29-telur",
+      "date": "2026-11-29",
+      "tag": "Easter egg",
+      "title": "Telur di puncak menara radio",
+      "body": "Setelah memanjat menara radio tertinggi di South Feistdale County, pemain menemukan sarang berisi telur warna-warni. Melemparnya ke bawah memicu cutscene telur mengenai kaca mobil.",
+      "src": "IBTimes",
+      "status": "Laporan pemain"
+    },
+    {
+      "id": "2026-11-29-uang-batas",
+      "date": "2026-11-29",
+      "tag": "Uang",
+      "title": "Batas uang tunai $20.000",
+      "body": "Uang tunai di saku dibatasi $20.000. Sisanya harus masuk BuckMe, dan hanya saldo BuckMe yang aman saat mati atau tertangkap.",
+      "src": "AlcastHQ",
+      "status": "Terkonfirmasi"
+    }
+  ]
+}
