@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e5560">
+<title>Panduan Leonida</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Panduan Leonida — fan guide GTA 6. Desain original, tidak memakai aset Rockstar.
+   Warna: laut teal, pasir, koral matahari terbenam. Huruf: Anton + Figtree. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4ede2,#0c1d22);--panel:light-dark(#fffaf2,#132a31);--ink:light-dark(#10282e,#eef3f1);
+--soft:light-dark(#5a6b6c,#9fb5b4);--sea:light-dark(#0e5560,#5cc6c4);--sun:light-dark(#d9482b,#ff7a59);
+--line:light-dark(#e2d6c4,#244048);--done:light-dark(#e3f0ec,#163a37);--warn:light-dark(#fff0e0,#2c2219);
+--water:light-dark(#0e5560,#0a3a42);--land:light-dark(#efe2c8,#2a4a45);--land2:light-dark(#dcc9a6,#24403c);
+--harta:#e8a317;--rahasia:#8b5cf6;--tips:#1f9d73;--uang:#d9482b;--senjata:#3b82f6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--sea);color:#f6fbfa;padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px) 14px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;right:-70px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#ffb36b 0,#ff7a59 45%,transparent 70%);opacity:.4}
+header h1{font:400 30px/1.05 Anton,Impact,sans-serif;margin:0;position:relative;z-index:1}
+header p{margin:2px 0 0;opacity:.85;font-size:14px;position:relative;z-index:1}
+main{max-width:860px;margin:0 auto;padding:16px max(4vw,14px) 30px}
+h2{font:400 26px/1.1 Anton,sans-serif;margin:6px 0 10px}
+h3{font:400 20px Anton,sans-serif;margin:22px 0 8px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{all:unset;cursor:pointer;display:grid;justify-items:center;gap:2px;padding:8px 2px;font:600 12px Figtree,sans-serif;color:var(--soft);min-height:56px;position:relative}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button[aria-selected=true]{color:var(--sun)}
+nav.tabs button:focus-visible{outline:3px solid var(--sun);outline-offset:-3px}
+.badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--sun);color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 5px}
+button.b{font:600 15px Figtree,sans-serif;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button.b[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.scroll .b{flex:none}
+input[type=search]{flex:1 1 220px;font:16px Figtree,sans-serif;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.warn{background:var(--warn);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:10px 0}
+.warn b.h{color:var(--sun);display:block;margin-bottom:4px}
+.warn ul,.card ul{margin:4px 0;padding-left:18px}.warn li,.card li{margin:3px 0}
+.prog{display:flex;align-items:center;gap:12px;margin:8px 0}
+.bar{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sun);border-radius:5px}
+.list{display:grid;gap:8px}
+.m{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:48px 1fr;overflow:hidden}
+.m.done{background:var(--done)}
+.chk{display:grid;place-items:center;border-right:2px dashed var(--line)}
+.chk input{width:24px;height:24px;accent-color:var(--sea)}
+details{padding:8px 12px}
+summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:40px}
+summary::-webkit-details-marker{display:none}
+.no{font:400 17px Anton,sans-serif;color:var(--sun);min-width:2ch}
+.nm{font-weight:700}
+.m.done .nm{text-decoration:line-through;text-decoration-color:var(--soft)}
+.hid{filter:blur(6px);user-select:none}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
+.tag.l{border-color:var(--sun);color:var(--sun)}
+.tag.w{background:var(--sun);color:#fff;border-color:var(--sun)}
+.tag.ok{border-color:var(--tips);color:var(--tips)}
+.body p{margin:4px 0}
+.tog{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--soft);min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--sun)}
+.mapbox{background:var(--water);border-radius:20px;overflow:hidden;position:relative}
+.mapbox svg{display:block;width:100%;height:auto;max-height:70vh}
+.rl{font:400 13px Anton,sans-serif;letter-spacing:.04em;fill:light-dark(#6b5a3e,#9fc2bb);text-transform:uppercase}
+.pin{cursor:pointer}.pin .h{fill:transparent}.pin .p{stroke:#fff;stroke-width:2.5}
+.pin.sel .p{stroke:var(--ink);stroke-width:3.5}.pin.f .p{opacity:.45}
+.note{position:absolute;left:12px;right:12px;bottom:8px;color:#e5f3f1;font-size:12px;pointer-events:none}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid #fff;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.it{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.it:focus-visible{outline:3px solid var(--sun)}
+.it b{display:block;line-height:1.3}.it small{color:var(--soft)}
+.it.done b{text-decoration:line-through}
+.mt{display:grid;gap:8px}
+.mt .card h4{margin:0 0 2px;font-size:17px}
+.kv{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft)}
+td.r{white-space:nowrap;text-align:right}
+ol.steps{margin:0;padding-left:20px}ol.steps li{margin:4px 0}
+.news{display:grid;gap:10px}
+.news .card.new{border-color:var(--sun);box-shadow:0 0 0 2px color-mix(in srgb,var(--sun) 25%,transparent)}
+.news time{color:var(--soft);font-size:13px}
+.news h4{margin:4px 0;font-size:18px;line-height:1.25}
+.empty{color:var(--soft);text-align:center;padding:20px}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:16px;padding:14px 16px;z-index:9;display:none;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast.on{display:flex}
+.toast b{display:block}
+.toast button{background:var(--sun);color:#fff;border:0;border-radius:10px;min-height:40px;padding:0 12px;font:700 14px Figtree,sans-serif;cursor:pointer;flex:none}
+.toast .x{background:transparent;color:var(--bg);font-size:20px;padding:0 6px}
+.foot{color:var(--soft);font-size:13px;margin-top:24px}
+@media(max-width:600px){table.stack thead{display:none}table.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.stack td{border:0;padding:2px 10px}td.r{text-align:left}}
+@media(prefers-reduced-motion:no-preference){.toast.on{animation:up .3s ease}@keyframes up{from{transform:translateY(20px);opacity:0}}}
+</style>
+</head>
+<body>
+<header><h1>Panduan Leonida</h1><p id="hsub">Panduan fan GTA 6 · misi, peta, uang, senjata</p></header>
+<main id="view"></main>
+
+<div class="toast" id="toast" role="status"><div style="flex:1"><b id="tt"></b><span id="ts" style="font-size:14px;opacity:.85"></span></div><button id="tgo">Lihat</button><button class="x" id="tx" aria-label="Tutup">×</button></div>
+
+<nav class="tabs" role="tablist" id="tabs"></nav>
+
+<script src="data.js"></script>
+<script>
+{
+const G=window.G6;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const K='leonida-v1';
+let S={done:{},open:{},found:{},seen:{},ch:'c1',tab:'baru',spoil:true,cat:'all'};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+let NEWS=[],newIds=[],mapSel=null,Q='';
+const IC={
+ baru:'<path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ misi:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4" fill="none" stroke="currentColor" stroke-width="2"/>',
+ peta:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ uang:'<rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>',
+ senjata:'<path d="M3 9h14l2-2h2v5h-6l-2 3h-3l1-3H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ tips:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3 11v2h6v-2a6 6 0 0 0-3-11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'};
+const TABS=[['baru','Baru'],['misi','Misi'],['peta','Peta'],['uang','Uang'],['senjata','Senjata'],['tips','Tips']];
+const CAT={harta:['Harta karun','var(--harta)'],rahasia:['Easter egg','var(--rahasia)'],uang:['Uang','var(--uang)'],senjata:['Senjata','var(--senjata)'],tips:['Tips','var(--tips)']};
+const allMissions=()=>G.chapters.flatMap(c=>c.m.map((m,i)=>({c,i,id:c.id+'-'+i})));
+
+function tabs(){
+  $('#tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${S.tab===k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${n}${k==='baru'&&newIds.length?`<span class="badge">${newIds.length}</span>`:''}</button>`).join('');
+}
+function go(t){S.tab=t;save();tabs();render();window.scrollTo(0,0)}
+
+/* ---------- BARU ---------- */
+function vBaru(){
+  const items=NEWS.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return `<h2>Yang baru dari komunitas</h2>
+  <p style="color:var(--soft);margin-top:0">Temuan, trik, dan update terbaru. Diperbarui berkala, buka aplikasi untuk mengecek.</p>
+  <div class="news">${items.length?items.map(n=>`<article class="card${newIds.includes(n.id)?' new':''}">
+   <div class="kv"><span class="tag">${esc(n.tag)}</span>${n.status?`<span class="tag ${n.status==='Terkonfirmasi'?'ok':'l'}">${esc(n.status)}</span>`:''}${newIds.includes(n.id)?'<span class="tag w">Baru</span>':''}</div>
+   <h4>${esc(n.title)}</h4><time>${esc(fmtDate(n.date))}</time><p style="margin:6px 0">${esc(n.body)}</p>
+   ${n.src?`<small style="color:var(--soft)">Sumber: ${/^https?:\/\//.test(n.url||'')?`<a href="${esc(n.url)}" style="color:var(--sea)">${esc(n.src)}</a>`:esc(n.src)}</small>`:''}
+  </article>`).join(''):'<p class="empty">Belum ada kabar. Coba lagi saat online.</p>'}</div>`;
+}
+function fmtDate(d){try{return new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}catch(e){return d}}
+
+/* ---------- MISI ---------- */
+function vMisi(){
+  const c=G.chapters.find(x=>x.id===S.ch)||G.chapters[0];
+  const all=allMissions(),doneAll=all.filter(x=>S.done[x.id]).length;
+  const done=c.m.filter((_,i)=>S.done[c.id+'-'+i]).length;
+  const first=c.m.findIndex((_,i)=>!S.done[c.id+'-'+i]);
+  const q=Q.toLowerCase();
+  const rows=c.m.map((m,i)=>{
+    const id=c.id+'-'+i,d=!!S.done[id],[n,ch,o,t=[],w]=m;
+    if(q&&!(n+' '+ch+' '+o).toLowerCase().includes(q))return '';
+    const hide=S.spoil&&!d&&i>first&&first>=0;
+    return `<div class="m${d?' done':''}"><label class="chk"><input type="checkbox" data-m="${id}" ${d?'checked':''} aria-label="Tandai ${esc(n)} selesai"></label>
+    <details data-o="${id}" ${S.open[id]?'open':''}><summary><span class="no">${c.id==='c1'?(i===0?'P':i):i+1}</span><span class="nm ${hide?'hid':''}">${esc(n)}</span>${ch?`<span class="tag ${ch==='Lucia'?'l':''}">${esc(ch)}</span>`:''}${w?`<span class="tag w">${esc(w)}</span>`:''}</summary>
+    <div class="body"><p><b style="color:var(--sea)">Tujuan:</b> ${esc(o)}</p>${t.length?`<ul>${t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div></details></div>`}).join('');
+  return `<h2>Misi cerita</h2>
+  <div class="prog"><div class="bar"><i style="width:${Math.round(doneAll/all.length*100)}%"></i></div><b>${doneAll}/${all.length}</b></div>
+  <div class="scroll" role="group" aria-label="Pilih chapter">${G.chapters.map(x=>{const dn=x.m.filter((_,i)=>S.done[x.id+'-'+i]).length;return `<button class="b" data-ch="${x.id}" aria-pressed="${x.id===c.id}">${esc(x.n)} · ${dn}/${x.m.length}</button>`}).join('')}</div>
+  <h3 style="margin-top:14px">${esc(c.t)} <small style="font:600 14px Figtree;color:var(--soft)">· ${esc(c.area)} · ${done}/${c.m.length}</small></h3>
+  <div class="warn"><b class="h">Sebelum mulai chapter ini</b><ul>${c.warn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+  <div class="row"><input type="search" id="q" placeholder="Cari misi atau tokoh…" value="${esc(Q)}" aria-label="Cari misi"></div>
+  <label class="tog"><input type="checkbox" id="spoil" ${S.spoil?'checked':''}> Bebas spoiler (nama misi berikutnya diburamkan)</label>
+  <div class="list">${rows||'<p class="empty">Tidak ada misi yang cocok.</p>'}</div>
+  <h3>Opsional dan bisa terlewat</h3>
+  <div class="list">${c.opt.map(([n,d],i)=>{const id=c.id+'-o'+i,dn=!!S.done[id];return `<div class="m${dn?' done':''}"><label class="chk"><input type="checkbox" data-m="${id}" ${dn?'checked':''} aria-label="Tandai ${esc(n)} selesai"></label><div style="padding:10px 12px"><span class="nm">${esc(n)}</span><div style="color:var(--soft);font-size:15px">${esc(d)}</div></div></div>`}).join('')}</div>`;
+}
+
+/* ---------- PETA ---------- */
+function vPeta(){
+  const f=i=>S.cat==='all'||i.k===S.cat;
+  const cnt=k=>G.map.concat(G.nomap).filter(i=>k==='all'||i.k===k).length;
+  const pins=G.map.filter(f).map(i=>`<g class="pin${mapSel===i.id?' sel':''}${S.found[i.id]?' f':''}" data-p="${i.id}" tabindex="0" role="button" aria-label="${esc(i.n)}"><circle class="h" cx="${i.x}" cy="${i.y}" r="16"/><circle class="p" cx="${i.x}" cy="${i.y}" r="8" fill="${CAT[i.k][1]}"/></g>`).join('');
+  const sel=G.map.concat(G.nomap).find(i=>i.id===mapSel);
+  const card=i=>`<button class="it${S.found[i.id]?' done':''}" data-p="${i.id}"><span class="dot" style="background:${CAT[i.k][1]};margin-top:5px"></span><span><b>${esc(i.n)}</b><small>${esc(i.r)} · ${i.s?'Terkonfirmasi':'Laporan pemain'}</small></span></button>`;
+  return `<h2>Peta rahasia</h2>
+  <div class="scroll" role="group" aria-label="Kategori">${[['all','Semua','']].concat(Object.entries(CAT).map(([k,v])=>[k,v[0],v[1]])).map(([k,n,c])=>`<button class="b" data-cat="${k}" aria-pressed="${S.cat===k}">${c?`<span class="dot" style="background:${c}"></span>`:''}${n} (${cnt(k)})</button>`).join('')}</div>
+  <div class="mapbox" style="margin-top:10px"><svg viewBox="0 0 420 520" role="img" aria-label="Peta skematik Leonida">
+   <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--land)"/><stop offset="1" stop-color="var(--land2)"/></linearGradient></defs>
+   <path d="M40 34 L372 30 L380 110 L388 200 L382 290 L364 360 L338 410 L300 432 L262 424 L226 392 L190 350 L150 300 L118 250 L96 200 L70 150 L46 100 Z" fill="url(#lg)" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
+   <path d="M40 34 L372 30 L374 72 Q300 92 220 86 Q130 82 44 92 Z" fill="rgba(31,157,115,.22)"/>
+   <path d="M150 300 L190 350 L226 392 L262 424 L280 380 L250 330 L210 300 Z" fill="rgba(31,157,115,.18)"/>
+   <ellipse cx="236" cy="236" rx="38" ry="30" fill="var(--water)" stroke="rgba(255,255,255,.3)"/>
+   <g fill="url(#lg)" stroke="rgba(255,255,255,.35)"><ellipse cx="290" cy="452" rx="16" ry="7"/><ellipse cx="258" cy="466" rx="18" ry="7"/><ellipse cx="222" cy="476" rx="16" ry="6"/><ellipse cx="188" cy="482" rx="14" ry="6"/><ellipse cx="156" cy="486" rx="12" ry="5"/><ellipse cx="128" cy="488" rx="9" ry="4"/></g>
+   <text class="rl" x="206" y="62" text-anchor="middle">Mount Kalaga</text><text class="rl" x="92" y="146">Port Gellhorn</text><text class="rl" x="300" y="150" text-anchor="middle">Leonard County</text><text class="rl" x="236" y="290" text-anchor="middle">Ambrosia</text><text class="rl" x="196" y="246" text-anchor="end">Lake Leonida</text><text class="rl" x="200" y="370" text-anchor="middle">Grassrivers</text><text class="rl" x="348" y="310" text-anchor="end">Vice City</text><text class="rl" x="208" y="506" text-anchor="middle">Leonida Keys</text>
+   ${pins}</svg><p class="note">Peta skematik buatan sendiri. Pin menunjukkan wilayah, bukan koordinat persis.</p></div>
+  <section class="card" id="pd" style="margin-top:10px">${sel?`<div class="kv"><span class="tag w" style="background:${CAT[sel.k][1]};border-color:transparent">${CAT[sel.k][0]}</span><span class="tag ${sel.s?'ok':'l'}">${sel.s?'Terkonfirmasi':'Laporan pemain'}</span><span class="tag">${esc(sel.r)}</span></div><h4 style="margin:6px 0;font-size:19px">${esc(sel.n)}</h4><p style="margin:4px 0">${esc(sel.d)}</p>${(sel.t||[]).length?`<ul>${sel.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<label class="tog" style="color:var(--ink)"><input type="checkbox" id="fc" ${S.found[sel.id]?'checked':''}> Sudah saya temukan</label>`:'<p style="margin:0;color:var(--soft)">Ketuk pin atau kartu untuk melihat petunjuk.</p>'}</section>
+  <h3>Di peta</h3><div class="grid">${G.map.filter(f).map(card).join('')||'<p class="empty">Kosong.</p>'}</div>
+  <h3>Belum ada lokasi pasti</h3><div class="grid">${G.nomap.filter(f).map(card).join('')||'<p class="empty">Kosong.</p>'}</div>`;
+}
+
+/* ---------- UANG ---------- */
+function vUang(){
+  const M=G.money;
+  return `<h2>Panduan uang</h2>
+  <div class="warn"><b class="h">Cara kerja uang</b><ul>${M.rules.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+  <h3>Urutan yang disarankan</h3><div class="card"><ol class="steps">${M.order.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>
+  <h3>Semua cara cari uang</h3>
+  <div class="mt">${M.methods.map(m=>`<div class="card"><h4>${esc(m.n)}</h4><div class="kv"><span class="tag">${esc(m.when)}</span><span class="tag ok">${esc(m.pay)}</span><span class="tag l">Risiko: ${esc(m.risk)}</span></div><p style="margin:4px 0">${esc(m.d)}</p></div>`).join('')}</div>`;
+}
+
+/* ---------- SENJATA ---------- */
+function vSenjata(){
+  const W=G.weapons;
+  return `<h2>Panduan senjata</h2>
+  <div class="warn"><b class="h">Aturan penting</b><ul>${W.rules.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+  <h3>Yang dibeli lebih dulu</h3><div class="card"><ol class="steps">${W.buy.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>
+  <h3>Terbaik per kelas</h3>
+  <table class="stack"><thead><tr><th>Kelas</th><th>Senjata</th><th>Harga</th><th>Tempat beli</th></tr></thead><tbody>
+  ${W.best.map(([k,n,p,w,d])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(n)}${d?`<br><small style="color:var(--soft)">${esc(d)}</small>`:''}</td><td class="r">${esc(p)}</td><td>${esc(w)}</td></tr>`).join('')}</tbody></table>
+  <h3>Ammu-Nation Expanded</h3><div class="card"><p style="margin:0 0 4px;color:var(--soft)">Hanya toko Expanded yang menjual sniper, machine gun, peluncur, dan amunisinya.</p><ul>${W.stores.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+}
+
+/* ---------- TIPS ---------- */
+function vTips(){
+  const g=[...new Set(G.tips.map(t=>t.g))];
+  return `<h2>Tips yang tidak dijelaskan game</h2>${g.map(x=>`<h3>${esc(x)}</h3><div class="mt">${G.tips.filter(t=>t.g===x).map(t=>`<div class="card"><h4>${esc(t.n)}</h4><p style="margin:4px 0">${esc(t.d)}</p></div>`).join('')}</div>`).join('')}
+  <div class="foot"><p>Panduan fan, tidak berafiliasi dengan Rockstar Games. Isi disusun ulang dari panduan VGC, KeenGamer, TechNerdiness, AlcastHQ, MetaForge, GTABoom, MeowDB, Quero Bolsa, IBTimes, dan PowerPyx. Label "Laporan pemain" artinya temuan komunitas yang belum dipastikan.</p><button class="b" id="reset">Reset semua progres</button></div>`;
+}
+
+function render(){
+  const v={baru:vBaru,misi:vMisi,peta:vPeta,uang:vUang,senjata:vSenjata,tips:vTips}[S.tab]||vBaru;
+  $('#view').innerHTML=v();
+  if(S.tab==='baru'&&newIds.length){newIds.forEach(id=>S.seen[id]=1);save();setTimeout(()=>{newIds=[];tabs()},4000)}
+}
+
+/* ---------- events ---------- */
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)go(b.dataset.t)});
+document.addEventListener('click',e=>{
+  const ch=e.target.closest('[data-ch]');if(ch){S.ch=ch.dataset.ch;Q='';save();render();return}
+  const ca=e.target.closest('[data-cat]');if(ca){S.cat=ca.dataset.cat;save();render();return}
+  const p=e.target.closest('[data-p]');if(p){mapSel=p.dataset.p;render();$('#pd').scrollIntoView({block:'nearest'});return}
+  if(e.target.id==='reset'){if(e.target.dataset.c){S.done={};S.found={};S.open={};save();render()}else{e.target.dataset.c=1;e.target.textContent='Ketuk lagi untuk yakin'}}
+});
+document.addEventListener('keydown',e=>{const p=e.target.closest&&e.target.closest('.pin');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();mapSel=p.dataset.p;render()}});
+document.addEventListener('change',e=>{
+  const m=e.target.dataset&&e.target.dataset.m;
+  if(m){if(e.target.checked)S.done[m]=1;else delete S.done[m];save();const y=scrollY;render();scrollTo(0,y);return}
+  if(e.target.id==='spoil'){S.spoil=e.target.checked;save();render()}
+  if(e.target.id==='fc'){if(e.target.checked)S.found[mapSel]=1;else delete S.found[mapSel];save();const y=scrollY;render();scrollTo(0,y)}
+});
+document.addEventListener('toggle',e=>{const o=e.target.dataset&&e.target.dataset.o;if(o){if(e.target.open){S.open[o]=1;e.target.querySelector('.hid')?.classList.remove('hid')}else delete S.open[o];save()}},true);
+document.addEventListener('input',e=>{if(e.target.id==='q'){Q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(pos,pos)}});
+$('#tx').addEventListener('click',()=>$('#toast').classList.remove('on'));
+$('#tgo').addEventListener('click',()=>{$('#toast').classList.remove('on');go('baru')});
+
+/* ---------- kabar terbaru ---------- */
+async function loadNews(){
+  let data=null;
+  try{const r=await fetch('news.json?t='+Date.now(),{cache:'no-store'});if(r.ok){data=await r.json();try{localStorage.setItem(K+'-news',JSON.stringify(data))}catch(e){}}}catch(e){}
+  if(!data){try{data=JSON.parse(localStorage.getItem(K+'-news')||'null')}catch(e){}}
+  NEWS=(data&&Array.isArray(data.items))?data.items.filter(n=>n&&n.id&&n.title):[];
+  const first=!Object.keys(S.seen).length&&!localStorage.getItem(K+'-opened');
+  newIds=NEWS.filter(n=>!S.seen[n.id]).map(n=>n.id);
+  try{localStorage.setItem(K+'-opened','1')}catch(e){}
+  if(data&&data.updated)$('#hsub').textContent='Panduan fan GTA 6 · kabar terakhir '+fmtDate(data.updated);
+  tabs();
+  if(newIds.length&&S.tab!=='baru'){
+    const top=NEWS.find(n=>n.id===newIds[0]);
+    $('#tt').textContent=first?'Selamat datang di Panduan Leonida':newIds.length+' temuan baru dari komunitas';
+    $('#ts').textContent=top?top.title:'';
+    $('#toast').classList.add('on');
+    try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+  }
+  if(S.tab==='baru')render();
+}
+tabs();render();loadNews();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadNews()});
+}
+</script>
+</body>
+</html>
