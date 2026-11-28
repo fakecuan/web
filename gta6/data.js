@@ -177,6 +177,20 @@ weapons:{
  stores:['Woodhatch (Capri)','Big Shots (Hamlet)','Black Eagle (barat laut Vice City)','Phil\'s Ammu-Nation (Vice City)','Iron & Oak (Vice City)','Prestige Firearms (Vice City)']
 },
 
+goals:[
+ {id:'g-kenton',n:'Selesaikan 7 set harta karun Kenton',d:'Trofi "This Was No Boat Accident". Dibuka setelah Island Dreams.',ch:'c1'},
+ {id:'g-bank',n:'Simpan $5.000 di Family Savings sebelum Tourist Trap',d:'Uang di saku hilang di misi itu.',ch:'c1'},
+ {id:'g-15k',n:'Kumpulkan $15.000 sebelum Checking Out',d:'Motel hilang sebagai rumah setelah misi itu.',ch:'c2'},
+ {id:'g-billy',n:'Rangkaian Billy (Thrillbillies, Twist Wrist, Smash, Grab)',d:'Opsional di Chapter 2.',ch:'c2'},
+ {id:'g-yago',n:'Race Against Yago',d:'Bisa terlewat di Chapter 3. Kerjakan saat ikon jam pasir muncul.',ch:'c3'},
+ {id:'g-shayna',n:'This Is a Free Call From… (Shayna)',d:'Bisa terlewat di Chapter 4, dimainkan sebagai Lucia.',ch:'c4'},
+ {id:'g-vault',n:"That's Where The Money Is…",d:'Membuka perampokan brankas bank besar. Penting untuk 100%.',ch:'c4'},
+ {id:'g-wellarmed',n:'Tantangan Well Armed',d:'Beli tiga sidearm dan tiga longarm di Ammu-Nation.',ch:''},
+ {id:'g-50senjata',n:'Koleksi 50 dari 66 senjata standar',d:'Syarat 100% di menu progres.',ch:''},
+ {id:'g-sf',n:'Strangers & Freaks',d:'Jangan lewatkan misi opsionalnya, karena trofinya bisa hilang. Kontak muncul setelah beberapa jam bermain.',ch:''},
+ {id:'g-save',n:'Save manual di awal dan akhir setiap chapter',d:'Tidak ada replay misi.',ch:''}
+],
+
 tips:[
  {g:'Dasar',n:'Siang dan malam jauh lebih panjang',d:'Beberapa toko tutup malam hari dan respons polisi berubah setelah gelap. Cek jam di ponsel. Tidur di safehouse untuk melewati malam.'},
  {g:'Dasar',n:'Gedung mana yang bisa dimasuki',d:'Di peta dunia, gedung biru gelap punya interior dan gedung biru muda tidak. Di dekat gedung, minimap menandai pintu yang bisa dimasuki dengan garis putih.'},
