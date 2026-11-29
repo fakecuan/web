@@ -2612,7 +2612,7 @@ refresh();
 
 <script id="ds-rollie">
 (()=>{
- const PRICE=50000; // harga per pasang; 0 = dikonfirmasi admin
+ const PRICE=50000; // harga per pcs (1 sepatu); 0 = dikonfirmasi admin
  const money=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
  const wrap=document.getElementById("rollieWrap"),frame=document.getElementById("rollieFrame");
  const tell=(type,text)=>{try{frame.contentWindow.postMessage({type,text},"*")}catch(e){}};
@@ -2629,7 +2629,7 @@ refresh();
   const rc=frame.contentWindow&&frame.contentWindow.rollieCharm;
   if(!rc||!(rc.ready&&rc.ready()))throw new Error("model masih dimuat, tunggu sebentar");
   const o=rc.order;
-  const lines=[`1. ${o.nama?"Nama timbul: "+o.nama:"Polos (tanpa nama)"}\n   Warna sepatu: ${o.warnaSepatu}\n   Roda putih, velg hitam, frame & baut hitam\n   Isi: sepasang (kiri + kanan)\n   ${PRICE?"1 pasang — "+money(PRICE):"Harga: konfirmasi admin"}`];
+  const lines=[`1. ${o.nama?"Nama timbul: "+o.nama:"Polos (tanpa nama)"}\n   Warna sepatu: ${o.warnaSepatu}\n   Model: ${o.kaki}\n   Roda putih, velg hitam, frame & baut hitam\n   ${PRICE?"1 pcs — "+money(PRICE):"Harga: konfirmasi admin"}`];
   if(window.__dsCart.items.some(x=>x.sig==="ROLLIE CHARM|"+lines.join("\n")))return {dup:true};
   tell("ds-rollie-status","Menyiapkan file 3MF…");
   const {blob,filename}=await rc.buildProduction();

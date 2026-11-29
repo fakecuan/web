@@ -116,13 +116,13 @@ button:disabled{opacity:.55;cursor:wait}
     </div>
     <div class="order" id="orderBox" hidden>
       <h2>Pesan</h2>
-      <p class="price"><span>Sepasang (kiri + kanan)</span><strong id="priceTxt">Harga dikonfirmasi admin</strong></p>
+      <p class="price"><span>Per pcs (1 sepatu)</span><strong id="priceTxt">Harga dikonfirmasi admin</strong></p>
       <div class="acts">
         <button type="button" id="cartBtn">🛒 Masukkan Keranjang</button>
         <button type="button" class="main" id="checkoutBtn">Lanjut Checkout</button>
       </div>
       <p id="ordStat" aria-live="polite"></p>
-      <p class="note">File cetak sepatu kiri dan kanan dibuat otomatis dan ikut terkirim ke admin saat checkout. Data pelanggan diisi di keranjang.</p>
+      <p class="note">File cetak sepatu yang dipilih dibuat otomatis dan ikut terkirim ke admin saat checkout. Data pelanggan diisi di keranjang.</p>
     </div>
   </section>
 </main>
@@ -268,24 +268,23 @@ async function buildProduction() {
     const raw = (k) => { const r = core.rawMesh(k); return { v: r.v, f: r.f }; };
     const C = (id) => ({ color: sel[id], colorName: cname(sel[id]) });
     const items = [];
-    for (const [f, nm, x] of [["R", "Sepatu kanan", 8], ["L", "Sepatu kiri", 100]]) {
+    for (const [f, nm, x] of [["R", "Sepatu kanan", 8], ["L", "Sepatu kiri", 100]].filter((q) => q[0] === foot)) {
       const e = core.embossShoe(shape ? shape.cs : null, f); const m = e.merge();
       items.push({ name: nm, ...C("shoe"), mesh: core.meshOf(m), x, y: 220 });
     }
-    items.push({ name: "Frame kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
+    items.push(foot === "R" ? { name: "Frame kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 } : { name: "Frame kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
     for (let i = 0; i < 4; i++) {
       items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 90 });
-      items.push({ name: `Roda utuh ${i + 1}`, ...C("wheel"), mesh: raw("RodaUtuh"), x: 150 + (i % 2) * 31, y: 122 + (i >> 1) * 32 });
       items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
     }
     const blob = await core.build3MF(items);
     const tag = $("tSide").value.trim().slice(0, 6) || "POLOS";
-    const filename = `ROLLIE-CHARM_${tag.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}.3mf`;
+    const filename = `ROLLIE-CHARM_${tag.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}_${foot === "L" ? "KIRI" : "KANAN"}.3mf`;
     return { blob, filename };
   }
 }
 // Dipakai sistem order: window.rollieCharm.buildProduction() -> { blob, filename } (3MF satu plate, kanan + kiri)
-window.rollieCharm = { buildProduction, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe) }; } };
+window.rollieCharm = { buildProduction, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
 boot().catch((e) => { $("status").textContent = "Gagal memuat model: " + e.message; });
 // ---------- dalam katalog Divalicious: keranjang & checkout lewat halaman induk ----------
 const embedded = window.parent && window.parent !== window;
