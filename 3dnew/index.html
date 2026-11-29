@@ -396,7 +396,7 @@ main .panel .multi-order-head{grid-template-columns:1fr minmax(96px,136px) 34px}
 .ds-cart-more{width:100%;margin:6px 0 4px}
 .ds-cart-sub{margin:16px 0 10px;font-size:15px}
 .ds-cart-sheet .btn.main{margin-top:12px}
-#dsCartNext[hidden],#dsCartCheckout[hidden]{display:none}
+#dsCartNext[hidden],#dsCartCheckout[hidden],#dsCartRetry[hidden]{display:none}
 .ds-cart-sheet .btn.main:disabled{opacity:.5;cursor:not-allowed}
 body.ds-cart-open{overflow:hidden}
 #dlS{display:none!important}
@@ -768,6 +768,7 @@ body.ds-pen-holder-open #penHolderEditor{
   <button class="btn main" type="button" id="dsSendWhatsApp">Pesan lewat WhatsApp</button>
   </div>
   <p class="sum" id="dsCartStatus" aria-live="polite"></p>
+  <button type="button" class="btn ds-cart-more" id="dsCartRetry" hidden>↻ Kirim ulang ke admin</button>
  </div>
 </div>
 
@@ -2539,34 +2540,54 @@ refresh();
   return `HALO DIVALICIOUS, SAYA INGIN ORDER ${head}\n\nDATA PELANGGAN\nNama: ${customer.name}\nTelepon: ${customer.phone}\nAlamat: ${customer.address}\n\nDAFTAR PESANAN\n\n${blocks.join("\n\n")}\n\nTOTAL PESANAN: ${money(sum())}\nBelum termasuk biaya kirim.\n\n✅ *File desain pesanan sudah kami terima.*\n\nMohon konfirmasi pesanan.`;
  };
 
+ // kirim tiap produk ke admin; yang berhasil dikeluarkan dari keranjang, yang gagal tetap tersimpan
+ let lastCustomer=null;
+ const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error("waktu habis")),ms))]);
+ const submitAll=async customer=>{
+  const {submitDsOrder}=await withTimeout(import("../form/orders-db.js?v=15"),30000);
+  const safe=C().safeName(customer.name),list=items.slice(),n=list.length,failed=[];
+  for(let i=0;i<n;i++){const it=list[i];
+   cstat.textContent=`Menyimpan pesanan ${i+1} dari ${n} ke admin…`;
+   try{
+    if(!it.blob)throw new Error("file 3MF tidak ada");
+    const bytes=new Uint8Array(await it.blob.arrayBuffer());
+    const note=(it.note||(n>1?`Keranjang ${i+1}/${n}`:""));it.note=note;
+    await withTimeout(submitDsOrder({customer_name:customer.name,customer_phone:customer.phone,shipping_address:customer.address,product:it.label,size_details:it.lines.join("\n\n"),total:it.total,note},bytes,`${safe}_${it.fileName}`,{strictFile:true}),60000);
+    items=items.filter(x=>x.id!==it.id);await drop(it.id);
+   }catch(err){console.warn("Simpan ke admin gagal",it.label,err);failed.push(`${it.heading}: ${err?.message||err}`);await save(it)}
+  }
+  render();return failed;
+ };
+ const retryBtn=$("dsCartRetry");
+ const report=(failed,waOpened)=>{
+  retryBtn.hidden=!failed.length;
+  cstat.textContent=failed.length
+   ?`${failed.length} produk belum masuk admin (${failed.join("; ")}). Produk itu tetap di keranjang — tekan Kirim ulang ke admin saat sinyal bagus.`
+   :(waOpened?"Semua pesanan dan file 3MF sudah masuk admin, WhatsApp sudah dibuka. Keranjang dikosongkan.":"Semua sisa pesanan dan file 3MF sudah masuk admin.");
+ };
  $("dsSendWhatsApp").addEventListener("click",async()=>{
   const customer={name:$("dsCustomerName").value.trim(),phone:$("dsCustomerPhone").value.trim(),address:$("dsCustomerAddress").value.trim()};
   if(!items.length){cstat.textContent="Keranjang masih kosong.";return}
   if(!customer.name||!customer.phone||!customer.address){cstat.textContent="Lengkapi nama, nomor WhatsApp, dan alamat terlebih dahulu.";return}
-  const msg=buildMessage(customer);
+  const msg=buildMessage(customer);lastCustomer=customer;
   const popup=window.open("about:blank","_blank");
   const btn=$("dsSendWhatsApp");btn.disabled=true;
-  try{
-   cstat.textContent="Menyimpan pesanan…";
-   const safe=C().safeName(customer.name);
-   try{
-    const {submitDsOrder}=await import("../form/orders-db.js?v=14");
-    const job=(async()=>{for(let i=0;i<items.length;i++){const it=items[i];
-     cstat.textContent=`Menyimpan pesanan ${i+1} dari ${items.length}…`;
-     const bytes=it.blob?new Uint8Array(await it.blob.arrayBuffer()):null;
-     await submitDsOrder({customer_name:customer.name,customer_phone:customer.phone,shipping_address:customer.address,product:it.label,size_details:it.lines.join("\n\n"),total:it.total,note:items.length>1?`Keranjang ${i+1}/${items.length}`:""},bytes,`${safe}_${it.fileName}`);
-    }})();
-    await Promise.race([job,new Promise((_,no)=>setTimeout(()=>no(new Error("waktu habis")),45000*Math.max(1,items.length)))]);
-    cstat.textContent="Pesanan tersimpan. Membuka WhatsApp…";
-   }catch(err){console.warn("Simpan ke admin gagal",err);cstat.textContent="Pesanan belum masuk admin ("+(err?.message||err)+"), tetap lanjut ke WhatsApp…"}
-   const waUrl="https://wa.me/"+WA_NUMBER+"?text="+encodeURIComponent(msg);
-   if(popup&&!popup.closed)popup.location.href=waUrl;else window.location.href=waUrl;
-   items=[];await clearAll();render();
-   cstat.textContent="Pesanan sudah diteruskan ke WhatsApp. Keranjang dikosongkan.";
-  }catch(e){
-   if(popup&&!popup.closed)popup.close();
-   cstat.textContent="Pesanan belum terkirim: "+(e?.message||e);
-  }finally{btn.disabled=!items.length}
+  let failed=[];
+  try{failed=await submitAll(customer)}
+  catch(err){failed=items.map(it=>`${it.heading}: ${err?.message||err}`)}
+  const waUrl="https://wa.me/"+WA_NUMBER+"?text="+encodeURIComponent(msg);
+  if(popup&&!popup.closed)popup.location.href=waUrl;else window.open(waUrl,"_blank")||(window.location.href=waUrl);
+  report(failed,true);
+  btn.disabled=!items.length;
+  if(failed.length){$("dsCartCheckout").hidden=false}
+ });
+ retryBtn.addEventListener("click",async()=>{
+  const c=lastCustomer||{name:$("dsCustomerName").value.trim(),phone:$("dsCustomerPhone").value.trim(),address:$("dsCustomerAddress").value.trim()};
+  if(!c.name||!c.phone||!c.address){cstat.textContent="Lengkapi data pelanggan dulu.";return}
+  retryBtn.disabled=true;
+  let failed=[];
+  try{failed=await submitAll(c)}catch(err){failed=items.map(it=>`${it.heading}: ${err?.message||err}`)}
+  retryBtn.disabled=false;report(failed,false);
  });
 
  render();load();

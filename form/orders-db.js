@@ -72,7 +72,7 @@ export async function submitOrder(data,images=[]){
 // field terenkripsi app:'ds'. File 3MF dipecah jadi potongan base64 di dvaOrderImages/<id>_f<n>.
 const CHUNK=600000;
 const bytesToB64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
-export async function submitDsOrder(data,fileBytes,fileName){
+export async function submitDsOrder(data,fileBytes,fileName,opts={}){
   await ready();
   const ref=doc(collection(db,COLLECTION));
   const d={...data,app:'ds'};
@@ -81,7 +81,7 @@ export async function submitDsOrder(data,fileBytes,fileName){
     try{
       for(let i=0;i<n;i++)await setDoc(doc(db,IMAGES,ref.id+'_f'+i),{full:bytesToB64(fileBytes.subarray(i*CHUNK,(i+1)*CHUNK))});
       d.file={name:fileName||'pesanan.3mf',size:fileBytes.length,chunks:n};
-    }catch(e){d.file={name:fileName||'pesanan.3mf',size:fileBytes.length,error:String(e&&e.message||e)}}
+    }catch(e){if(opts&&opts.strictFile)throw new Error('file 3MF gagal diunggah: '+(e&&e.message||e));d.file={name:fileName||'pesanan.3mf',size:fileBytes.length,error:String(e&&e.message||e)}}
   }
   await setDoc(ref,{v:1,status:'Pending',createdAt:serverTimestamp(),...await seal(d)});
   await notifyAdmin('ds','Order baru Divalicious','Pesanan '+String(data&&data.product||'baru').replace(/_/g,' ')+' masuk'+rupiah(data&&data.total)+'. Buka admin untuk detail.');
