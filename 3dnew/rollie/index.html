@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rollie Charm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: toko Divalicious Studio, ramah dan jelas untuk pembeli
+   IDEA: meja kustom produk, model 3D besar dan panel pilihan di sampingnya
+   PICTURE: sepatu roda 3D yang bisa diputar, warna dan teks berubah langsung
+   COLOUR and TYPE: token warna halaman Divalicious (abu biru, aksen biru), Bricolage Grotesque milik brand
+   LAYOUT: viewer kiri, panel kanan; di HP viewer di atas, panel di bawah */
+:root{--bg:#E3E7ED;--panel:#F6F7F9;--ink:#1B2230;--mute:#5B6475;--line:#C8CED8;--accent:#2F54D6;--onink:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1A1F2A;--panel:#232A37;--ink:#EEF1F6;--mute:#A5AEC0;--line:#3A4354;--accent:#7C98FF;--onink:#14181F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1A1F2A;--panel:#232A37;--ink:#EEF1F6;--mute:#A5AEC0;--line:#3A4354;--accent:#7C98FF;--onink:#14181F;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(4vw,16px) 6px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.08;margin:0;font-weight:800;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;padding:12px max(4vw,16px) 28px;align-items:start}
+.view{position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#cv{display:block;width:100%;height:min(64vh,560px);touch-action:none}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center}
+.vbar button{min-height:40px}
+#status{margin-left:auto;color:var(--mute);font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:18px}
+h2{font-size:18px;margin:0 0 8px;font-weight:600}
+.field{display:grid;gap:6px;margin-bottom:10px}
+.field label{font-size:14px;color:var(--mute)}
+.field input[type=text],.field input:not([type]){font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-transform:uppercase}
+.field small{color:var(--mute);font-size:13px}
+#parts{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.part{display:grid;gap:4px}
+.part label{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--mute);display:flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;border:1px solid var(--line);flex:none}
+.part select{width:100%;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px 8px;background:var(--bg);color:inherit;font:inherit;font-size:16px}
+@media(max-width:380px){#parts{grid-template-columns:repeat(5,minmax(0,1fr))}}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px}
+button.main{background:var(--accent);color:var(--onink);border:0;font-weight:600;min-height:48px;width:100%}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.specs{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:0}
+.specs dt{color:var(--mute)}.specs dd{margin:0}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#msg{font-size:14px;min-height:1.5em;margin:8px 0 0}
+@media(max-width:820px){main{grid-template-columns:1fr}.view{position:static}#cv{height:56vh}}
+
+.seg{display:grid;grid-auto-flow:column;gap:6px}
+.seg button{min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--onink);border-color:var(--accent);font-weight:600}
+.field input[type=range]{min-height:32px;padding:0;text-transform:none}
+.field input[type=file]{font:inherit;font-size:15px;text-transform:none;padding:8px 10px}
+.row{display:flex;align-items:center;gap:8px;font-size:14px}
+.row input{min-height:auto;width:auto}
+.prev{display:block;max-width:100%;max-height:96px;border:1px solid var(--line);border-radius:8px;background:#fff;margin-top:6px}
+.warn{color:#B45309;font-size:13px;margin:4px 0 0}
+.sws{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.sw{aspect-ratio:1;min-height:40px;border-radius:10px;border:1px solid var(--line);cursor:pointer;padding:0;position:relative}
+.sw[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:2px}
+.sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#swName{grid-column:1/-1;font-size:14px;margin:2px 0 0}
+.dd{position:relative}
+.dd>button{width:100%;min-height:44px;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:inherit;font:inherit;font-size:16px;text-align:left;cursor:pointer}
+.dd>button .car{margin-left:auto;color:var(--mute)}
+.dd .dot{width:18px;height:18px;border-radius:4px;border:1px solid #8c8c8c}
+.dd ul{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:300px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.dd li{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:16px}
+.dd li:hover,.dd li[data-on="1"]{background:rgba(47,84,213,.10)}
+.dd li[aria-selected="true"]{font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.two h2{margin-bottom:8px}
+.dd2 select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:inherit;font:inherit;font-size:16px}
+@media(max-width:380px){.two{grid-template-columns:1fr}}
+[hidden]{display:none!important}
+.back{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;min-height:42px;font-weight:600;border-radius:999px;padding:8px 16px}
+.order h2{margin-bottom:6px}
+.price{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;margin:0 0 10px}
+.price strong{font-size:18px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.acts button{min-height:48px;font-weight:600}
+.acts .main{margin:0}
+#ordStat{font-size:14px;min-height:1.5em;margin:8px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <button type="button" class="back" id="backBtn" hidden>← Pilih produk lain</button>
+  <h1>Rollie Charm</h1>
+  <p>Sepatu roda inline mini untuk dimainkan dengan jari. Pilih warna sepatu, lalu tambahkan nama timbul di sisi sepatu.</p>
+</header>
+<main>
+  <section class="view" aria-label="Pratinjau 3D">
+    <canvas id="cv"></canvas>
+    <div class="vbar">
+      <span id="status">Memuat model…</span>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="two">
+      <div>
+        <h2>Warna sepatu</h2>
+        <div class="dd" id="dd"><button type="button" id="ddBtn" aria-haspopup="listbox" aria-expanded="false"><span class="dot" id="ddDot"></span><span id="ddName"></span><span class="car" aria-hidden="true">▾</span></button><ul id="ddList" role="listbox" aria-label="Warna sepatu" hidden></ul></div>
+      </div>
+      <div>
+        <h2>Model sepatu</h2>
+        <div class="dd2"><select id="fSel" aria-label="Model sepatu"><option value="L">Sepatu kiri</option><option value="R" selected>Sepatu kanan</option></select></div>
+      </div>
+    </div>
+    <div>
+      <h2>Nama</h2>
+      <div class="field"><label for="tSide">Nama (maks. 6 huruf)</label><input id="tSide" type="text" maxlength="6" value="DIVA" autocomplete="off" placeholder="Kosongkan jika polos"><small>Timbul menyatu dengan sepatu di sisi luar bagian depan. Kosongkan untuk sepatu polos.</small></div>
+      <p class="warn" id="warn" hidden></p>
+    </div>
+    <div class="order" id="orderBox" hidden>
+      <h2>Pesan</h2>
+      <p class="price"><span>Sepasang (kiri + kanan)</span><strong id="priceTxt">Harga dikonfirmasi admin</strong></p>
+      <div class="acts">
+        <button type="button" id="cartBtn">🛒 Masukkan Keranjang</button>
+        <button type="button" class="main" id="checkoutBtn">Lanjut Checkout</button>
+      </div>
+      <p id="ordStat" aria-live="polite"></p>
+      <p class="note">File cetak sepatu kiri dan kanan dibuat otomatis dan ikut terkirim ke admin saat checkout. Data pelanggan diisi di keranjang.</p>
+    </div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+<script type="module">
+import Module from "./manifold.js";
+import { makeCore } from "./skatecore.js";
+const $ = (id) => document.getElementById(id);
+const PALETTE = [["Pink muda","#F6A6C8"],["Ungu muda","#B9A4E8"],["Biru muda","#91C8F2"],["Hijau muda","#9AD9A8"],["Kuning","#FACC15"],["Coklat muda","#C99A75"],["Pink tua","#E65391"],["Ungu tua","#7546B8"],["Biru tua","#2764B5"],["Hijau tua","#25864D"],["Coklat tua","#75452E"],["Merah","#D93636"],["Hitam","#23262B"],["Putih","#F2F2EF"]];
+const PARTS = [
+  { id: "shoe", name: "Sepatu", c: "#D93636" },
+  { id: "wheel", name: "Roda", c: "#F2F2EF" },
+  { id: "velg", name: "Velg", c: "#23262B" },
+  { id: "frame", name: "Frame & baut", c: "#23262B" },
+];
+const sel = {}; PARTS.forEach((p) => (sel[p.id] = p.c));
+const cname = (hex) => (PALETTE.find((q) => q[1] === hex) || [hex])[0];
+const ddBtn = $("ddBtn"), ddList = $("ddList");
+ddList.innerHTML = PALETTE.map(([n, h]) => `<li role="option" tabindex="-1" data-h="${h}" aria-selected="${h === sel.shoe}"><span class="dot" style="background:${h};width:18px;height:18px;border-radius:4px;border:1px solid #8c8c8c"></span>${n}</li>`).join("");
+function ddShow() { $("ddDot").style.background = sel.shoe; $("ddName").textContent = cname(sel.shoe); ddList.querySelectorAll("li").forEach((li) => li.setAttribute("aria-selected", li.dataset.h === sel.shoe)); }
+function ddOpen(o) { ddList.hidden = !o; ddBtn.setAttribute("aria-expanded", o); if (o) { const li = ddList.querySelector('[aria-selected="true"]'); li && li.scrollIntoView({ block: "nearest" }); } }
+ddShow();
+ddBtn.addEventListener("click", () => ddOpen(ddList.hidden));
+ddList.addEventListener("click", (e) => { const li = e.target.closest("li"); if (!li) return; sel.shoe = li.dataset.h; ddShow(); applyColors(); ddOpen(false); ddBtn.focus(); });
+document.addEventListener("click", (e) => { if (!$("dd").contains(e.target)) ddOpen(false); });
+$("dd").addEventListener("keydown", (e) => {
+  const i = PALETTE.findIndex((q) => q[1] === sel.shoe);
+  if (e.key === "Escape") { ddOpen(false); ddBtn.focus(); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = Math.min(PALETTE.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1))); sel.shoe = PALETTE[n][1]; ddShow(); applyColors(); ddList.hidden && ddOpen(true); }
+  else if (e.key === "Enter" && !ddList.hidden) { e.preventDefault(); ddOpen(false); }
+});
+
+// ---------- three.js ----------
+const cv = $("cv");
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(32, 1, 1, 2000);
+const ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.target.set(44, 20, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a90a0, 0.75));
+const dl1 = new THREE.DirectionalLight(0xffffff, 0.75); dl1.position.set(80, 160, 140); scene.add(dl1);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.35); dl2.position.set(-120, 60, -100); scene.add(dl2);
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; root.position.y = 14; scene.add(root);
+const mats = {}; PARTS.forEach((p) => (mats[p.id] = new THREE.MeshStandardMaterial({ color: p.c, roughness: 0.55, metalness: 0.05 })));
+function applyColors() { PARTS.forEach((p) => mats[p.id].color.set(sel[p.id])); }
+function geo(v, f) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(v instanceof Float32Array ? v : new Float32Array(v), 3));
+  g.setIndex(new THREE.BufferAttribute(f instanceof Uint32Array ? f : new Uint32Array(f), 1));
+  g.computeVertexNormals(); return g;
+}
+function view(p, t) { const k = Math.max(1, 1.15 / (cam.aspect || 1)); cam.position.set(t[0] + (p[0] - t[0]) * k, t[1] + (p[1] - t[1]) * k, t[2] + (p[2] - t[2]) * k); ctl.target.set(...t); ctl.update(); }
+const VIEWS = { side: [[44, 28, 190], [44, 22, 0]], back: [[-160, 40, 30], [20, 28, 0]], iso: [[-80, 95, 150], [44, 20, 0]] };
+function resize() { const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(cv);
+(function loop() { ctl.update(); renderer.render(scene, cam); requestAnimationFrame(loop); })();
+
+// ---------- data & geometri ----------
+const FONT_FILE = "fonts/racing-sans-one.woff";
+const fontCache = {};
+async function loadFont(f) {
+  if (fontCache[f]) return fontCache[f];
+  let buf;
+  if (window.__FONTS && window.__FONTS[f]) { const b = atob(window.__FONTS[f]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); buf = u.buffer; }
+  else buf = await (await fetch(f)).arrayBuffer();
+  return (fontCache[f] = opentype.parse(buf));
+}
+const BOX_W = 36, TEXT_H = 9, SCALE = 0.85;
+let core, meta, shoeGroup, shoeMesh, txtMesh, cur = null;
+let foot = "R";
+const shoeGeo = {};
+async function boot() {
+  const [wasm, m, bin] = await Promise.all([
+    Module().then((w) => { w.setup(); return w; }),
+    fetch("skate.json").then((r) => r.json()),
+    fetch("skate-mesh.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
+  ]);
+  meta = m; core = makeCore(wasm, meta, bin);
+  const add = (key, mat) => { const r = core.rawMesh(key); root.add(new THREE.Mesh(geo(r.v, r.f), mat)); };
+  add("as_Frame", mats.frame); add("as_Poros", mats.frame); add("as_Roda", mats.wheel); add("as_Velg", mats.velg);
+  const t = meta.shoeTf; shoeGroup = new THREE.Group();
+  const M = new THREE.Matrix4().makeTranslation(...t.post)
+    .multiply(new THREE.Matrix4().makeRotationY(t.angY * Math.PI / 180))
+    .multiply(new THREE.Matrix4().makeTranslation(...t.pre));
+  shoeGroup.matrixAutoUpdate = false; shoeGroup.matrix.copy(M); root.add(shoeGroup);
+  resize(); view(...VIEWS.iso);
+  await rebuild();
+}
+
+// ---------- bentuk timbul ----------
+function setWarn(s) { const w = $("warn"); w.hidden = !s; w.textContent = s || ""; }
+async function makeShape() {
+  const str = $("tSide").value.toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6); if (!str) return null;
+  const font = await loadFont(FONT_FILE);
+  const t = core.textSection(font, str, BOX_W * SCALE, TEXT_H * SCALE);
+  return t && { cs: t.cs, w: t.width, h: t.height, label: `${t.width.toFixed(0)}×${t.letterH.toFixed(1)} mm` };
+}
+function dropMesh(m) { if (m) { m.parent && m.parent.remove(m); m.geometry.dispose(); } }
+let busy = false, again = false;
+async function rebuild() {
+  if (busy) { again = true; return; }
+  busy = true;
+  try {
+    do {
+      again = false; $("status").textContent = "Menyusun…";
+      const t0 = performance.now();
+      try {
+        const shape = await makeShape();
+        if (cur) { cur.txt && cur.txt.delete(); cur = null; }
+        dropMesh(txtMesh); txtMesh = null;
+        if (!shoeGeo[foot]) { const g = core.meshOf(core.shoeOf(foot)); shoeGeo[foot] = geo(new Float32Array(g.v), new Uint32Array(g.f)); }
+        if (shoeMesh) { shoeGroup.remove(shoeMesh); }
+        shoeMesh = new THREE.Mesh(shoeGeo[foot], mats.shoe); shoeGroup.add(shoeMesh);
+        let msg = "Sepatu polos";
+        let warn = "";
+        if (shape) {
+          const e = core.embossShoe(shape.cs, foot);
+          if (e.txt) {
+            cur = e; const q = core.meshOf(e.txt); txtMesh = new THREE.Mesh(geo(new Float32Array(q.v), new Uint32Array(q.f)), mats.shoe); shoeGroup.add(txtMesh);
+            msg = `${shape.label} · timbul 0,7 mm`;
+            const lost = core.thinLoss(shape.cs, 0.2);
+            if (lost > 0.04) warn = `Sekitar ${Math.round(lost * 100)}% bentuk lebih tipis dari 0,4 mm dan mungkin tidak tercetak. Perbesar ukuran atau pilih font lebih tebal.`;
+          } else msg = "Tulisan tidak mengenai badan sepatu";
+          shape.cs.delete && shape.cs.delete();
+        }
+        setWarn(warn); $("status").textContent = msg + ` (${Math.round(performance.now() - t0)} ms)`;
+      } catch (e) { $("status").textContent = "Tidak bisa dibuat: " + (e && e.message ? e.message : e); }
+    } while (again);
+  } finally { busy = false; }
+}
+let tmr; const later = () => { clearTimeout(tmr); tmr = setTimeout(rebuild, 300); };
+$("tSide").addEventListener("input", later);
+function sideView() { const [p, t] = VIEWS.side; view(foot === "L" ? [p[0], p[1], -p[2]] : p, t); }
+function setFoot(f) { foot = f; sideView(); rebuild(); }
+$("fSel").addEventListener("change", (e) => setFoot(e.target.value));
+
+// ---------- 3MF produksi (tanpa tombol unduh; dipanggil sistem order) ----------
+async function buildProduction() {
+  {
+    const shape = await makeShape();
+    const raw = (k) => { const r = core.rawMesh(k); return { v: r.v, f: r.f }; };
+    const C = (id) => ({ color: sel[id], colorName: cname(sel[id]) });
+    const items = [];
+    for (const [f, nm, x] of [["R", "Sepatu kanan", 8], ["L", "Sepatu kiri", 100]]) {
+      const e = core.embossShoe(shape ? shape.cs : null, f); const m = e.merge();
+      items.push({ name: nm, ...C("shoe"), mesh: core.meshOf(m), x, y: 220 });
+    }
+    items.push({ name: "Frame kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
+    for (let i = 0; i < 4; i++) {
+      items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 90 });
+      items.push({ name: `Roda utuh ${i + 1}`, ...C("wheel"), mesh: raw("RodaUtuh"), x: 150 + (i % 2) * 31, y: 122 + (i >> 1) * 32 });
+      items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
+    }
+    const blob = await core.build3MF(items);
+    const tag = $("tSide").value.trim().slice(0, 6) || "POLOS";
+    const filename = `ROLLIE-CHARM_${tag.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}.3mf`;
+    return { blob, filename };
+  }
+}
+// Dipakai sistem order: window.rollieCharm.buildProduction() -> { blob, filename } (3MF satu plate, kanan + kiri)
+window.rollieCharm = { buildProduction, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe) }; } };
+boot().catch((e) => { $("status").textContent = "Gagal memuat model: " + e.message; });
+// ---------- dalam katalog Divalicious: keranjang & checkout lewat halaman induk ----------
+const embedded = window.parent && window.parent !== window;
+if (embedded) {
+  $("backBtn").hidden = false; $("orderBox").hidden = false;
+  const post = (action) => window.parent.postMessage({ type: "ds-rollie", action }, "*");
+  $("backBtn").addEventListener("click", () => post("back"));
+  $("cartBtn").addEventListener("click", () => { $("ordStat").textContent = "Memasukkan ke keranjang…"; post("cart"); });
+  $("checkoutBtn").addEventListener("click", () => { $("ordStat").textContent = "Membuka keranjang…"; post("checkout"); });
+  window.addEventListener("message", (ev) => {
+    const d = ev.data || {};
+    if (d.type === "ds-rollie-status") $("ordStat").textContent = d.text || "";
+    if (d.type === "ds-rollie-price") $("priceTxt").textContent = d.text || "";
+  });
+}
+window.rollieCharm.ready = () => !!core;
+</script>
+</body>
+</html>
