@@ -16,7 +16,7 @@
 --water:light-dark(#0e5560,#0a3a42);--land:light-dark(#efe2c8,#2a4a45);--land2:light-dark(#dcc9a6,#24403c);
 --harta:#e8a317;--rahasia:#8b5cf6;--tips:#1f9d73;--uang:#d9482b;--senjata:#3b82f6}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0}
+html,body{margin:0;overscroll-behavior-y:contain}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{background:var(--sea);color:#f6fbfa;padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px) 14px;position:relative;overflow:hidden}
 header::after{content:"";position:absolute;right:-70px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#ffb36b 0,#ff7a59 45%,transparent 70%);opacity:.4}
@@ -95,12 +95,22 @@ ol.steps{margin:0;padding-left:20px}ol.steps li{margin:4px 0}
 .toast button{background:var(--sun);color:#fff;border:0;border-radius:10px;min-height:40px;padding:0 12px;font:700 14px Figtree,sans-serif;cursor:pointer;flex:none}
 .toast .x{background:transparent;color:var(--bg);font-size:20px;padding:0 6px}
 .foot{color:var(--soft);font-size:13px;margin-top:24px}
+.ptr{height:0;overflow:hidden;display:grid;place-items:center;color:var(--soft);font-size:14px;font-weight:600}
+.ptr .in{display:flex;align-items:center;gap:8px;padding:6px 0}
+.ptr svg{width:22px;height:22px;transition:transform .2s}
+.ptr.ready svg{transform:rotate(180deg)}
+.ptr.busy svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#view.snap,.ptr.snap{transition:transform .25s ease,height .25s ease}
+.rf{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.rf small{color:var(--soft)}
 @media(max-width:600px){table.stack thead{display:none}table.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.stack td{border:0;padding:2px 10px}td.r{text-align:left}}
 @media(prefers-reduced-motion:no-preference){.toast.on{animation:up .3s ease}@keyframes up{from{transform:translateY(20px);opacity:0}}}
 </style>
 </head>
 <body>
 <header><h1>Panduan Leonida</h1><p id="hsub">Panduan fan GTA 6 · misi, peta, uang, senjata</p></header>
+<div class="ptr" id="ptr" aria-hidden="true"><div class="in"><svg viewBox="0 0 24 24"><path d="M12 4v13M6 11l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="ptrt">Tarik untuk memperbarui</span></div></div>
 <main id="view"></main>
 
 <div class="toast" id="toast" role="status"><div style="flex:1"><b id="tt"></b><span id="ts" style="font-size:14px;opacity:.85"></span></div><button id="tgo">Lihat</button><button class="x" id="tx" aria-label="Tutup">×</button></div>
@@ -172,7 +182,7 @@ function vPanduan(){
 function vBaru(){
   const items=NEWS.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   return `<h2>Yang baru dari komunitas</h2>
-  <p style="color:var(--soft);margin-top:0">Temuan, trik, dan update terbaru. Diperbarui berkala, buka aplikasi untuk mengecek.</p>
+  <div class="rf"><small>Tarik layar ke bawah untuk mengecek kabar terbaru.${lastCheck?` Terakhir dicek ${esc(lastCheck.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}))}.`:''}</small><button class="b" id="refresh">Perbarui</button></div>
   <div class="news">${items.length?items.map(n=>`<article class="card${newIds.includes(n.id)?' new':''}">
    <div class="kv"><span class="tag">${esc(n.tag)}</span>${n.status?`<span class="tag ${n.status==='Terkonfirmasi'?'ok':'l'}">${esc(n.status)}</span>`:''}${newIds.includes(n.id)?'<span class="tag w">Baru</span>':''}</div>
    <h4>${esc(n.title)}</h4><time>${esc(fmtDate(n.date))}</time><p style="margin:6px 0">${esc(n.body)}</p>
@@ -286,26 +296,77 @@ document.addEventListener('toggle',e=>{const o=e.target.dataset&&e.target.datase
 document.addEventListener('input',e=>{if(e.target.id==='q'){Q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(pos,pos)}});
 $('#tx').addEventListener('click',()=>$('#toast').classList.remove('on'));
 $('#tgo').addEventListener('click',()=>{$('#toast').classList.remove('on');go('baru')});
+let toastT=0;
+function toast(t,sub,goBtn){$('#tt').textContent=t;$('#ts').textContent=sub||'';$('#tgo').style.display=goBtn?'':'none';$('#toast').classList.add('on');clearTimeout(toastT);if(!goBtn)toastT=setTimeout(()=>$('#toast').classList.remove('on'),3500)}
 
 /* ---------- kabar terbaru ---------- */
-async function loadNews(){
-  let data=null;
-  try{const r=await fetch('news.json?t='+Date.now(),{cache:'no-store'});if(r.ok){data=await r.json();try{localStorage.setItem(K+'-news',JSON.stringify(data))}catch(e){}}}catch(e){}
+let lastCheck=null,busy=false;
+const hash=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)};
+async function checkData(){
+  // Kalau isi panduan (data.js) berubah di server, muat ulang supaya ikut terbaru.
+  try{const r=await fetch('data.js?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;
+    const h=hash(await r.text()),old=localStorage.getItem(K+'-dh');localStorage.setItem(K+'-dh',h);
+    return !!old&&old!==h}catch(e){return false}
+}
+async function loadNews(manual){
+  if(busy)return;busy=true;
+  let data=null,online=false;
+  try{const r=await fetch('news.json?t='+Date.now(),{cache:'no-store'});if(r.ok){data=await r.json();online=true;try{localStorage.setItem(K+'-news',JSON.stringify(data))}catch(e){}}}catch(e){}
   if(!data){try{data=JSON.parse(localStorage.getItem(K+'-news')||'null')}catch(e){}}
+  const before=new Set(NEWS.map(n=>n.id));
   NEWS=(data&&Array.isArray(data.items))?data.items.filter(n=>n&&n.id&&n.title):[];
   const first=!Object.keys(S.seen).length&&!localStorage.getItem(K+'-opened');
-  newIds=NEWS.filter(n=>!S.seen[n.id]).map(n=>n.id);
+  const fresh=NEWS.filter(n=>!S.seen[n.id]).map(n=>n.id);
+  newIds=[...new Set(newIds.concat(fresh))];
+  const added=manual?NEWS.filter(n=>!before.has(n.id)||fresh.includes(n.id)).length:0;
   try{localStorage.setItem(K+'-opened','1')}catch(e){}
+  if(online)lastCheck=new Date();
   if(data&&data.updated)$('#hsub').textContent='Panduan fan GTA 6 · kabar terakhir '+fmtDate(data.updated);
+  const changed=online&&await checkData();
+  busy=false;
   tabs();
-  if(newIds.length&&S.tab!=='baru'){
+  if(changed){toast('Panduan diperbarui','Memuat versi terbaru…');setTimeout(()=>location.reload(),900);return}
+  if(manual){
+    if(!online)toast('Tidak ada koneksi','Menampilkan kabar yang tersimpan terakhir kali.');
+    else if(added)toast(added+' kabar baru','Lihat yang bertanda Baru di atas.');
+    else toast('Sudah yang terbaru','Belum ada temuan baru dari komunitas.');
+    try{navigator.vibrate&&navigator.vibrate(added?40:15)}catch(e){}
+  }else if(newIds.length&&S.tab!=='baru'){
     const top=NEWS.find(n=>n.id===newIds[0]);
-    $('#tt').textContent=first?'Selamat datang di Panduan Leonida':newIds.length+' temuan baru dari komunitas';
-    $('#ts').textContent=top?top.title:'';
-    $('#toast').classList.add('on');
+    toast(first?'Selamat datang di Panduan Leonida':newIds.length+' temuan baru dari komunitas',top?top.title:'',true);
     try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
   }
-  if(S.tab==='baru')render();
+  if(S.tab==='baru'){const y=scrollY;render();scrollTo(0,y)}
+}
+
+/* ---------- tarik untuk refresh (tab Baru) ---------- */
+{
+  const ptr=$('#ptr'),view=$('#view'),TH=72,MAX=110;
+  let y0=null,d=0,pulling=false;
+  const set=h=>{ptr.style.height=h+'px';ptr.classList.toggle('ready',h>=TH)};
+  const label=t=>$('#ptrt').textContent=t;
+  const reset=()=>{ptr.classList.add('snap');set(0);setTimeout(()=>ptr.classList.remove('snap','busy','ready'),260)};
+  async function run(){
+    ptr.classList.add('busy','snap');set(48);label('Memperbarui…');
+    await loadNews(true);label('Tarik untuk memperbarui');reset();
+  }
+  window.addEventListener('touchstart',e=>{
+    if(S.tab!=='baru'||busy||scrollY>0||e.touches.length!==1||e.target.closest('nav.tabs,.toast')){y0=null;return}
+    y0=e.touches[0].clientY;d=0;pulling=false;
+  },{passive:true});
+  window.addEventListener('touchmove',e=>{
+    if(y0===null)return;
+    const dy=e.touches[0].clientY-y0;
+    if(dy<=0||scrollY>0){if(pulling){set(0)}pulling=false;return}
+    pulling=true;e.preventDefault();
+    d=Math.min(MAX,dy*0.5);set(d);label(d>=TH?'Lepas untuk memperbarui':'Tarik untuk memperbarui');
+  },{passive:false});
+  window.addEventListener('touchend',()=>{
+    if(y0===null)return;y0=null;
+    if(pulling&&d>=TH)run();else reset();
+    pulling=false;d=0;
+  });
+  document.addEventListener('click',e=>{if(e.target.closest('#refresh'))run()});
 }
 tabs();render();loadNews();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadNews()});
