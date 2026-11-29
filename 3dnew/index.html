@@ -391,6 +391,12 @@ main .panel .multi-order-head{grid-template-columns:1fr minmax(96px,136px) 34px}
 .ds-cart-row span{font-size:12.5px;color:var(--mute)}
 .ds-cart-item details{margin-top:6px;font-size:12.5px;color:var(--mute)}
 .ds-cart-item pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:6px 0 0}
+.ds-cart-qty{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.ds-cart-qty span{color:var(--mute);margin-right:2px}
+.ds-cart-qty button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer}
+.ds-cart-qty button:disabled{opacity:.4;cursor:not-allowed}
+.ds-cart-qty output{min-width:26px;text-align:center;font-weight:700;font-size:16px}
+.ds-cart-same{margin:6px 0 0;font-size:12.5px;color:var(--accent);font-weight:600}
 .ds-cart-del{margin-top:8px;border:0;background:transparent;color:#C0392B;font:inherit;font-size:13px;font-weight:600;padding:0;cursor:pointer}
 .ds-cart-total{display:flex;justify-content:space-between;font-size:17px;margin:12px 0 2px}
 .ds-cart-more{width:100%;margin:6px 0 4px}
@@ -2480,7 +2486,10 @@ refresh();
  const load=async()=>{const r=await tx("readonly",s=>s.getAll());if(Array.isArray(r)){items=r.sort((a,b)=>a.at-b.at);render()}};
 
  const say=(t)=>{if(ostat)ostat.textContent=t;const f=$("penHolderEditor");try{f&&f.contentWindow.postMessage({type:"ds-ph-status",text:t},"*")}catch(e){}};
- const sum=()=>items.reduce((a,b)=>a+(+b.total||0),0);
+ const M=it=>Math.max(1,Math.min(99,parseInt(it.mult)||1));
+ const sub=it=>(+it.total||0)*M(it);
+ const sum=()=>items.reduce((a,b)=>a+sub(b),0);
+ const qtyTxt=it=>M(it)>1?`Qty ${M(it)} (warna & tulisan sama semua)`:"Qty 1";
 
  const render=()=>{
   count.textContent=items.length;
@@ -2488,7 +2497,9 @@ refresh();
   fab.setAttribute("aria-label",`Buka keranjang, ${items.length} produk`);
   totalEl.textContent=money(sum());
   list.innerHTML=items.length?items.map((it,i)=>`<article class="ds-cart-item">
-    <div class="ds-cart-row"><div><strong>${esc(it.heading)}</strong><span>${it.qty} pcs</span></div><b>${it.total?money(it.total):"Harga dikonfirmasi"}</b></div>
+    <div class="ds-cart-row"><div><strong>${esc(it.heading)}</strong><span>${it.qty} pcs per desain</span></div><b>${it.total?money(sub(it)):"Harga dikonfirmasi"}</b></div>
+    <div class="ds-cart-qty"><span>Qty</span><button type="button" data-q="-1" data-id="${esc(it.id)}" aria-label="Kurangi qty" ${M(it)<=1?"disabled":""}>−</button><output>${M(it)}</output><button type="button" data-q="1" data-id="${esc(it.id)}" aria-label="Tambah qty">+</button></div>
+    ${M(it)>1?`<p class="ds-cart-same">${M(it)}× desain yang sama: warna dan tulisan sama semua.</p>`:""}
     <details><summary>Lihat detail</summary><pre>${esc(it.lines.join("\n"))}</pre></details>
     <button type="button" class="ds-cart-del" data-del="${esc(it.id)}">Hapus</button>
    </article>`).join(""):`<p class="help ds-cart-empty">Keranjang masih kosong. Pilih produk, atur desainnya, lalu tekan Masukkan Keranjang.</p>`;
@@ -2540,6 +2551,8 @@ refresh();
   const b=$("dsBackHome");if(b)b.click();
  });
  list.addEventListener("click",async e=>{
+  const q=e.target.closest("[data-q]");
+  if(q){const it=items.find(x=>x.id===q.dataset.id);if(!it)return;it.mult=Math.max(1,Math.min(99,M(it)+(+q.dataset.q)));render();await save(it);return}
   const b=e.target.closest("[data-del]");if(!b)return;
   const id=b.dataset.del;items=items.filter(it=>it.id!==id);render();await drop(id);cstat.textContent="";
  });
@@ -2550,7 +2563,7 @@ refresh();
 
  const buildMessage=customer=>{
   const head=items.length===1?items[0].heading:`${items.length} PRODUK`;
-  const blocks=items.map((it,i)=>`*${i+1}) ${it.heading}* — ${it.qty} pcs\n${it.lines.join("\n")}\nSubtotal: ${it.total?money(it.total):"dikonfirmasi admin"}`);
+  const blocks=items.map((it,i)=>`*${i+1}) ${it.heading}* — ${qtyTxt(it)}\n${it.lines.join("\n")}${M(it)>1?`\n➡️ Dibuat ${M(it)}× dengan warna dan tulisan sama`:""}\nSubtotal: ${it.total?(M(it)>1?`${M(it)} × ${money(it.total)} = `:"")+money(sub(it)):"dikonfirmasi admin"}`);
   return `HALO DIVALICIOUS, SAYA INGIN ORDER ${head}\n\nDATA PELANGGAN\nNama: ${customer.name}\nTelepon: ${customer.phone}\nAlamat: ${customer.address}\n\nDAFTAR PESANAN\n\n${blocks.join("\n\n")}\n\nTOTAL PESANAN: ${money(sum())}\nBelum termasuk biaya kirim.\n\n✅ *File desain pesanan sudah kami terima.*\n\nMohon konfirmasi pesanan.`;
  };
 
@@ -2566,7 +2579,7 @@ refresh();
     if(!it.blob)throw new Error("file 3MF tidak ada");
     const bytes=new Uint8Array(await it.blob.arrayBuffer());
     const note=(it.note||(n>1?`Keranjang ${i+1}/${n}`:""));it.note=note;
-    await withTimeout(submitDsOrder({customer_name:customer.name,customer_phone:customer.phone,shipping_address:customer.address,product:it.label,size_details:it.lines.join("\n\n"),total:it.total,note},bytes,`${safe}_${it.fileName}`,{strictFile:true}),Math.max(60000,(it.blob.size/1e6)*20000));
+    await withTimeout(submitDsOrder({customer_name:customer.name,customer_phone:customer.phone,shipping_address:customer.address,product:it.label,size_details:(M(it)>1?`QTY ${M(it)} — cetak ${M(it)}× desain yang sama (warna & tulisan sama)\n\n`:"")+it.lines.join("\n\n"),total:sub(it),note:[M(it)>1?`Qty ${M(it)} (sama)`:"",note].filter(Boolean).join(" · ")},bytes,`${safe}_${it.fileName}`,{strictFile:true}),Math.max(60000,(it.blob.size/1e6)*20000));
     items=items.filter(x=>x.id!==it.id);await drop(it.id);
    }catch(err){console.warn("Simpan ke admin gagal",it.label,err);failed.push(`${it.heading}: ${err?.message||err}`);await save(it)}
   }
