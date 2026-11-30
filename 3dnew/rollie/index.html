@@ -283,8 +283,43 @@ async function buildProduction() {
     return { blob, filename };
   }
 }
+// Plate gabungan untuk admin: hanya sepatu, tiap sepatu dengan nama & warna masing-masing.
+// list: [{nama:"DIVA"|"" , warna:"Biru tua"|"#hex", kaki:"L"|"R", label?:"#12 Rifki"}]
+// -> [{blob, filename, count}] (lebih dari satu file bila tidak muat di satu plate 256 mm)
+async function buildShoePlate(list, opts = {}) {
+  if (!core) throw new Error("Model belum siap");
+  const PLATE = opts.plate || 256, M = 6, GAP = 4;
+  const font = await loadFont(FONT_FILE);
+  const toHex = (w) => { if (/^#[0-9a-f]{6}$/i.test(w || "")) return w.toUpperCase(); const q = PALETTE.find((p) => p[0].toLowerCase() === String(w || "").trim().toLowerCase()); return q ? q[1] : "#D93636"; };
+  const shapes = {}, items = [];
+  for (const it of list) {
+    const nm = String(it.nama || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6);
+    let cs = null;
+    if (nm) { if (!shapes[nm]) { const t = core.textSection(font, nm, BOX_W * SCALE, TEXT_H * SCALE); shapes[nm] = t && t.cs; } cs = shapes[nm]; }
+    const e = core.embossShoe(cs, it.kaki === "L" ? "L" : "R"); const m = e.merge(); const mesh = core.meshOf(m);
+    const v = mesh.v; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < v.length; i += 3) { if (v[i] < x0) x0 = v[i]; if (v[i] > x1) x1 = v[i]; if (v[i + 1] < y0) y0 = v[i + 1]; if (v[i + 1] > y1) y1 = v[i + 1]; }
+    const hex = toHex(it.warna);
+    items.push({ name: `${it.label ? it.label + " · " : ""}${nm || "POLOS"} ${it.kaki === "L" ? "kiri" : "kanan"}`, color: hex, colorName: cname(hex), mesh, bx: x0, by: y0, w: x1 - x0, h: y1 - y0 });
+  }
+  // susun per warna supaya warna sama berdekatan, lalu baris demi baris
+  items.sort((a, b) => a.color.localeCompare(b.color));
+  const plates = []; let cur = [], x = M, y = M, rowH = 0;
+  for (const it of items) {
+    if (x + it.w > PLATE - M) { x = M; y += rowH + GAP; rowH = 0; }
+    if (y + it.h > PLATE - M) { plates.push(cur); cur = []; x = M; y = M; rowH = 0; }
+    cur.push({ ...it, x: x - it.bx, y: y - it.by }); x += it.w + GAP; rowH = Math.max(rowH, it.h);
+  }
+  if (cur.length) plates.push(cur);
+  const out = [];
+  for (let i = 0; i < plates.length; i++) {
+    const blob = await core.build3MF(plates[i]);
+    out.push({ blob, count: plates[i].length, filename: `ROLLIE-CHARM_PLATE${plates.length > 1 ? "-" + (i + 1) : ""}_${plates[i].length}-SEPATU.3mf` });
+  }
+  return out;
+}
 // Dipakai sistem order: window.rollieCharm.buildProduction() -> { blob, filename } (3MF satu plate, kanan + kiri)
-window.rollieCharm = { buildProduction, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
+window.rollieCharm = { buildProduction, buildShoePlate, palette: PALETTE, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
 boot().catch((e) => { $("status").textContent = "Gagal memuat model: " + e.message; });
 // ---------- dalam katalog Divalicious: keranjang & checkout lewat halaman induk ----------
 const embedded = window.parent && window.parent !== window;

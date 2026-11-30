@@ -48,6 +48,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <div class="stats" id="stats"></div>
 <section class="panel">
 <div class="toolbar"><input id="search" placeholder="Cari nama, no. HP, alamat, isi pesanan…"><select id="statusFilter"><option value="">Semua status</option><option>Pending</option><option>Produksi</option><option>Selesai</option></select><button id="reload" class="btn light" type="button">↻ Muat ulang</button></div>
+<div class="row" style="margin:-4px 0 12px"><button id="rolliePlateBtn" class="btn acc" type="button">👟 Plate Rollie Charm (gabung)</button></div>
 <div id="list"></div>
 </section>
 </section>
@@ -300,5 +301,30 @@ $('userForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e
   catch(err){$('userMsg').textContent='Gagal: '+(err.message||err)}btn.disabled=false});
 $('userTable').addEventListener('click',async e=>{const b=e.target.closest('[data-deluser]');if(!b)return;if(!confirm('Hapus pengguna "'+b.dataset.deluser+'"? Ia tidak bisa masuk lagi.'))return;
   try{await store.removeUser(b.dataset.deluser);toast('Pengguna dihapus');await loadUsers()}catch(err){toast('Gagal: '+(err.message||err))}});
+
+/* ---------- plate gabungan Rollie Charm ---------- */
+const rollieInfo=o=>{const t=String(o.size_details||'');const nm=(t.match(/Nama timbul:\s*([^\n]+)/i)||[])[1]||'';const w=(t.match(/Warna sepatu:\s*([^\n]+)/i)||[])[1]||'Merah';const k=(t.match(/Model:\s*Sepatu\s*(kiri|kanan)/i)||[])[1];
+  return {nama:nm.trim().slice(0,6).toUpperCase(),warna:w.trim(),kaki:k?(k.toLowerCase()==='kiri'?['L']:['R']):['R','L'],qty:qtyOf(o)}};
+let rollieFrameP=null;
+function rollieEngine(){if(rollieFrameP)return rollieFrameP;
+  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
+    let n=0;const t=setInterval(()=>{n++;try{const rc=f.contentWindow.rollieCharm;if(rc&&rc.ready&&rc.ready()){clearInterval(t);ok(rc)}}catch(e){}if(n>240){clearInterval(t);rollieFrameP=null;f.remove();no(new Error('model Rollie gagal dimuat'))}},500)});
+  return rollieFrameP}
+function openRolliePlate(){
+  const L=orders.filter(o=>/ROLLIE/i.test(o.product||''));
+  const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rp="'+o.id+'"'+(o.status!=='Selesai'?' checked':'')+' style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+o.status+'</span><br><span class="sub">'+(r.nama?'Nama: <b>'+esc(r.nama)+'</b>':'Polos')+' · '+esc(r.warna)+' · '+(r.kaki.length>1?'kiri + kanan':(r.kaki[0]==='L'?'kiri':'kanan'))+(r.qty>1?' · qty '+r.qty:'')+'</span></span></label>'};
+  $('dialog').innerHTML='<h2 style="margin:0 0 4px">👟 Plate Rollie Charm</h2><div class="sub">Pilih pesanan yang mau dicetak. Hasilnya satu file 3MF berisi <b>sepatu saja</b>, masing-masing dengan nama dan warnanya. Frame, roda, velg, dan baut tidak ikut.</div>'
+   +'<div style="margin:14px 0">'+(L.length?L.map(row).join(''):'<div class="empty">Belum ada pesanan Rollie Charm.</div>')+'</div>'
+   +'<p class="sub" id="rpMsg"></p><div class="row" style="justify-content:flex-end"><button id="rpCancel" class="btn light">Tutup</button><button id="rpGo" class="btn acc"'+(L.length?'':' disabled')+'>Buat plate 3MF</button></div>';
+  $('modal').classList.remove('hidden');
+  $('rpCancel').onclick=()=>$('modal').classList.add('hidden');
+  $('rpGo').onclick=async()=>{const ids=[...$('dialog').querySelectorAll('[data-rp]:checked')].map(x=>x.dataset.rp);if(!ids.length){$('rpMsg').textContent='Pilih minimal satu pesanan.';return}
+    const list=[];ids.forEach(id=>{const o=orders.find(x=>x.id===id),r=rollieInfo(o);for(let q=0;q<r.qty;q++)r.kaki.forEach(k=>list.push({nama:r.nama,warna:r.warna,kaki:k,label:'#'+o.order_number}))});
+    const b=$('rpGo');b.disabled=true;$('rpMsg').textContent='Memuat model Rollie… (bisa 10–30 detik)';
+    try{const rc=await rollieEngine();$('rpMsg').textContent='Menyusun '+list.length+' sepatu…';await new Promise(r=>setTimeout(r,30));
+      const files=await rc.buildShoePlate(list);const msgs=[];for(const f of files)msgs.push(await saveFile(f.blob,f.filename));
+      $('rpMsg').textContent=list.length+' sepatu → '+files.length+' file plate. '+msgs.join(' ')+(files.length>1?' (tidak muat satu plate, dibagi jadi '+files.length+' file)':'')}
+    catch(err){$('rpMsg').textContent='Gagal: '+(err.message||err)}b.disabled=false}}
+$('rolliePlateBtn').addEventListener('click',openRolliePlate);
 </script>
 </body></html>
