@@ -100,11 +100,21 @@ export async function prepareImage(blob){
 }
 
 // Membuka kunci admin. Melempar error bila password salah.
-export async function unlock(password){
-  const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
-  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(LOCKED_KEY.salt),iterations:LOCKED_KEY.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+// Pengguna tambahan disimpan di dvaMeta/users: kunci privat yang sama, dikunci dengan password masing-masing.
+const USERS_REF=()=>doc(db,'dvaMeta','users');
+const pwKey=async(password,salt,it,usage)=>{const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,[usage])};
+const cleanUser=u=>String(u||'').trim().toLowerCase();
+export async function unlock(password,username='admin'){
+  const uname=cleanUser(username)||'admin';
+  let locked=LOCKED_KEY,role='admin';
+  if(uname!=='admin'){
+    await ready();const snap=await getDoc(USERS_REF());const u=snap.exists()?(snap.data().list||{})[uname]:null;
+    if(!u)throw new Error('Nama pengguna tidak ditemukan');
+    locked=u;role=u.role||'staf';
+  }
+  const k=await pwKey(password,unb64(locked.salt),locked.it,'decrypt');
   let pkcs8;
-  try{pkcs8=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(LOCKED_KEY.iv)},k,unb64(LOCKED_KEY.ct))}
+  try{pkcs8=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(locked.iv)},k,unb64(locked.ct))}
   catch{throw new Error('Password salah')}
   const priv=await crypto.subtle.importKey('pkcs8',pkcs8,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
   async function loadAll(){
@@ -121,6 +131,21 @@ export async function unlock(password){
   }
   const numbered=l=>{l.forEach((o,i)=>o.order_number=l.length-i);return l};
   return {
+    user:{name:uname,role},
+    // Kelola pengguna (hanya admin utama).
+    async users(){await ready();const s=await getDoc(USERS_REF());const l=s.exists()?s.data().list||{}:{};return Object.entries(l).map(([name,u])=>({name,role:u.role||'staf',created:u.created||''}))},
+    async addUser(name,pw,userRole='staf'){
+      if(role!=='admin')throw new Error('Hanya admin yang bisa menambah pengguna');
+      const n=cleanUser(name);if(!/^[a-z0-9._-]{3,30}$/.test(n)||n==='admin')throw new Error('Nama pengguna 3–30 huruf/angka, bukan "admin"');
+      if(String(pw||'').length<4)throw new Error('Password minimal 4 karakter');
+      const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=310000;
+      const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(pw,salt,it,'encrypt'),pkcs8);
+      await ready();const s=await getDoc(USERS_REF());const list=s.exists()?{...(s.data().list||{})}:{};
+      list[n]={salt:b64(salt),iv:b64(iv),it,ct:b64(ct),role:userRole,created:new Date().toISOString()};
+      await setDoc(USERS_REF(),{list});return n},
+    async removeUser(name){
+      if(role!=='admin')throw new Error('Hanya admin yang bisa menghapus pengguna');
+      await ready();const s=await getDoc(USERS_REF());const list=s.exists()?{...(s.data().list||{})}:{};delete list[cleanUser(name)];await setDoc(USERS_REF(),{list})},
     async list(){return numbered((await loadAll()).filter(o=>o.app!=='ds'))},
     async dsList(){return numbered((await loadAll()).filter(o=>o.app==='ds'))},
     // Menyusun ulang file 3MF dari potongan-potongannya.
