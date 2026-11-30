@@ -153,7 +153,7 @@ function invoice(o){const ship=Number(o.shipping_cost||0),sub=Number(o.total||0)
   return ['*INVOICE DIVALICIOUS STUDIO*','No. pesanan: #'+o.order_number,'Tanggal: '+new Date(o.created_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}),'',
    '*Kepada*',o.customer_name||'-',o.customer_phone||'-',o.shipping_address||'-','',
    '*Pesanan* ('+String(o.product||'-').replace(/_/g,' ')+')',String(o.size_details||'').trim(),'',
-   'Subtotal: '+money(sub),'Ongkir: '+money(ship),'*TOTAL BAYAR: '+money(sub+ship)+'*','','Status: Selesai ✅','Terima kasih sudah berbelanja di Divalicious Studio 💜'].join('\n')}
+   'Subtotal: '+money(sub),'Ongkir: '+money(ship),'*TOTAL BAYAR: '+money(sub+ship)+'*','','*Pembayaran*','Transfer BCA 8810389045 a.n. Dessy Ika','Mohon kirim bukti transfer setelah pembayaran.','','Terima kasih sudah berbelanja di DivaLicious Studio 💜'].join('\n')}
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Invoice disalin, tinggal tempel di WhatsApp')}catch{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();toast(ok?'Invoice disalin':'Gagal menyalin, izinkan akses clipboard')}}
 function openFileManager(id){
   const o=orders.find(x=>x.id===id);if(!o)return;
