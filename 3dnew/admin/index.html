@@ -24,8 +24,8 @@ pre{white-space:pre-wrap;font:13px/1.5 inherit;background:#f8f8fb;border-radius:
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#181820;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;z-index:20}
 .empty{text-align:center;color:var(--muted);padding:35px}
 .inv{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f1fbf5;border:1px solid #cdeedb}.inv label{font-size:12px;font-weight:800;color:#087e55}.inv input{width:140px;padding:8px 10px}.inv .sum{font-size:13px;color:#2b5d46;flex:1 1 100%}
-.tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px}.tabs button{border:1px solid var(--line);background:#fff;color:#3b3b48;border-radius:99px;padding:9px 16px;font-weight:800;font-size:13px;white-space:nowrap}.tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
-.who{font-size:12px;opacity:.75;margin-right:10px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}.tabs button{border:1px solid var(--line);background:#fff;color:#3b3b48;border-radius:12px;padding:9px 4px;font-weight:800;font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.2;min-height:52px;justify-content:center}.tabs button .ic{font-size:18px}.tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.who{font-size:12px;margin-right:8px;background:transparent;color:#fff;border:1px solid #ffffff40;border-radius:99px;padding:7px 12px;font-weight:700}#topActions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .rep-bar{display:grid;grid-template-columns:1fr 1fr auto;gap:9px;margin-bottom:12px}.rep-range{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th,.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.tbl th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}.tbl td.n,.tbl th.n{text-align:right;white-space:nowrap}
 .tbl-wrap{overflow-x:auto}
@@ -39,11 +39,11 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 </style>
 </head>
 <body>
-<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT</small></div><div id="topActions" class="hidden"><span class="who" id="who"></span><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
+<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT</small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
 <section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
-<nav class="tabs" role="tablist"><button type="button" role="tab" data-tab="orders" aria-selected="true">📦 Pesanan</button><button type="button" role="tab" data-tab="report" aria-selected="false">📊 Laporan</button><button type="button" role="tab" data-tab="customers" aria-selected="false">👥 Pelanggan</button><button type="button" role="tab" data-tab="users" aria-selected="false" id="usersTab" class="hidden">🔑 Akun</button></nav>
+<nav class="tabs" role="tablist"><button type="button" role="tab" data-tab="orders" aria-selected="true"><span class="ic">📦</span>Pesanan</button><button type="button" role="tab" data-tab="report" aria-selected="false"><span class="ic">📊</span>Laporan</button><button type="button" role="tab" data-tab="customers" aria-selected="false"><span class="ic">👥</span>Pelanggan</button><button type="button" role="tab" data-tab="users" aria-selected="false" id="usersTab"><span class="ic">🔑</span>Akun</button></nav>
 <section id="tab-orders">
 <div class="stats" id="stats"></div>
 <section class="panel">
@@ -108,6 +108,7 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginEr
   catch(err){$('loginErr').textContent=err.message||'Gagal masuk'}
   btn.disabled=false;btn.textContent='Masuk'});
 $('logoutBtn').addEventListener('click',()=>location.reload());
+$('who').addEventListener('click',()=>$('usersTab').click());
 $('reload').addEventListener('click',load);
 $('search').addEventListener('input',render);$('statusFilter').addEventListener('change',render);
 async function load(){$('list').innerHTML='<div class="empty">Memuat pesanan…</div>';
