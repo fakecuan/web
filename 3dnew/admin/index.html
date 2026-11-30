@@ -23,6 +23,7 @@ pre{white-space:pre-wrap;font:13px/1.5 inherit;background:#f8f8fb;border-radius:
 .modal{position:fixed;inset:0;background:#0009;z-index:10;display:flex;align-items:center;justify-content:center;padding:14px}.dialog{background:#fff;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px;padding:20px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#181820;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;z-index:20}
 .empty{text-align:center;color:var(--muted);padding:35px}
+.inv{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f1fbf5;border:1px solid #cdeedb}.inv label{font-size:12px;font-weight:800;color:#087e55}.inv input{width:140px;padding:8px 10px}.inv .sum{font-size:13px;color:#2b5d46;flex:1 1 100%}
 .tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px}.tabs button{border:1px solid var(--line);background:#fff;color:#3b3b48;border-radius:99px;padding:9px 16px;font-weight:800;font-size:13px;white-space:nowrap}.tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
 .who{font-size:12px;opacity:.75;margin-right:10px}
 .rep-bar{display:grid;grid-template-columns:1fr 1fr auto;gap:9px;margin-bottom:12px}.rep-range{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
@@ -121,6 +122,7 @@ function card(o){
   +'<pre>'+esc(o.size_details)+'</pre>'
   +'<div class="sub">📞 '+esc(o.customer_phone)+'<br>📍 '+esc(o.shipping_address)+'</div>'
   +(o.note?'<div class="sub" style="margin-top:6px">📝 '+esc(o.note)+'</div>':'')
+  +(o.status==='Selesai'?'<div class="inv"><label for="ship-'+o.id+'">Ongkir</label><input id="ship-'+o.id+'" type="number" min="0" step="500" inputmode="numeric" placeholder="0" value="'+(o.shipping_cost!=null?Number(o.shipping_cost):'')+'" data-ship="'+o.id+'"><button class="btn light" data-shipsave="'+o.id+'">Simpan ongkir</button><button class="btn acc" data-inv="'+o.id+'">📋 Copy invoice</button><div class="sum">Subtotal '+money(o.total)+' + ongkir '+money(o.shipping_cost||0)+' = <b>'+money(Number(o.total||0)+Number(o.shipping_cost||0))+'</b></div></div>':'')
   +'<div class="row"><select class="s-'+o.status.toLowerCase()+'" data-st="'+o.id+'">'+statuses.map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join('')+'</select>'
   +(o.file&&o.file.chunks?'<button class="btn acc" data-dl="'+o.id+'">⬇ 3MF ('+(o.file.size/1048576).toFixed(1)+' MB)</button><button class="btn light" data-open="'+o.id+'">↗ Buka dengan aplikasi</button><button class="btn light" data-pv="'+o.id+'">👁 Preview</button>':'<span class="sub">'+(o.file?.error?'⚠ 3MF gagal diunggah':'Tanpa file 3MF')+'</span>')
   +(wa?'<a class="btn wa" target="_blank" rel="noopener" href="'+wa+'">WhatsApp</a>':'')
@@ -136,7 +138,18 @@ $('list').addEventListener('click',async e=>{
     try{const blob=await store.dsFile(o.id,o.file);const m=await openWith(blob,o.file.name||'pesanan.3mf');if(m)toast(m)}
     catch(err){toast('Gagal membuka: '+(err.message||err))}b.disabled=false;b.textContent=t}
   if(b.dataset.pv){const o=orders.find(x=>x.id===b.dataset.pv);if(o&&o.file)openPreview(()=>store.dsFile(o.id,o.file),'#'+o.order_number+' · '+(o.customer_name||'')+' · '+(o.file.name||'3MF'))}
+  if(b.dataset.shipsave){const o=orders.find(x=>x.id===b.dataset.shipsave);await saveShip(o,b)}
+  if(b.dataset.inv){const o=orders.find(x=>x.id===b.dataset.inv);const v=$('ship-'+o.id).value;if(v!==''&&Number(v)!==Number(o.shipping_cost||0))await saveShip(o,null);await copyText(invoice(o))}
   if(b.dataset.edit)openEdit(b.dataset.edit);if(b.dataset.file)openFileManager(b.dataset.file)});
+async function saveShip(o,btn){const v=Math.max(0,Math.round(Number($('ship-'+o.id).value||0)));if(btn){btn.disabled=true;btn.textContent='Menyimpan…'}
+  const data={...o,shipping_cost:v};delete data.id;delete data.created_at;delete data.order_number;delete data.images;
+  try{await store.save(o.id,o.status,data);o.shipping_cost=v;toast('Ongkir disimpan');render()}catch(e){toast('Gagal simpan ongkir: '+(e.message||e));if(btn){btn.disabled=false;btn.textContent='Simpan ongkir'}}}
+function invoice(o){const ship=Number(o.shipping_cost||0),sub=Number(o.total||0);
+  return ['*INVOICE DIVALICIOUS STUDIO*','No. pesanan: #'+o.order_number,'Tanggal: '+new Date(o.created_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}),'',
+   '*Kepada*',o.customer_name||'-',o.customer_phone||'-',o.shipping_address||'-','',
+   '*Pesanan* ('+String(o.product||'-').replace(/_/g,' ')+')',String(o.size_details||'').trim(),'',
+   'Subtotal: '+money(sub),'Ongkir: '+money(ship),'*TOTAL BAYAR: '+money(sub+ship)+'*','','Status: Selesai ✅','Terima kasih sudah berbelanja di Divalicious Studio 💜'].join('\n')}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Invoice disalin, tinggal tempel di WhatsApp')}catch{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();toast(ok?'Invoice disalin':'Gagal menyalin, izinkan akses clipboard')}}
 function openFileManager(id){
   const o=orders.find(x=>x.id===id);if(!o)return;
   const {id:_id,status:_status,images:_images,created_at:_created,order_number:_number,...orderData}=o;
