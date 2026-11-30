@@ -107,12 +107,11 @@ const cleanUser=u=>String(u||'').trim().toLowerCase();
 export async function unlock(password,username='admin'){
   let uname=cleanUser(username)||'admin',role='admin',pkcs8=null;
   const tryKey=async locked=>{try{const k=await pwKey(password,unb64(locked.salt),locked.it,'decrypt');return await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(locked.iv)},k,unb64(locked.ct))}catch{return null}};
-  if(uname!=='admin'){
-    let u=null;try{await ready();const snap=await getDoc(USERS_REF());u=snap.exists()?(snap.data().list||{})[uname]:null}catch{}
-    if(u){pkcs8=await tryKey(u);if(pkcs8)role=u.role||'staf'}
-  }
+  let list={};try{await ready();const snap=await getDoc(USERS_REF());list=snap.exists()?(snap.data().list||{}):{}}catch{}
+  if(uname!=='admin'&&list[uname]){pkcs8=await tryKey(list[uname]);if(pkcs8)role=list[uname].role||'staf'}
   // Password admin utama selalu bisa masuk sebagai admin, apa pun isi kolom nama pengguna.
-  if(!pkcs8){pkcs8=await tryKey(LOCKED_KEY);if(pkcs8){uname='admin';role='admin'}}
+  // Bila admin sudah mengganti password (list.admin), password lama di kode tidak berlaku lagi.
+  if(!pkcs8){pkcs8=await tryKey(list.admin||LOCKED_KEY);if(pkcs8){uname='admin';role='admin'}}
   if(!pkcs8)throw new Error(cleanUser(username)&&cleanUser(username)!=='admin'?'Nama pengguna atau password salah':'Password salah');
   const priv=await crypto.subtle.importKey('pkcs8',pkcs8,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
   async function loadAll(){
@@ -131,7 +130,7 @@ export async function unlock(password,username='admin'){
   return {
     user:{name:uname,role},
     // Kelola pengguna (hanya admin utama).
-    async users(){await ready();const s=await getDoc(USERS_REF());const l=s.exists()?s.data().list||{}:{};return Object.entries(l).map(([name,u])=>({name,role:u.role||'staf',created:u.created||''}))},
+    async users(){await ready();const s=await getDoc(USERS_REF());const l=s.exists()?s.data().list||{}:{};return Object.entries(l).filter(([name])=>name!=='admin').map(([name,u])=>({name,role:u.role||'staf',created:u.created||''}))},
     async addUser(name,pw,userRole='staf'){
       if(role!=='admin')throw new Error('Hanya admin yang bisa menambah pengguna');
       const n=cleanUser(name);if(!/^[a-z0-9._-]{3,30}$/.test(n)||n==='admin')throw new Error('Nama pengguna 3–30 huruf/angka, bukan "admin"');
@@ -141,9 +140,17 @@ export async function unlock(password,username='admin'){
       await ready();const s=await getDoc(USERS_REF());const list=s.exists()?{...(s.data().list||{})}:{};
       list[n]={salt:b64(salt),iv:b64(iv),it,ct:b64(ct),role:userRole,created:new Date().toISOString()};
       await setDoc(USERS_REF(),{list});return n},
+    // Ganti password pengguna yang sedang masuk (termasuk admin utama).
+    async changePassword(pw){
+      if(String(pw||'').length<4)throw new Error('Password minimal 4 karakter');
+      const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=310000;
+      const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(pw,salt,it,'encrypt'),pkcs8);
+      await ready();const s=await getDoc(USERS_REF());const list=s.exists()?{...(s.data().list||{})}:{};
+      list[uname]={...(list[uname]||{}),salt:b64(salt),iv:b64(iv),it,ct:b64(ct),role,changed:new Date().toISOString()};
+      await setDoc(USERS_REF(),{list})},
     async removeUser(name){
       if(role!=='admin')throw new Error('Hanya admin yang bisa menghapus pengguna');
-      await ready();const s=await getDoc(USERS_REF());const list=s.exists()?{...(s.data().list||{})}:{};delete list[cleanUser(name)];await setDoc(USERS_REF(),{list})},
+      await ready();const s=await getDoc(USERS_REF());const list=s.exists()?{...(s.data().list||{})}:{};const n=cleanUser(name);if(n==='admin')throw new Error('Admin utama tidak bisa dihapus');delete list[n];await setDoc(USERS_REF(),{list})},
     async list(){return numbered((await loadAll()).filter(o=>o.app!=='ds'))},
     async dsList(){return numbered((await loadAll()).filter(o=>o.app==='ds'))},
     // Menyusun ulang file 3MF dari potongan-potongannya.

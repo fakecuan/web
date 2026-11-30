@@ -43,7 +43,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <main class="wrap">
 <section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
-<nav class="tabs" role="tablist"><button type="button" role="tab" data-tab="orders" aria-selected="true">📦 Pesanan</button><button type="button" role="tab" data-tab="report" aria-selected="false">📊 Laporan</button><button type="button" role="tab" data-tab="customers" aria-selected="false">👥 Pelanggan</button><button type="button" role="tab" data-tab="users" aria-selected="false" id="usersTab" class="hidden">🔑 Pengguna</button></nav>
+<nav class="tabs" role="tablist"><button type="button" role="tab" data-tab="orders" aria-selected="true">📦 Pesanan</button><button type="button" role="tab" data-tab="report" aria-selected="false">📊 Laporan</button><button type="button" role="tab" data-tab="customers" aria-selected="false">👥 Pelanggan</button><button type="button" role="tab" data-tab="users" aria-selected="false" id="usersTab" class="hidden">🔑 Akun</button></nav>
 <section id="tab-orders">
 <div class="stats" id="stats"></div>
 <section class="panel">
@@ -70,12 +70,17 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 </section>
 <section id="tab-users" class="hidden">
 <section class="panel">
-<h2 class="sec" style="margin-top:0">Pengguna admin</h2>
+<h2 class="sec" style="margin-top:0">Ganti password saya</h2>
+<form id="pwForm" class="edit-grid"><div class="field"><label>Password baru</label><input id="pw1" type="password" required autocomplete="new-password"></div><div class="field"><label>Ulangi password baru</label><input id="pw2" type="password" required autocomplete="new-password"></div><div class="field full"><button class="btn acc">Simpan password baru</button></div></form>
+<p id="pwMsg" class="muted"></p>
+<div id="adminOnly">
+<h2 class="sec">Pengguna admin</h2>
 <p class="muted">Setiap pengguna masuk dengan nama dan password sendiri. Pengguna <b>admin</b> adalah akun utama dan tidak bisa dihapus.</p>
 <div class="tbl-wrap"><table class="tbl" id="userTable"></table></div>
 <h2 class="sec">Tambah pengguna</h2>
 <form id="userForm" class="edit-grid"><div class="field"><label>Nama pengguna</label><input id="newUser" autocapitalize="none" required placeholder="contoh: dessy"></div><div class="field"><label>Password</label><input id="newPass" type="text" required autocomplete="new-password"></div><div class="field"><label>Peran</label><select id="newRole"><option value="staf">Staf (pesanan, laporan, pelanggan)</option><option value="admin">Admin (juga kelola pengguna)</option></select></div><div class="field" style="align-self:end"><button class="btn acc" style="width:100%">＋ Tambah pengguna</button></div></form>
 <p id="userMsg" class="muted"></p>
+</div>
 </section>
 </section>
 </section>
@@ -83,7 +88,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <div id="modal" class="modal hidden"><div class="dialog" id="dialog"></div></div>
 <div id="toast" class="hidden"></div>
 <script type="module">
-import { unlock } from "../../form/orders-db.js?v=17";
+import { unlock } from "../../form/orders-db.js?v=18";
 import { saveFile, openPreview, openWith } from "./file-tools.js?v=5";
 const $=id=>document.getElementById(id);
 const statuses=['Pending','Produksi','Selesai'];
@@ -98,7 +103,7 @@ try{const u=localStorage.getItem('dsAdminUser');if(u)$('username').value=u}catch
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginErr').textContent='';
   const btn=e.submitter||$('loginForm').querySelector('button');btn.disabled=true;btn.textContent='Memeriksa…';
   try{store=await unlock($('password').value,$('username').value);try{localStorage.setItem('dsAdminUser',store.user.name)}catch{}
-    $('who').textContent='👤 '+store.user.name;$('usersTab').classList.toggle('hidden',store.user.role!=='admin');
+    $('who').textContent='👤 '+store.user.name;$('usersTab').classList.remove('hidden');$('adminOnly').classList.toggle('hidden',store.user.role!=='admin');
     $('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('topActions').classList.remove('hidden');await load()}
   catch(err){$('loginErr').textContent=err.message||'Gagal masuk'}
   btn.disabled=false;btn.textContent='Masuk'});
@@ -277,6 +282,11 @@ $('custSearch').addEventListener('input',renderCustomers);$('custSort').addEvent
 $('custCsv').addEventListener('click',()=>{csvDl([['Nama','No HP','Alamat','Jumlah pesanan','Total belanja','Selesai (dibayar)','Pesanan pertama','Pesanan terakhir'],...custList().map(c=>[c.name,c.phone,c.address,c.orders.length,c.spend,c.done,fdate(c.first),fdate(c.last)])],'pelanggan-divalicious-'+ymd(new Date())+'.csv')});
 
 /* ---------- pengguna ---------- */
+$('pwForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.submitter||$('pwForm').querySelector('button');
+  if($('pw1').value!==$('pw2').value){$('pwMsg').textContent='Password tidak sama.';return}
+  btn.disabled=true;$('pwMsg').textContent='Menyimpan…';
+  try{await store.changePassword($('pw1').value);$('pwMsg').textContent='Password '+store.user.name+' sudah diganti. Mulai sekarang masuk dengan password baru'+(store.user.name==='admin'?'; password lama tidak berlaku lagi.':'.');$('pw1').value='';$('pw2').value=''}
+  catch(err){$('pwMsg').textContent='Gagal: '+(err.message||err)}btn.disabled=false});
 async function loadUsers(){if(store.user.role!=='admin')return;$('userTable').innerHTML='<tr><td class="muted">Memuat…</td></tr>';
   try{const L=await store.users();$('userTable').innerHTML='<tr><th>Nama</th><th>Peran</th><th>Dibuat</th><th></th></tr><tr><td><b>admin</b></td><td>Admin utama</td><td>-</td><td></td></tr>'+L.map(u=>'<tr><td><b>'+esc(u.name)+'</b></td><td>'+(u.role==='admin'?'Admin':'Staf')+'</td><td>'+(u.created?new Date(u.created).toLocaleDateString('id-ID'):'-')+'</td><td class="n"><button class="btn danger" data-deluser="'+esc(u.name)+'">Hapus</button></td></tr>').join('')}
   catch(e){$('userTable').innerHTML='<tr><td class="muted">Gagal memuat: '+esc(e.message||e)+'</td></tr>'}}
