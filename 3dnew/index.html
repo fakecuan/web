@@ -2571,7 +2571,7 @@ refresh();
  let lastCustomer=null;
  const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error("waktu habis")),ms))]);
  const submitAll=async customer=>{
-  const {submitDsOrder}=await withTimeout(import("../form/orders-db.js?v=18"),30000);
+  const {submitDsOrder}=await withTimeout(import("../form/orders-db.js?v=19"),30000);
   const safe=C().safeName(customer.name),list=items.slice(),n=list.length,failed=[];
   for(let i=0;i<n;i++){const it=list[i];
    cstat.textContent=`Menyimpan pesanan ${i+1} dari ${n} ke admin…`;

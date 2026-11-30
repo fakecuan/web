@@ -218,7 +218,12 @@ export async function unlock(password,username='admin'){
     // current = daftar gambar pesanan saat ini (dari list()); mengembalikan daftar baru.
     async addImage(id,current,thumb,full){await ready();const k=newKey();await setDoc(doc(db,IMAGES,imgDocId(id,k)),{full});const next=[...current,{k,thumb}];await updateDoc(doc(db,COLLECTION,id),{images:next,thumb:deleteField()});return next},
     async getImage(id,k){await ready();const s=await getDoc(doc(db,IMAGES,imgDocId(id,k)));return s.exists()?s.data().full:null},
-    async removeImage(id,current,k){await ready();const next=current.filter(x=>x.k!==k);await updateDoc(doc(db,COLLECTION,id),{images:next,thumb:deleteField()});try{await deleteDoc(doc(db,IMAGES,imgDocId(id,k)))}catch{}return next},
-    async remove(id,current=[]){await ready();await deleteDoc(doc(db,COLLECTION,id));for(const im of current){try{await deleteDoc(doc(db,IMAGES,imgDocId(id,im.k)))}catch{}}}
+    // Memakai gambar yang sudah tersimpan di pesanan lain tanpa menyimpan ulang file-nya.
+    // src = {id, k} menunjuk dokumen gambar asli.
+    async linkImage(id,current,thumb,src){await ready();const k=newKey();const next=[...current,{k,thumb,src:{id:src.id,k:src.k||''}}];await updateDoc(doc(db,COLLECTION,id),{images:next,thumb:deleteField()});return next},
+    // keep=true: file gambar masih dipakai pesanan lain, jadi hanya tautannya yang dilepas.
+    async removeImage(id,current,k,keep=false){await ready();const im=current.find(x=>x.k===k);const next=current.filter(x=>x.k!==k);await updateDoc(doc(db,COLLECTION,id),{images:next,thumb:deleteField()});if(!keep&&!im?.src){try{await deleteDoc(doc(db,IMAGES,imgDocId(id,k)))}catch{}}return next},
+    // keepKeys: kunci gambar (k) milik pesanan ini yang masih dipakai pesanan lain.
+    async remove(id,current=[],keepKeys=[]){await ready();await deleteDoc(doc(db,COLLECTION,id));for(const im of current){if(im.src||keepKeys.includes(im.k))continue;try{await deleteDoc(doc(db,IMAGES,imgDocId(id,im.k)))}catch{}}}
   };
 }
