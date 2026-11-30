@@ -41,7 +41,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <body>
 <div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT</small></div><div id="topActions" class="hidden"><span class="who" id="who"></span><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
-<section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna</label><input id="username" autocomplete="username" autocapitalize="none" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
+<section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
 <nav class="tabs" role="tablist"><button type="button" role="tab" data-tab="orders" aria-selected="true">📦 Pesanan</button><button type="button" role="tab" data-tab="report" aria-selected="false">📊 Laporan</button><button type="button" role="tab" data-tab="customers" aria-selected="false">👥 Pelanggan</button><button type="button" role="tab" data-tab="users" aria-selected="false" id="usersTab" class="hidden">🔑 Pengguna</button></nav>
 <section id="tab-orders">
@@ -83,7 +83,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <div id="modal" class="modal hidden"><div class="dialog" id="dialog"></div></div>
 <div id="toast" class="hidden"></div>
 <script type="module">
-import { unlock } from "../../form/orders-db.js?v=16";
+import { unlock } from "../../form/orders-db.js?v=17";
 import { saveFile, openPreview, openWith } from "./file-tools.js?v=5";
 const $=id=>document.getElementById(id);
 const statuses=['Pending','Produksi','Selesai'];

@@ -105,17 +105,15 @@ const USERS_REF=()=>doc(db,'dvaMeta','users');
 const pwKey=async(password,salt,it,usage)=>{const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,[usage])};
 const cleanUser=u=>String(u||'').trim().toLowerCase();
 export async function unlock(password,username='admin'){
-  const uname=cleanUser(username)||'admin';
-  let locked=LOCKED_KEY,role='admin';
+  let uname=cleanUser(username)||'admin',role='admin',pkcs8=null;
+  const tryKey=async locked=>{try{const k=await pwKey(password,unb64(locked.salt),locked.it,'decrypt');return await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(locked.iv)},k,unb64(locked.ct))}catch{return null}};
   if(uname!=='admin'){
-    await ready();const snap=await getDoc(USERS_REF());const u=snap.exists()?(snap.data().list||{})[uname]:null;
-    if(!u)throw new Error('Nama pengguna tidak ditemukan');
-    locked=u;role=u.role||'staf';
+    let u=null;try{await ready();const snap=await getDoc(USERS_REF());u=snap.exists()?(snap.data().list||{})[uname]:null}catch{}
+    if(u){pkcs8=await tryKey(u);if(pkcs8)role=u.role||'staf'}
   }
-  const k=await pwKey(password,unb64(locked.salt),locked.it,'decrypt');
-  let pkcs8;
-  try{pkcs8=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(locked.iv)},k,unb64(locked.ct))}
-  catch{throw new Error('Password salah')}
+  // Password admin utama selalu bisa masuk sebagai admin, apa pun isi kolom nama pengguna.
+  if(!pkcs8){pkcs8=await tryKey(LOCKED_KEY);if(pkcs8){uname='admin';role='admin'}}
+  if(!pkcs8)throw new Error(cleanUser(username)&&cleanUser(username)!=='admin'?'Nama pengguna atau password salah':'Password salah');
   const priv=await crypto.subtle.importKey('pkcs8',pkcs8,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
   async function loadAll(){
     await ready();
