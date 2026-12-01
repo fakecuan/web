@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '1.5';          // naikkan setiap ada perubahan
+const APP_VERSION = '1.6';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -134,7 +134,7 @@ async function thumbUrl(id) { if (!id) return ''; if (TURL.has(id)) return TURL.
 /* ---------------- nomor halaman (#1) di pojok kanan atas gambar ---------------- */
 const stampOn = proj => !!proj && proj.stamp !== false;
 const pageNum = pg => STATE.proj ? STATE.proj.pages.indexOf(pg.id) + 1 : 0;
-function stampGeom(W, H) { const fs = Math.max(9, W * 0.022); return { fs, x: W * 0.965, y: H * 0.022 + fs }; }
+function stampGeom(W, H) { const fs = Math.max(12, W * 0.034); return { fs, x: W * 0.962, y: H * 0.02 + fs }; }
 function drawStampCtx(ctx, W, H, n) {
   const g = stampGeom(W, H); ctx.save();
   ctx.font = `700 ${g.fs}px Archivo, Inter, Arial, sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
