@@ -48,7 +48,8 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <div class="stats" id="stats"></div>
 <section class="panel">
 <div class="toolbar"><input id="search" placeholder="Cari nama, no. HP, alamat, isi pesanan…"><select id="statusFilter"><option value="">Semua status</option><option>Pending</option><option>Produksi</option><option>Selesai</option></select><button id="reload" class="btn light" type="button">↻ Muat ulang</button></div>
-<div class="row" style="margin:-4px 0 12px"><button id="mergePendingBtn" class="btn acc" type="button">🧩 Gabung 3MF Pending</button> <button id="rolliePendingBtn" class="btn light" type="button">👟 Unduh Rollie Pending</button></div>
+<div class="row" style="margin:-4px 0 12px"><button id="mergePendingBtn" class="btn acc" type="button">🧩 Gabung 3MF Pending</button></div>
+<div class="row" style="margin:-4px 0 12px;gap:8px;flex-wrap:nowrap"><select id="dlProd" style="flex:1;min-width:0" aria-label="Pilih produk"><option value="">Pilih produk…</option></select><button id="dlProdBtn" class="btn light" type="button" style="white-space:nowrap">⬇️ Unduh Pending</button></div>
 <div id="list"></div>
 </section>
 </section>
@@ -119,7 +120,7 @@ $('search').addEventListener('input',render);$('statusFilter').addEventListener(
 async function load(){$('list').innerHTML='<div class="empty">Memuat pesanan…</div>';
   try{orders=(await store.dsList()).map(o=>({...o,status:stat(o.status)}));render();renderReport();renderCustomers()}
   catch(e){$('list').innerHTML='<div class="empty">Gagal memuat: '+esc(e.message||e)+'</div>'}}
-function render(){if(typeof renderCustomers==='function'&&orders.length)setTimeout(()=>{renderReport();renderCustomers()},0);
+function render(){try{fillDlProd()}catch(e){}if(typeof renderCustomers==='function'&&orders.length)setTimeout(()=>{renderReport();renderCustomers()},0);
   const c=statuses.map(s=>orders.filter(o=>o.status===s).length);
   const done=orders.filter(o=>o.status==='Selesai').reduce((a,o)=>a+pay(o),0);
   $('stats').innerHTML=[['Total pesanan',orders.length],['Pending',c[0]],['Produksi',c[1]],['Selesai · '+money(done),c[2]]].map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><strong>'+x[1]+'</strong></div>').join('');
@@ -329,11 +330,12 @@ function openRolliePlate(){
 
 
 /* ---------- gabung semua 3MF pesanan Pending ---------- */
-function openMergePending(){
-  const L=orders.filter(o=>o.status==='Pending');
+function openMergePending(pred,title){
+  if(typeof pred!=='function')pred=null;
+  const L=orders.filter(o=>o.status==='Pending'&&(!pred||pred(o)));
   const isR=o=>/ROLLIE/i.test(o.product||'');
   const withFile=L.filter(o=>(o.file&&o.file.chunks)||isR(o)),noFile=L.filter(o=>!(o.file&&o.file.chunks)&&!isR(o));
-  $('dialog').innerHTML='<h2 style="margin:0 0 4px">🧩 Gabung 3MF Pending</h2><div class="sub">Semua file 3MF pesanan berstatus <b>Pending</b> digabung jadi satu proyek Bambu Studio. Setiap pesanan ditaruh di <b>plate sendiri</b> (nama plate = nomor pesanan & pelanggan), warna filamen ikut.</div>'
+  $('dialog').innerHTML='<h2 style="margin:0 0 4px">'+(title?'⬇️ Pending · '+esc(title):'🧩 Gabung 3MF Pending')+'</h2><div class="sub">Semua file 3MF pesanan berstatus <b>Pending</b> digabung jadi satu proyek Bambu Studio. Setiap pesanan ditaruh di <b>plate sendiri</b> (nama plate = nomor pesanan & pelanggan), warna filamen ikut.</div>'
    +'<div style="margin:14px 0">'+(withFile.length?withFile.map(o=>'<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-mg="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b><br><span class="sub">'+esc(prodName(o.product))+(qtyOf(o)>1?' · <b>qty '+qtyOf(o)+'</b> (cetak ulang plate ini '+qtyOf(o)+'×)':'')+(isGift(o)?' · 🎁 hadiah':'')+' · '+(isR(o)?'👟 dibuat ulang versi terbaru':(o.file.size/1048576).toFixed(1)+' MB')+'</span></span></label>').join(''):'<div class="empty">Tidak ada pesanan Pending yang punya file 3MF.</div>')
    +(noFile.length?'<p class="sub">Tanpa file (dilewati): '+noFile.map(o=>'#'+o.order_number).join(', ')+'</p>':'')+'</div>'
    +'<p class="sub" style="margin:0 0 10px">👟 Pesanan Rollie Charm dan Rollie Ice selalu dibuat ulang dengan model terbaru, dan file di pesanannya ikut diganti.</p>'
@@ -355,18 +357,19 @@ function openMergePending(){
         }else{$('mgMsg').textContent='Mengambil file '+(i+1)+' dari '+ids.length+' (#'+o.order_number+')…';src.push({blob:await store.dsFile(o.id,o.file),plateName:base})}}
       const r=await merge3mf(src,(i,n)=>{$('mgMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=ids.map(id=>(orders.find(x=>x.id===id)||{}).order_number).filter(x=>x!=null).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
-      const name='PENDING_GABUNGAN_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+r.plates+'-plate.3mf';
+      const name=(title?String(title).toUpperCase().replace(/[^A-Z0-9×]+/g,'-').replace(/×/g,'x')+'_PENDING_':'PENDING_GABUNGAN_')+ymd(new Date())+'_ORDER-'+nosTxt+'_'+r.plates+'-plate.3mf';
       const m=await saveFile(r.blob,name);
       $('mgMsg').innerHTML='Selesai: '+r.plates+' plate, '+r.colors.length+' warna filamen. '+esc(m)+(saved?'<br>✅ '+saved+' file Rollie di pesanan sudah diganti ke versi terbaru.':'')+(notes.length?'<br>ℹ️ '+esc(notes.join('; ')):'')+(r.skipped.length?'<br>⚠️ Dilewati: '+esc(r.skipped.join('; ')):'');render();
     }catch(err){$('mgMsg').textContent='Gagal: '+(err.message||err)}
     b.disabled=false}}
-$('mergePendingBtn').addEventListener('click',openMergePending);
+$('mergePendingBtn').addEventListener('click',()=>openMergePending());
 /* ---------- unduh Rollie pending: semua sepatu + 1 set frame/roda/baut ---------- */
-function openRolliePending(){
+function openRolliePending(pred,title){
+  if(typeof pred!=='function')pred=o=>/ROLLIE/i.test(o.product||'');
   const isIce=o=>/ROLLIE[_ -]?ICE/i.test(o.product||'');
-  const L=orders.filter(o=>o.status==='Pending'&&/ROLLIE/i.test(o.product||''));
+  const L=orders.filter(o=>o.status==='Pending'&&pred(o));
   const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rq="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+(isIce(o)?'Ice':'Charm')+'</span><br><span class="sub">'+(r.nama?'Nama: <b>'+esc(r.nama)+'</b>':'Polos')+' · '+esc(r.warna)+' · '+(r.kaki.length>1?'kiri + kanan':(r.kaki[0]==='L'?'kiri':'kanan'))+(r.qty>1?' · qty '+r.qty:'')+'</span></span></label>'};
-  $('dialog').innerHTML='<h2 style="margin:0 0 4px">👟 Unduh Rollie Pending</h2><div class="sub">Satu file 3MF berisi <b>semua sepatu</b> pesanan Pending (nama &amp; warna masing-masing), ditambah <b>satu set saja</b> frame kanan-kiri, 4 roda, 4 velg, dan 4 baut. Kalau ada Rollie Ice, ditambah satu set frame es + blade.</div>'
+  $('dialog').innerHTML='<h2 style="margin:0 0 4px">⬇️ Pending · '+esc(title||'Rollie')+'</h2><div class="sub">Satu file 3MF: <b>semua sepatu</b> pesanan Pending (nama &amp; warna masing-masing) disusun di plate sepatu, lalu <b>satu set saja</b> '+(L.some(isIce)&&!L.some(o=>!isIce(o))?'frame es + blade':'frame kanan-kiri, 4 roda, 4 velg, dan 4 baut')+' di plate sendiri.</div>'
    +'<div style="margin:14px 0">'+(L.length?L.map(row).join(''):'<div class="empty">Tidak ada pesanan Rollie berstatus Pending.</div>')+'</div>'
    +'<p class="sub" id="rqMsg"></p><div class="row" style="justify-content:flex-end"><button id="rqCancel" class="btn light">Tutup</button><button id="rqGo" class="btn acc"'+(L.length?'':' disabled')+'>Unduh 3MF</button></div>';
   $('modal').classList.remove('hidden');
@@ -381,9 +384,15 @@ function openRolliePending(){
       if(sel.some(isIce)){const s=await rc.buildPartsSet(true);src.push({blob:s.blob,plateName:'Set frame es & blade'})}
       const r=await merge3mf(src,(i,n)=>{$('rqMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=sel.map(o=>o.order_number).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
-      const m=await saveFile(r.blob,'ROLLIE_PENDING_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+list.length+'-sepatu.3mf');
+      const pre=sel.every(isIce)?'ROLLIE-ICE':sel.some(isIce)?'ROLLIE':'ROLLIE-CHARM';const m=await saveFile(r.blob,pre+'_PENDING_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+list.length+'-sepatu.3mf');
       $('rqMsg').textContent='Selesai: '+list.length+' sepatu + set part, '+r.plates+' plate. '+m+(r.skipped.length?' ⚠️ Dilewati: '+r.skipped.join('; '):'')}
     catch(err){$('rqMsg').textContent='Gagal: '+(err.message||err)}b.disabled=false}}
-$('rolliePendingBtn').addEventListener('click',openRolliePending);
+function fillDlProd(){const el=$('dlProd');if(!el)return;const cur=el.value,m=new Map();
+  orders.forEach(o=>{const k=prodName(o.product);if(!m.has(k))m.set(k,0);if(o.status==='Pending')m.set(k,m.get(k)+1)});
+  const keys=[...m.keys()].sort((a,b)=>m.get(b)-m.get(a)||a.localeCompare(b));
+  el.innerHTML='<option value="">Pilih produk…</option>'+keys.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+m.get(k)+' pending)</option>').join('');if(keys.includes(cur))el.value=cur}
+$('dlProdBtn').addEventListener('click',()=>{const k=$('dlProd').value;if(!k){$('dlProd').focus();return}
+  const pred=o=>prodName(o.product)===k;
+  if(/ROLLIE/i.test(k))openRolliePending(pred,k);else openMergePending(pred,k)});
 </script>
 </body></html>
