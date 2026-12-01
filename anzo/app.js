@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '1.8';          // naikkan setiap ada perubahan
+const APP_VERSION = '1.9';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -164,7 +164,7 @@ function pdfFreshStream(page) { page.contentStream = undefined; page.contentStre
 const hasEdit = e => !!e && !!((e.objects && e.objects.length) || (e.adj && (e.adj.b || e.adj.c || e.adj.s || e.adj.h)) || e.flipX || e.flipY);
 function hashStr(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 const curV = p => p.versions[p.active] || p.versions[0];
-const sigOf = p => { const v = curV(p); return v.id + '|' + (hasEdit(v.edit) ? hashStr(JSON.stringify(v.edit)) : '0'); };
+const sigOf = p => { const v = curV(p); return v.id + (v.origBlobId ? ':' + v.blobId : '') + '|' + (hasEdit(v.edit) ? hashStr(JSON.stringify(v.edit)) : '0'); };
 const pageDirty = p => p.savedSig !== sigOf(p);
 const quality = () => LS.get('anzo-q', 0.82);
 
@@ -907,6 +907,8 @@ async function closeEditor() {
   if (!ED.c) return;
   if (ED.saveT) await saveEdit();
   const pg = ED.pg;
+  if (ED.tmpBases && ED.tmpBases.size && pg) { const refs = new Set(); pg.versions.forEach(v => { refs.add(v.blobId); refs.add(v.origBlobId); }); ED.tmpBases.forEach(id => { if (!refs.has(id)) DB.del('blobs', id); }); ED.tmpBases.clear(); }
+  PX.reset();
   ED.c.dispose(); ED.c = null; ED.pg = null; ED.draft = null; $('#props').innerHTML = '';
   if (ED.baseUrl) { URL.revokeObjectURL(ED.baseUrl); ED.baseUrl = null; }
   if (ED.thumbDirty && pg) { ED.thumbDirty = false; await refreshThumb(pg); }
@@ -925,6 +927,7 @@ async function loadVersion() {
   const el = document.createElement('canvas'); stage.prepend(el);
   const c = new fabric.Canvas(el, { preserveObjectStacking: true, stopContextMenu: true, fireRightClick: false, enableRetinaScaling: true, selectionColor: 'rgba(243,146,0,.12)', selectionBorderColor: '#f39200', targetFindTolerance: 10 });
   ED.c = c; ED.loading = true;
+  PX.reset(); ED.baseId = v.blobId;
   const e = v.edit || {}; ED.adj = { b: 0, c: 0, s: 0, h: 0, ...(e.adj || {}) }; ED.flipX = !!e.flipX; ED.flipY = !!e.flipY;
   ED.width = Math.max(2, Math.round(v.w / 200));
   if (ED.baseUrl) URL.revokeObjectURL(ED.baseUrl);
@@ -941,7 +944,8 @@ function fitView() {
   c.setDimensions({ width: W, height: H }); const v = ED.v; const z = Math.min(W / v.w, H / v.h) * 0.92;
   c.setViewportTransform([z, 0, 0, z, (W - v.w * z) / 2, (H - v.h * z) / 2]); c.requestRenderAll();
 }
-function stateOf() { return { objects: ED.c.getObjects().filter(o => !o.isDraft).map(ser), adj: { ...ED.adj }, flipX: ED.flipX, flipY: ED.flipY }; }
+function stateOf() { return { objects: ED.c.getObjects().filter(o => !o.isDraft).map(ser), adj: { ...ED.adj }, flipX: ED.flipX, flipY: ED.flipY, baseId: ED.baseId }; }
+const editOnly = st => { const { baseId, ...r } = st; return r; };
 function commit() {
   if (ED.loading || !ED.c) return;
   const s = JSON.stringify(stateOf()); if (s === ED.undo[ED.undo.length - 1]) return;
@@ -950,13 +954,16 @@ function commit() {
 function scheduleSave() { clearTimeout(ED.saveT); ED.saveT = setTimeout(saveEdit, 500); }
 async function saveEdit() {
   clearTimeout(ED.saveT); ED.saveT = null; if (!ED.pg || !ED.c) return;
-  const st = stateOf(); ED.v.edit = hasEdit(st) ? st : null; renderVersionSelect();
+  const st = stateOf(); ED.v.edit = hasEdit(st) ? editOnly(st) : null;
+  if (ED.baseId && ED.baseId !== ED.v.blobId) { if (!ED.v.origBlobId) ED.v.origBlobId = ED.v.blobId; ED.v.blobId = ED.baseId; }
+  renderVersionSelect();
   await savePage(ED.pg); ED.thumbDirty = true;
 }
 function updUndo() { $('#edUndo').disabled = ED.undo.length < 2; $('#edRedo').disabled = !ED.redo.length; }
 async function restore(s) {
   const st = JSON.parse(s), c = ED.c; ED.loading = true;
   c.discardActiveObject(); c.getObjects().slice().forEach(o => c.remove(o));
+  if (st.baseId && st.baseId !== ED.baseId) await PX.loadBase(st.baseId);
   ED.adj = { ...st.adj }; ED.flipX = st.flipX; ED.flipY = st.flipY; applyBase(ED.base, st);
   (await enliven(st.objects)).forEach(o => { c.add(o); lockApply(o); });
   c.requestRenderAll(); ED.loading = false; updUndo(); scheduleSave(); renderProps();
@@ -971,6 +978,7 @@ function bindCanvas(c) {
   c.on('object:modified', () => { commit(); renderProps(); });
   c.on('path:created', e => { e.path.set({ nm: 'Kuas', strokeUniform: true }); commit(); });
   c.on('selection:created', renderProps); c.on('selection:updated', renderProps); c.on('selection:cleared', renderProps);
+  c.on('after:render', () => PX.drawOverlay(c.contextContainer));
   c.on('after:render', () => { // nomor halaman (hanya tampilan, bukan lapisan)
     if (!ED.pg || !stampOn(STATE.proj)) return; const n = pageNum(ED.pg); if (!n) return;
     const ctx = c.contextContainer, r = c.getRetinaScaling(), v = c.viewportTransform;
@@ -994,6 +1002,7 @@ function drawStyle() {
 function onDown(o) {
   if (ED.pinch) return; const c = ED.c, e = o.e, p = c.getPointer(e), t = ED.tool;
   if (t === 'pan' || ED.spacePan) { ED.panLast = xy(e); if (ED.spacePan) c.setCursor('grabbing'); return; }
+  if (PX.owns(t) || t === 'crange') { PX.down(e, p); return; }
   if (t === 'text') { addText(p); return; }
   if (t === 'pick') { pickColor(e); return; }
   if (!['line', 'arrow', 'rect', 'ellipse', 'crop'].includes(t)) return;
@@ -1010,6 +1019,7 @@ function onDown(o) {
 function onMove(o) {
   const c = ED.c, e = o.e;
   if ((ED.tool === 'pan' || ED.spacePan) && ED.panLast && !ED.pinch) { const q = xy(e); c.relativePan(new fabric.Point(q.x - ED.panLast.x, q.y - ED.panLast.y)); ED.panLast = q; return; }
+  if ((PX.owns(ED.tool) || ED.tool === 'crange') && !ED.pinch && !ED.spacePan) { PX.move(e, c.getPointer(e)); return; }
   const d = ED.draft; if (!d || !d.obj || ED.pinch || d.done) return;
   let p = c.getPointer(e);
   if (d.t === 'line') { p = snapPt(d.x, d.y, p.x, p.y); d.obj.set({ x2: p.x, y2: p.y }); }
@@ -1018,8 +1028,9 @@ function onMove(o) {
   else d.obj.set({ left: Math.min(d.x, p.x), top: Math.min(d.y, p.y), width: Math.abs(p.x - d.x), height: Math.abs(p.y - d.y) });
   d.obj.setCoords(); c.requestRenderAll();
 }
-function onUp() {
+function onUp(o) {
   if (ED.tool === 'pan' || ED.spacePan || ED.panLast) { ED.panLast = null; if (ED.spacePan) ED.c.setCursor('grab'); return; }
+  if (PX.owns(ED.tool) || ED.tool === 'crange') { PX.up(o && o.e); return; }
   const d = ED.draft, c = ED.c; if (!d || !d.obj || d.done) return;
   const b = d.obj.getBoundingRect(true, true);
   if (Math.max(b.width, b.height) < 6) { c.remove(d.obj); ED.draft = null; return; }
@@ -1051,7 +1062,7 @@ function pickColor(e) {
   setColor(hex); toast('Warna diambil: ' + hex);
 }
 function toolFlags(t) {
-  const c = ED.c, drawing = ['text', 'line', 'arrow', 'rect', 'ellipse', 'pick', 'crop', 'pan'].includes(t);
+  const c = ED.c, drawing = ['text', 'line', 'arrow', 'rect', 'ellipse', 'pick', 'crop', 'pan'].includes(t) || PX.owns(t) || t === 'crange';
   c.isDrawingMode = t === 'brush';
   c.selection = !drawing && t !== 'brush'; c.skipTargetFind = drawing;
   c.defaultCursor = c.hoverCursor = t === 'pan' ? 'grab' : drawing ? 'crosshair' : 'default';
@@ -1078,13 +1089,20 @@ function setTool(t) {
   if (t === 'paste') { pasteButton(pastedInEditor); return; }
   if (t === 'copy') { copyImageToClipboard(); return; }
   if (t === 'pickrev') { PICK_PAGE = null; $('#fileRev').click(); return; }
+  if (t === 'g-sel' || t === 'g-heal' || t === 'g-adj') {
+    const g = t === 'g-sel' ? PX.SEL : t === 'g-heal' ? PX.HEAL : PX.ADJ;
+    menu({ 'g-sel': 'Seleksi', 'g-heal': 'Perbaiki', 'g-adj': 'Warna' }[t], Object.entries(g).map(([k, [nm, ic, sc]]) => ({ label: `${ic}  ${nm}${sc ? '   (' + sc + ')' : ''}`, fn: () => setTool(k) })));
+    return;
+  }
+  const prevTool = ED.tool;
   if (ED.draft && t !== ED.tool) cancelDraft();
   if (t === 'pick') ED.pickTargets = c.getActiveObjects();
   ED.tool = t; $$('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   const drawing = toolFlags(t);
   if (t === 'brush') { const br = new fabric.PencilBrush(c); br.color = ED.color; br.width = ED.width; br.decimate = 2; c.freeDrawingBrush = br; }
   if (drawing || t === 'brush') c.discardActiveObject();
-  c.requestRenderAll(); renderProps();
+  [['g-sel', PX.SEL], ['g-heal', PX.HEAL], ['g-adj', PX.ADJ]].forEach(([g, set]) => { const b = $(`#tools [data-tool="${g}"]`); if (!b) return; const on = !!set[t]; b.classList.toggle('on', on); if (on) b.innerHTML = `<i>${set[t][1]}</i>${set[t][0].split(' ')[0]}`; });
+  c.requestRenderAll(); renderProps(); PX.enter(t, prevTool);
 }
 function mainColor(o) { if (!o) return ED.color; if (/text/.test(o.type)) return o.fill; if ((o.type === 'rect' || o.type === 'ellipse') && o.fill && o.fill !== 'transparent') return o.fill; return o.stroke || ED.color; }
 function colorTargets(objs, col) {
@@ -1107,6 +1125,7 @@ const rng = (k, label, v, min, max, step = 1) => `<div class="row"><span class="
 function renderProps() {
   const P = $('#props'); if (!ED.c) { P.innerHTML = ''; return; }
   const t = ED.tool, sel = ED.c.getActiveObjects(), one = sel.length === 1 ? sel[0] : null;
+  if (PX.owns(t) || t === 'crange') { P.innerHTML = PX.props(t); PX.afterProps(); return; }
   let h = '';
   if (t === 'adjust') {
     h = `<h4>Sesuaikan gambar dasar</h4>${rng('adj.b', 'Kecerahan', ED.adj.b, -100, 100)}${rng('adj.c', 'Kontras', ED.adj.c, -100, 100)}${rng('adj.s', 'Saturasi', ED.adj.s, -100, 100)}${rng('adj.h', 'Rona warna', ED.adj.h, -180, 180)}
@@ -1159,6 +1178,7 @@ function renderProps() {
 }
 
 function propsInput(e) {
+  if (e.target.dataset.pxr || e.target.dataset.pxc) { PX.input(e); return; }
   const c = ED.c, el = e.target, objs = c.getActiveObjects(), o = objs[0], final = e.type === 'change';
   if (el.dataset.colorin !== undefined) { if (final) setColor(el.value); return; }
   if (el.dataset.ai) { const pg = ED.pg; if (el.dataset.ai === 'note') pg.note = el.value; else pg.marks = el.checked; clearTimeout(ED.aiT); ED.aiT = setTimeout(async () => { await savePage(pg); if (STATE.proj) { STATE.proj.dirty = true; saveProj(STATE.proj); } }, 400); return; }
@@ -1180,7 +1200,8 @@ function propsInput(e) {
   c.requestRenderAll(); if (final) commit();
 }
 async function propsClick(e) {
-  const c = ED.c; if (!c) return; const objs = c.getActiveObjects(), o = objs[0];
+  const c = ED.c; if (!c) return;
+  if (await PX.click(e)) return; const objs = c.getActiveObjects(), o = objs[0];
   const col = e.target.closest('[data-color]'); if (col) { setColor(col.dataset.color); return; }
   const tg = e.target.closest('[data-tg]'); if (tg) { ED.pg.target = tg.dataset.tg; await savePage(ED.pg); renderProps(); return; }
   const l = e.target.closest('[data-l]');
@@ -1260,7 +1281,7 @@ async function geometryOp(kind, rect) {
     const st = stateOf(); st.flipX = false; st.flipY = false;
     const base = kind === 'rot' ? 'Diputar' : 'Crop'; const n = ED.pg.versions.filter(x => x.name.startsWith(base)).length + 1;
     // versi lama kembali tanpa perubahan posisi objek
-    ED.pg.versions.push({ id: uid(), name: `${base} ${n}`, blobId: await putBlob(out), w: cv.width, h: cv.height, edit: hasEdit(st) ? st : null });
+    ED.pg.versions.push({ id: uid(), name: `${base} ${n}`, blobId: await putBlob(out), w: cv.width, h: cv.height, edit: hasEdit(st) ? editOnly(st) : null });
     ED.pg.active = ED.pg.versions.length - 1; await savePage(ED.pg); ED.thumbDirty = true;
     busy(); await loadVersion(); toast(`Versi baru "${base} ${n}" dibuat. Versi lama tetap ada.`);
   } catch (e) { busy(); ED.loading = false; toast('Gagal: ' + e.message); }
@@ -1285,7 +1306,7 @@ async function copyVersionImage(v, name, pg) {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': p })]); toast('Gambar tersalin. Tinggal paste di ChatGPT.');
   } catch (e) { busy(); toast('Tidak bisa menyalin gambar di browser ini. Pakai "Kirim ke ChatGPT" atau simpan gambarnya.', 4500); }
 }
-async function copyImageToClipboard() { if (ED.saveT) { clearTimeout(ED.saveT); ED.saveT = null; const st = stateOf(); ED.v.edit = hasEdit(st) ? st : null; savePage(ED.pg); ED.thumbDirty = true; } copyVersionImage(ED.v, ED.pg.name, ED.pg); }
+async function copyImageToClipboard() { if (ED.saveT) { clearTimeout(ED.saveT); ED.saveT = null; const st = stateOf(); ED.v.edit = hasEdit(st) ? editOnly(st) : null; if (ED.baseId && ED.baseId !== ED.v.blobId) { if (!ED.v.origBlobId) ED.v.origBlobId = ED.v.blobId; ED.v.blobId = ED.baseId; } savePage(ED.pg); ED.thumbDirty = true; } copyVersionImage(ED.v, ED.pg.name, ED.pg); }
 async function shareToChat() {
   await saveEdit(); const text = buildPrompt(ED.pg);
   const copied = await copyText(text);
@@ -1310,11 +1331,543 @@ function edMoreMenu() {
       if (!await confirmBox('Hapus versi?', `Versi "${v.name}" beserta editnya akan dihapus.`)) return;
       const i = pg.active; pg.versions.splice(i, 1); pg.active = Math.max(0, i - 1); DB.del('blobs', v.blobId); blobIdsOfEdit(v.edit).forEach(id => DB.del('blobs', id));
       await savePage(pg); ED.thumbDirty = true; await loadVersion(); } },
+    v.origBlobId && { label: 'Kembalikan piksel asli versi ini', sub: 'Membatalkan semua edit piksel (seleksi, perbaikan, warna)', fn: async () => { ED.baseId = v.origBlobId; await PX.loadBase(v.origBlobId); applyBase(ED.base, ED); ED.c.requestRenderAll(); commit(); toast('Piksel asli dikembalikan'); } },
     { label: 'Simpan gambar halaman ini', fn: async () => { await saveEdit(); exportPageImage(pg); } },
     { label: 'Tempel gambar dari clipboard', fn: () => pasteButton(pastedInEditor) },
     { label: 'Simpan PDF projek', sub: 'Menimpa file PDF', fn: async () => { await saveEdit(); saveProject(STATE.proj); } }
   ]);
 }
+
+/* =========================================================
+   PIKSEL ala Photoshop: seleksi, perbaikan, Hue/Saturation, Levels, Color Range
+   Semua bekerja pada piksel gambar dasar versi aktif (PNG tanpa kompresi).
+   ========================================================= */
+const PX = (() => {
+  const SEL = { objsel: ['Pilih Objek', '⬚', 'W'], quicksel: ['Seleksi Cepat', '🖌', 'W'], wand: ['Tongkat Ajaib', '🪄', 'W'], selbrush: ['Kuas Seleksi', '◍', 'L'], lasso: ['Laso', '➰', 'L'], polylasso: ['Laso Poligon', '⬠', 'L'], maglasso: ['Laso Magnet', '🧲', 'L'], crange: ['Rentang Warna', '🎯', ''] };
+  const HEAL = { spotheal: ['Spot Healing', '🩹', 'J'], remove: ['Hapus (Remove)', '🧽', 'J'], healbrush: ['Healing Brush', '✚', 'J'], patch: ['Patch', '▦', 'J'] };
+  const ADJ = { huesat: ['Hue/Saturasi', '🎨', 'Ctrl+U'], levels: ['Levels', '📊', 'Ctrl+L'], adjust: ['Kecerahan & Balik', '☀', ''] };
+  const BRUSH = ['quicksel', 'selbrush', 'spotheal', 'remove', 'healbrush'];
+  const O = { mode: 'new', tol: 32, contig: true, brush: 40, healSrc: null, setSrc: false, fuzz: 60, cr: [], crMinus: [], crInv: false, crPick: 'add' };
+  let sel = null, selCanvas = null, ST = null, poly = null, grad = null, patchOff = null, cursor = null;
+  const W = () => ED.v.w, H = () => ED.v.h;
+  const owns = t => !!(SEL[t] || HEAL[t] || t === 'huesat' || t === 'levels');
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const tick = () => new Promise(r => setTimeout(r, 30));
+
+  /* ---------- piksel ---------- */
+  async function pix() {
+    if (ED.pix && ED.pix.id === ED.baseId) return ED.pix;
+    const el = ED.base._originalElement || ED.base.getElement();
+    const c = document.createElement('canvas'); c.width = W(); c.height = H();
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(el, 0, 0);
+    ED.pix = { id: ED.baseId, d: x.getImageData(0, 0, W(), H()) }; grad = null; return ED.pix;
+  }
+  function show(imgData) {
+    const c = document.createElement('canvas'); c.width = imgData.width; c.height = imgData.height; c.getContext('2d').putImageData(imgData, 0, 0);
+    ED.base.setElement(c); applyBase(ED.base, { adj: ED.adj, flipX: ED.flipX, flipY: ED.flipY }); ED.c.requestRenderAll();
+  }
+  async function flat() { // gabungkan flip ke piksel dulu supaya koordinat seleksi = koordinat piksel
+    const P = await pix(); if (!ED.flipX && !ED.flipY) return P;
+    const w = W(), h = H(), s = P.d.data, o = new Uint8ClampedArray(s.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const sx = ED.flipX ? w - 1 - x : x, sy = ED.flipY ? h - 1 - y : y; const a = (y * w + x) * 4, b = (sy * w + sx) * 4; o[a] = s[b]; o[a + 1] = s[b + 1]; o[a + 2] = s[b + 2]; o[a + 3] = s[b + 3]; }
+    P.d.data.set(o); ED.flipX = ED.flipY = false; show(P.d); await commitPix(); return P;
+  }
+  async function commitPix() {
+    const P = ED.pix; const c = document.createElement('canvas'); c.width = P.d.width; c.height = P.d.height; c.getContext('2d').putImageData(P.d, 0, 0);
+    const id = await putBlob(await canvasToBlob(c, 'image/png'));
+    (ED.tmpBases = ED.tmpBases || new Set()).add(id); ED.baseId = id; P.id = id; grad = null; commit();
+  }
+  async function loadBase(id) {
+    const b = await getBlob(id); if (!b) return; const url = URL.createObjectURL(b);
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    ED.base.setElement(im); ED.baseId = id; ED.pix = null; grad = null;
+  }
+
+  /* ---------- seleksi ---------- */
+  const hasSel = () => !!sel;
+  function setSel(m, mode) {
+    mode = mode || 'new';
+    if (!m) sel = null;
+    else if (mode === 'add' && sel) for (let i = 0; i < sel.length; i++) sel[i] = Math.max(sel[i], m[i]);
+    else if (mode === 'sub') { if (!sel) return; for (let i = 0; i < sel.length; i++) sel[i] = Math.min(sel[i], 255 - m[i]); }
+    else if (mode === 'int' && sel) for (let i = 0; i < sel.length; i++) sel[i] = Math.min(sel[i], m[i]);
+    else sel = m;
+    if (sel) { let any = false; for (let i = 0; i < sel.length; i++) if (sel[i] > 127) { any = true; break; } if (!any) sel = null; }
+    buildSelCanvas(); ED.c && ED.c.requestRenderAll(); renderProps();
+  }
+  function buildSelCanvas() {
+    if (!sel) { selCanvas = null; return; }
+    const w = W(), h = H(), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), im = x.createImageData(w, h), d = im.data;
+    const inside = (xx, yy) => xx >= 0 && yy >= 0 && xx < w && yy < h && sel[yy * w + xx] > 127;
+    const t = Math.max(1, Math.round(1.5 / Math.max(0.05, ED.c ? ED.c.getZoom() : 1)));
+    for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+      const i = y * w + xx, k = i * 4;
+      if (sel[i] > 127) {
+        let edge = false;
+        for (let r = 1; r <= t && !edge; r++) if (!inside(xx - r, y) || !inside(xx + r, y) || !inside(xx, y - r) || !inside(xx, y + r)) edge = true;
+        if (edge) { const on = ((xx + y) >> 3) & 1; d[k] = d[k + 1] = d[k + 2] = on ? 0 : 255; d[k + 3] = 255; }
+        else { d[k] = 243; d[k + 1] = 146; d[k + 2] = 0; d[k + 3] = 20; }
+      }
+    }
+    x.putImageData(im, 0, 0); selCanvas = c;
+  }
+  function drawOverlay(ctx) {
+    if (!selCanvas) return; const c = ED.c, r = c.getRetinaScaling(), v = c.viewportTransform;
+    ctx.save(); ctx.setTransform(v[0] * r, v[1] * r, v[2] * r, v[3] * r, v[4] * r, v[5] * r); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(selCanvas, 0, 0); if (patchOff) { ctx.globalAlpha = 0.8; ctx.drawImage(selCanvas, patchOff.x, patchOff.y); } ctx.restore();
+  }
+  const newMask = () => new Uint8Array(W() * H());
+  function selAll() { const m = newMask(); m.fill(255); setSel(m); }
+  function invert() { if (!sel) return selAll(); const m = new Uint8Array(sel.length); for (let i = 0; i < m.length; i++) m[i] = 255 - sel[i]; setSel(m); }
+  function boxBlur(m, w, h, r) {
+    const tmp = new Float32Array(w * h), out = new Float32Array(w * h), src = Float32Array.from(m), n = 2 * r + 1;
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x <= r; x++) s += src[y * w + clamp(x, 0, w - 1)]; for (let x = 0; x < w; x++) { tmp[y * w + x] = s / n; s += src[y * w + clamp(x + r + 1, 0, w - 1)] - src[y * w + clamp(x - r, 0, w - 1)]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += tmp[clamp(y, 0, h - 1) * w + x]; for (let y = 0; y < h; y++) { out[y * w + x] = s / n; s += tmp[clamp(y + r + 1, 0, h - 1) * w + x] - tmp[clamp(y - r, 0, h - 1) * w + x]; } }
+    return out;
+  }
+  function feather(r) { if (!sel || r < 1) return; let f = Float32Array.from(sel); for (let k = 0; k < 2; k++) f = boxBlur(f, W(), H(), Math.max(1, Math.round(r / 2))); const m = new Uint8Array(sel.length); for (let i = 0; i < m.length; i++) m[i] = clamp(Math.round(f[i]), 0, 255); setSel(m); }
+  function grow(r) { if (!sel || !r) return; const f = boxBlur(sel, W(), H(), Math.abs(r)); const m = new Uint8Array(sel.length);
+    for (let i = 0; i < m.length; i++) m[i] = r > 0 ? (f[i] > 1 ? 255 : 0) : (f[i] >= 254 ? 255 : 0); setSel(m); }
+
+  function wandMask(P, x0, y0, tol, contig) {
+    const w = W(), h = H(), d = P.d.data, m = newMask(); x0 = clamp(Math.round(x0), 0, w - 1); y0 = clamp(Math.round(y0), 0, h - 1);
+    const i0 = (y0 * w + x0) * 4, r0 = d[i0], g0 = d[i0 + 1], b0 = d[i0 + 2];
+    const ok = p => { const k = p * 4; return Math.abs(d[k] - r0) <= tol && Math.abs(d[k + 1] - g0) <= tol && Math.abs(d[k + 2] - b0) <= tol; };
+    if (!contig) { for (let p = 0; p < w * h; p++) if (ok(p)) m[p] = 255; return m; }
+    const stack = [y0 * w + x0]; m[stack[0]] = 255;
+    while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0;
+      if (x > 0 && !m[p - 1] && ok(p - 1)) { m[p - 1] = 255; stack.push(p - 1); }
+      if (x < w - 1 && !m[p + 1] && ok(p + 1)) { m[p + 1] = 255; stack.push(p + 1); }
+      if (y > 0 && !m[p - w] && ok(p - w)) { m[p - w] = 255; stack.push(p - w); }
+      if (y < h - 1 && !m[p + w] && ok(p + w)) { m[p + w] = 255; stack.push(p + w); } }
+    return m;
+  }
+  function quickMask(P, pts, rad, tol) {
+    const w = W(), h = H(), d = P.d.data, m = newMask(), win = rad * 5;
+    const seeds = [];
+    pts.forEach(q => { let r = 0, g = 0, b = 0, n = 0;
+      for (let y = -rad; y <= rad; y += 2) for (let x = -rad; x <= rad; x += 2) { if (x * x + y * y > rad * rad) continue; const xx = clamp(Math.round(q.x + x), 0, w - 1), yy = clamp(Math.round(q.y + y), 0, h - 1), k = (yy * w + xx) * 4; r += d[k]; g += d[k + 1]; b += d[k + 2]; n++; }
+      seeds.push([r / n, g / n, b / n]); });
+    const near = k => { for (const s of seeds) if (Math.abs(d[k] - s[0]) <= tol && Math.abs(d[k + 1] - s[1]) <= tol && Math.abs(d[k + 2] - s[2]) <= tol) return true; return false; };
+    pts.forEach(q => {
+      const x0 = clamp(Math.round(q.x - win), 0, w - 1), x1 = clamp(Math.round(q.x + win), 0, w - 1), y0 = clamp(Math.round(q.y - win), 0, h - 1), y1 = clamp(Math.round(q.y + win), 0, h - 1);
+      const st = []; for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) { if (x * x + y * y > rad * rad) continue; const xx = Math.round(q.x + x), yy = Math.round(q.y + y); if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const p = yy * w + xx; if (!m[p]) { m[p] = 255; st.push(p); } }
+      while (st.length) { const p = st.pop(), x = p % w, y = (p / w) | 0;
+        for (const n of [x > x0 ? p - 1 : -1, x < x1 ? p + 1 : -1, y > y0 ? p - w : -1, y < y1 ? p + w : -1]) if (n >= 0 && !m[n] && near(n * 4)) { m[n] = 255; st.push(n); } }
+    });
+    return m;
+  }
+  function objMask(P, r) {
+    const w = W(), h = H(), d = P.d.data;
+    const x0 = clamp(Math.round(Math.min(r.x0, r.x1)), 0, w - 1), x1 = clamp(Math.round(Math.max(r.x0, r.x1)), 0, w - 1), y0 = clamp(Math.round(Math.min(r.y0, r.y1)), 0, h - 1), y1 = clamp(Math.round(Math.max(r.y0, r.y1)), 0, h - 1);
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1; if (bw < 4 || bh < 4) return null;
+    // warna latar dari tepi kotak → beberapa pusat warna
+    const samp = []; const step = Math.max(1, Math.round((bw + bh) / 300));
+    for (let x = x0; x <= x1; x += step) { samp.push((y0 * w + x) * 4, (y1 * w + x) * 4); }
+    for (let y = y0; y <= y1; y += step) { samp.push((y * w + x0) * 4, (y * w + x1) * 4); }
+    let cen = []; for (let i = 0; i < 8; i++) { const k = samp[Math.floor(i * samp.length / 8)]; cen.push([d[k], d[k + 1], d[k + 2]]); }
+    for (let it = 0; it < 6; it++) { const acc = cen.map(() => [0, 0, 0, 0]);
+      for (const k of samp) { let bi = 0, bd = 1e9; cen.forEach((c, i) => { const e = (d[k] - c[0]) ** 2 + (d[k + 1] - c[1]) ** 2 + (d[k + 2] - c[2]) ** 2; if (e < bd) { bd = e; bi = i; } }); const a = acc[bi]; a[0] += d[k]; a[1] += d[k + 1]; a[2] += d[k + 2]; a[3]++; }
+      cen = cen.map((c, i) => acc[i][3] ? [acc[i][0] / acc[i][3], acc[i][1] / acc[i][3], acc[i][2] / acc[i][3]] : c); }
+    const T = 40 * 40 * 1.0, fg = new Uint8Array(bw * bh);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const k = ((y + y0) * w + x + x0) * 4; let bd = 1e9; for (const c of cen) { const e = (d[k] - c[0]) ** 2 + (d[k + 1] - c[1]) ** 2 + (d[k + 2] - c[2]) ** 2; if (e < bd) bd = e; } fg[y * bw + x] = bd > T ? 1 : 0; }
+    // komponen terbesar
+    const lab = new Int32Array(bw * bh); let best = 0, bestN = 0, cur = 0;
+    for (let p = 0; p < bw * bh; p++) { if (!fg[p] || lab[p]) continue; cur++; let n = 0; const st = [p]; lab[p] = cur;
+      while (st.length) { const q = st.pop(); n++; const x = q % bw, y = (q / bw) | 0; for (const t of [x > 0 ? q - 1 : -1, x < bw - 1 ? q + 1 : -1, y > 0 ? q - bw : -1, y < bh - 1 ? q + bw : -1]) if (t >= 0 && fg[t] && !lab[t]) { lab[t] = cur; st.push(t); } }
+      if (n > bestN) { bestN = n; best = cur; } }
+    if (!best) return null;
+    // isi lubang: yang tidak terjangkau dari tepi = objek
+    const out = new Uint8Array(bw * bh), bg = new Uint8Array(bw * bh), st = [];
+    for (let p = 0; p < bw * bh; p++) { const x = p % bw, y = (p / bw) | 0; if ((x === 0 || y === 0 || x === bw - 1 || y === bh - 1) && lab[p] !== best) { bg[p] = 1; st.push(p); } }
+    while (st.length) { const q = st.pop(), x = q % bw, y = (q / bw) | 0; for (const t of [x > 0 ? q - 1 : -1, x < bw - 1 ? q + 1 : -1, y > 0 ? q - bw : -1, y < bh - 1 ? q + bw : -1]) if (t >= 0 && !bg[t] && lab[t] !== best) { bg[t] = 1; st.push(t); } }
+    const m = newMask(); for (let p = 0; p < bw * bh; p++) if (!bg[p]) m[((p / bw | 0) + y0) * w + (p % bw) + x0] = 255;
+    return m;
+  }
+  function polyMask(pts) {
+    const c = document.createElement('canvas'); c.width = W(); c.height = H(); const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.fill();
+    const d = x.getImageData(0, 0, W(), H()).data, m = newMask(); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]; return m;
+  }
+  function strokeMask(pts, rad) {
+    const c = document.createElement('canvas'); c.width = W(); c.height = H(); const x = c.getContext('2d', { willReadFrequently: true });
+    x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = rad * 2; x.lineCap = x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y));
+    if (pts.length === 1) { x.arc(pts[0].x, pts[0].y, rad, 0, Math.PI * 2); x.fill(); } else x.stroke();
+    const d = x.getImageData(0, 0, W(), H()).data, m = newMask(); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 0 ? 255 : 0; return m;
+  }
+  async function gradMap() {
+    if (grad && grad.id === ED.baseId) return grad.g; const P = await pix(); const w = W(), h = H(), d = P.d.data, gr = new Float32Array(w * h), g = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) gr[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; const gx = gr[i + 1] - gr[i - 1] + 0.5 * (gr[i - w + 1] - gr[i - w - 1] + gr[i + w + 1] - gr[i + w - 1]); const gy = gr[i + w] - gr[i - w] + 0.5 * (gr[i + w - 1] - gr[i - w - 1] + gr[i + w + 1] - gr[i - w + 1]); g[i] = gx * gx + gy * gy; }
+    grad = { id: ED.baseId, g }; return g;
+  }
+  function snap(g, p, r) { const w = W(), h = H(); let bx = p.x, by = p.y, bv = -1; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const xx = Math.round(p.x + x), yy = Math.round(p.y + y); if (xx < 1 || yy < 1 || xx >= w - 1 || yy >= h - 1) continue; const v = g[yy * w + xx] / (1 + 0.02 * (x * x + y * y)); if (v > bv) { bv = v; bx = xx; by = yy; } } return { x: bx, y: by }; }
+
+  /* ---------- isi harmonik (dipakai healing & inpaint) ---------- */
+  function harmonic(w, h, known, vals) { // isi nilai di piksel tak dikenal (3 kanal) secara halus
+    if (w * h <= 48 * 48 || w < 4 || h < 4) {
+      for (let i = 0; i < w * h; i++) if (!known[i]) vals[i * 3] = vals[i * 3 + 1] = vals[i * 3 + 2] = 0;
+      for (let it = 0; it < Math.max(w, h) * 3; it++) jacobi(w, h, known, vals);
+      return;
+    }
+    const w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2), k2 = new Uint8Array(w2 * h2), v2 = new Float32Array(w2 * h2 * 3), n2 = new Float32Array(w2 * h2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!known[i]) continue; const j = (y >> 1) * w2 + (x >> 1); k2[j] = 1; n2[j]++; v2[j * 3] += vals[i * 3]; v2[j * 3 + 1] += vals[i * 3 + 1]; v2[j * 3 + 2] += vals[i * 3 + 2]; }
+    for (let j = 0; j < w2 * h2; j++) if (n2[j]) { v2[j * 3] /= n2[j]; v2[j * 3 + 1] /= n2[j]; v2[j * 3 + 2] /= n2[j]; }
+    harmonic(w2, h2, k2, v2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (known[i]) continue; const j = (y >> 1) * w2 + (x >> 1); vals[i * 3] = v2[j * 3]; vals[i * 3 + 1] = v2[j * 3 + 1]; vals[i * 3 + 2] = v2[j * 3 + 2]; }
+    for (let it = 0; it < 30; it++) jacobi(w, h, known, vals);
+  }
+  function jacobi(w, h, known, v) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (known[i]) continue; let r = 0, g = 0, b = 0, n = 0;
+      if (x > 0) { r += v[(i - 1) * 3]; g += v[(i - 1) * 3 + 1]; b += v[(i - 1) * 3 + 2]; n++; }
+      if (x < w - 1) { r += v[(i + 1) * 3]; g += v[(i + 1) * 3 + 1]; b += v[(i + 1) * 3 + 2]; n++; }
+      if (y > 0) { r += v[(i - w) * 3]; g += v[(i - w) * 3 + 1]; b += v[(i - w) * 3 + 2]; n++; }
+      if (y < h - 1) { r += v[(i + w) * 3]; g += v[(i + w) * 3 + 1]; b += v[(i + w) * 3 + 2]; n++; }
+      if (n) { v[i * 3] = r / n; v[i * 3 + 1] = g / n; v[i * 3 + 2] = b / n; } }
+  }
+  function bbox(m, w, h, thr = 127) { let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y * w + x] > thr) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : { x0, y0, x1, y1 }; }
+
+  /** healing: isi area mask dengan tekstur sumber (offset dx,dy) yang warnanya disesuaikan ke sekitarnya */
+  function healBlend(d, src, mask, dx, dy) {
+    const w = W(), h = H(), b = bbox(mask, w, h, 0); if (!b) return;
+    const X0 = clamp(b.x0 - 2, 0, w - 1), Y0 = clamp(b.y0 - 2, 0, h - 1), X1 = clamp(b.x1 + 2, 0, w - 1), Y1 = clamp(b.y1 + 2, 0, h - 1), bw = X1 - X0 + 1, bh = Y1 - Y0 + 1;
+    const known = new Uint8Array(bw * bh), D = new Float32Array(bw * bh * 3), S = new Float32Array(bw * bh * 3);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const gx = x + X0, gy = y + Y0, i = y * bw + x, k = (gy * w + gx) * 4, sk = (clamp(gy + dy, 0, h - 1) * w + clamp(gx + dx, 0, w - 1)) * 4;
+      S[i * 3] = src[sk]; S[i * 3 + 1] = src[sk + 1]; S[i * 3 + 2] = src[sk + 2];
+      if (!mask[gy * w + gx]) { known[i] = 1; D[i * 3] = src[k] - src[sk]; D[i * 3 + 1] = src[k + 1] - src[sk + 1]; D[i * 3 + 2] = src[k + 2] - src[sk + 2]; }
+    }
+    harmonic(bw, bh, known, D);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const gi = (y + Y0) * w + x + X0, a = mask[gi] / 255; if (!a) continue; const i = y * bw + x, k = gi * 4;
+      for (let c = 0; c < 3; c++) d[k + c] = clamp(Math.round(src[k + c] * (1 - a) + (S[i * 3 + c] + D[i * 3 + c]) * a), 0, 255); }
+  }
+
+  /** content-aware fill (PatchMatch sederhana, multi-skala) */
+  function inpaint(d, hole, pr = 2) {
+    const w = W(), h = H(), b = bbox(hole, w, h, 0); if (!b) return;
+    const bwH = b.x1 - b.x0 + 1, bhH = b.y1 - b.y0 + 1, mg = clamp(Math.max(bwH, bhH), 24, 180);
+    const X0 = clamp(b.x0 - mg, 0, w - 1), Y0 = clamp(b.y0 - mg, 0, h - 1), X1 = clamp(b.x1 + mg, 0, w - 1), Y1 = clamp(b.y1 + mg, 0, h - 1);
+    let L = { w: X1 - X0 + 1, h: Y1 - Y0 + 1 }; L.img = new Float32Array(L.w * L.h * 3); L.hole = new Uint8Array(L.w * L.h);
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const i = y * L.w + x, k = ((y + Y0) * w + x + X0) * 4; L.img[i * 3] = d[k]; L.img[i * 3 + 1] = d[k + 1]; L.img[i * 3 + 2] = d[k + 2]; L.hole[i] = hole[(y + Y0) * w + x + X0] ? 1 : 0; }
+    const levels = [L];
+    while (true) { const t = levels[levels.length - 1]; const hb = bbox(t.hole, t.w, t.h, 0); if (!hb || Math.max(hb.x1 - hb.x0, hb.y1 - hb.y0) < 8 || Math.min(t.w, t.h) < 24) break;
+      const n = { w: Math.ceil(t.w / 2), h: Math.ceil(t.h / 2) }; n.img = new Float32Array(n.w * n.h * 3); n.hole = new Uint8Array(n.w * n.h); const cnt = new Float32Array(n.w * n.h);
+      for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = y * t.w + x, j = (y >> 1) * n.w + (x >> 1); if (t.hole[i]) { n.hole[j] = 1; continue; } cnt[j]++; n.img[j * 3] += t.img[i * 3]; n.img[j * 3 + 1] += t.img[i * 3 + 1]; n.img[j * 3 + 2] += t.img[i * 3 + 2]; }
+      for (let j = 0; j < n.w * n.h; j++) if (cnt[j]) { n.img[j * 3] /= cnt[j]; n.img[j * 3 + 1] /= cnt[j]; n.img[j * 3 + 2] /= cnt[j]; }
+      levels.push(n); }
+    // tingkat paling kasar: isi halus
+    { const c = levels[levels.length - 1], known = new Uint8Array(c.w * c.h); for (let i = 0; i < known.length; i++) known[i] = c.hole[i] ? 0 : 1; harmonic(c.w, c.h, known, c.img); }
+    let prevNNF = null;
+    for (let li = levels.length - 1; li >= 0; li--) {
+      const t = levels[li], tw = t.w, th = t.h, img = t.img, hl = t.hole, r = li === 0 ? pr : 2;
+      if (li < levels.length - 1) { const c = levels[li + 1]; for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) { const i = y * tw + x; if (!hl[i]) continue; const j = (y >> 1) * c.w + (x >> 1); img[i * 3] = c.img[j * 3]; img[i * 3 + 1] = c.img[j * 3 + 1]; img[i * 3 + 2] = c.img[j * 3 + 2]; } }
+      // sumber valid: patch penuh di luar lubang
+      const valid = new Uint8Array(tw * th), list = [];
+      for (let y = r; y < th - r; y++) for (let x = r; x < tw - r; x++) { let ok = 1; for (let yy = -r; yy <= r && ok; yy++) for (let xx = -r; xx <= r; xx++) if (hl[(y + yy) * tw + x + xx]) { ok = 0; break; } if (ok) { valid[y * tw + x] = 1; list.push(y * tw + x); } }
+      if (!list.length) { prevNNF = null; continue; }
+      const holes = []; for (let i = 0; i < tw * th; i++) if (hl[i]) holes.push(i);
+      const nnf = new Int32Array(tw * th).fill(-1);
+      for (const i of holes) { let s = -1; if (prevNNF) { const x = i % tw, y = (i / tw) | 0, pw = levels[li + 1].w, ps = prevNNF[(y >> 1) * pw + (x >> 1)]; if (ps >= 0) { const sx = clamp((ps % pw) * 2 + (x & 1), 0, tw - 1), sy = clamp(((ps / pw) | 0) * 2 + (y & 1), 0, th - 1); if (valid[sy * tw + sx]) s = sy * tw + sx; } } nnf[i] = s >= 0 ? s : list[(Math.random() * list.length) | 0]; }
+      const dist = (p, s, best) => { const px = p % tw, py = (p / tw) | 0, sx = s % tw, sy = (s / tw) | 0; let e = 0;
+        for (let yy = -r; yy <= r; yy++) { const ty = py + yy; if (ty < 0 || ty >= th) continue; for (let xx = -r; xx <= r; xx++) { const tx = px + xx; if (tx < 0 || tx >= tw) continue; const a = (ty * tw + tx) * 3, c = ((sy + yy) * tw + sx + xx) * 3; const dr = img[a] - img[c], dg = img[a + 1] - img[c + 1], db = img[a + 2] - img[c + 2]; e += dr * dr + dg * dg + db * db; } if (e > best) return e; }
+        return e; };
+      const iters = li === 0 ? 3 : 5, cost = new Float32Array(tw * th);
+      for (let it = 0; it < iters; it++) {
+        for (const i of holes) cost[i] = dist(i, nnf[i], 1e30);
+        const order = it % 2 ? holes.slice().reverse() : holes, dir = it % 2 ? -1 : 1;
+        for (const p of order) {
+          const px = p % tw, py = (p / tw) | 0;
+          for (const q of [px - dir >= 0 && px - dir < tw ? p - dir : -1, py - dir >= 0 && py - dir < th ? p - dir * tw : -1]) {
+            if (q < 0 || !hl[q] || nnf[q] < 0) continue; const s = nnf[q] + (p - q); const sx = s % tw; if (s < 0 || s >= tw * th || Math.abs(sx - (nnf[q] % tw)) > 1 || !valid[s]) continue;
+            const e = dist(p, s, cost[p]); if (e < cost[p]) { cost[p] = e; nnf[p] = s; } }
+          let R = Math.max(tw, th); const bx = nnf[p] % tw, by = (nnf[p] / tw) | 0;
+          while (R >= 1) { const sx = clamp(bx + Math.round((Math.random() * 2 - 1) * R), r, tw - 1 - r), sy = clamp(by + Math.round((Math.random() * 2 - 1) * R), r, th - 1 - r), s = sy * tw + sx;
+            if (valid[s]) { const e = dist(p, s, cost[p]); if (e < cost[p]) { cost[p] = e; nnf[p] = s; } } R >>= 1; }
+        }
+        // voting
+        const acc = new Float32Array(tw * th * 3), wt = new Float32Array(tw * th);
+        for (const p of holes) { const px = p % tw, py = (p / tw) | 0, s = nnf[p], sx = s % tw, sy = (s / tw) | 0, wgt = 1 / (1 + cost[p] / (2 * r + 1) ** 2 / 400);
+          for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) { const tx = px + xx, ty = py + yy; if (tx < 0 || ty < 0 || tx >= tw || ty >= th) continue; const q = ty * tw + tx; if (!hl[q]) continue; const c = ((sy + yy) * tw + sx + xx) * 3; acc[q * 3] += img[c] * wgt; acc[q * 3 + 1] += img[c + 1] * wgt; acc[q * 3 + 2] += img[c + 2] * wgt; wt[q] += wgt; } }
+        for (const q of holes) if (wt[q]) { img[q * 3] = acc[q * 3] / wt[q]; img[q * 3 + 1] = acc[q * 3 + 1] / wt[q]; img[q * 3 + 2] = acc[q * 3 + 2] / wt[q]; }
+      }
+      prevNNF = nnf;
+    }
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const i = y * L.w + x; if (!L.hole[i]) continue; const k = ((y + Y0) * w + x + X0) * 4; d[k] = clamp(Math.round(L.img[i * 3]), 0, 255); d[k + 1] = clamp(Math.round(L.img[i * 3 + 1]), 0, 255); d[k + 2] = clamp(Math.round(L.img[i * 3 + 2]), 0, 255); }
+  }
+
+  /* ---------- aksi seleksi ---------- */
+  async function contentFill(mask) {
+    mask = mask || sel; if (!mask) { toast('Buat seleksi dulu'); return; }
+    busy('Mengisi otomatis (content-aware)…'); await tick();
+    try { const P = await flat(); const hole = new Uint8Array(mask.length); for (let i = 0; i < hole.length; i++) hole[i] = mask[i] > 20 ? 1 : 0;
+      const g = boxBlur(hole.map(v => v * 255), W(), H(), 2); for (let i = 0; i < hole.length; i++) hole[i] = g[i] > 0 ? 1 : 0;
+      inpaint(P.d.data, hole, 3); show(P.d); await commitPix(); } catch (e) { console.error(e); toast('Gagal: ' + e.message); }
+    busy();
+  }
+  async function fillColor() {
+    if (!sel) { toast('Buat seleksi dulu'); return; } const P = await flat(), d = P.d.data, c = ED.color, r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+    for (let i = 0; i < sel.length; i++) { const a = sel[i] / 255; if (!a) continue; const k = i * 4; d[k] = d[k] * (1 - a) + r * a; d[k + 1] = d[k + 1] * (1 - a) + g * a; d[k + 2] = d[k + 2] * (1 - a) + b * a; }
+    show(P.d); await commitPix();
+  }
+  async function toLayer(cut) {
+    if (!sel) { toast('Buat seleksi dulu'); return; } const P = await flat(), w = W(), b = bbox(sel, w, H(), 0); if (!b) return;
+    const cw = b.x1 - b.x0 + 1, ch = b.y1 - b.y0 + 1, c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d'), im = x.createImageData(cw, ch);
+    for (let y = 0; y < ch; y++) for (let xx = 0; xx < cw; xx++) { const s = ((y + b.y0) * w + xx + b.x0), k = s * 4, o = (y * cw + xx) * 4; im.data[o] = P.d.data[k]; im.data[o + 1] = P.d.data[k + 1]; im.data[o + 2] = P.d.data[k + 2]; im.data[o + 3] = sel[s]; }
+    x.putImageData(im, 0, 0); const blob = await canvasToBlob(c, 'image/png');
+    if (cut) { const hole = new Uint8Array(sel.length); for (let i = 0; i < hole.length; i++) hole[i] = sel[i] > 20 ? 1 : 0; busy('Mengisi bekas potongan…'); await tick(); inpaint(P.d.data, hole, 3); show(P.d); busy(); await commitPix(); }
+    const id = await putBlob(blob); const url = URL.createObjectURL(blob); const img = await loadFImg(url);
+    img.set({ left: b.x0, top: b.y0, originX: 'left', originY: 'top', blobId: id, nm: cut ? 'Potongan' : 'Salinan seleksi' });
+    ED.c.add(img); setSel(null); setTool('select'); ED.c.setActiveObject(img); ED.c.requestRenderAll(); toast(cut ? 'Dipotong ke lapisan baru' : 'Disalin ke lapisan baru (Ctrl+J)');
+  }
+
+  /* ---------- kursor & pratinjau ---------- */
+  function drawTop() {
+    const c = ED.c; if (!c) return; const ctx = c.contextTop; c.clearContext(ctx); const v = c.viewportTransform, z = c.getZoom();
+    ctx.save(); ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5]); ctx.lineWidth = 1.5 / z;
+    const t = ED.tool;
+    if (ST && ST.pts && ST.pts.length && (t === 'spotheal' || t === 'remove' || t === 'healbrush' || t === 'quicksel' || t === 'selbrush')) {
+      ctx.strokeStyle = t === 'quicksel' || t === 'selbrush' ? 'rgba(243,146,0,.45)' : 'rgba(255,40,40,.45)'; ctx.lineWidth = O.brush; ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.beginPath(); ST.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); if (ST.pts.length === 1) ctx.lineTo(ST.pts[0].x + 0.1, ST.pts[0].y); ctx.stroke(); ctx.lineWidth = 1.5 / z;
+    }
+    if (ST && ST.pts && (t === 'lasso' || t === 'maglasso')) { ctx.strokeStyle = '#fff'; ctx.setLineDash([6 / z, 4 / z]); ctx.beginPath(); ST.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.strokeStyle = '#000'; ctx.lineDashOffset = 6 / z; ctx.stroke(); }
+    if (poly && poly.length) { ctx.strokeStyle = '#fff'; ctx.setLineDash([6 / z, 4 / z]); ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); if (cursor) ctx.lineTo(cursor.x, cursor.y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#f39200'; ctx.beginPath(); ctx.arc(poly[0].x, poly[0].y, 5 / z, 0, 7); ctx.fill(); }
+    if (ST && ST.rect) { const r = ST.rect; ctx.strokeStyle = '#f39200'; ctx.setLineDash([8 / z, 5 / z]); ctx.strokeRect(Math.min(r.x0, r.x1), Math.min(r.y0, r.y1), Math.abs(r.x1 - r.x0), Math.abs(r.y1 - r.y0)); }
+    if (cursor && BRUSH.includes(t)) { ctx.setLineDash([]); ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, O.brush / 2, 0, 7); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, O.brush / 2 + 1.5 / z, 0, 7); ctx.stroke(); }
+    if (t === 'healbrush' && O.healSrc) { const s = ST && ST.off && cursor ? { x: cursor.x + ST.off.x, y: cursor.y + ST.off.y } : O.healSrc; ctx.setLineDash([]); ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(s.x - 8 / z, s.y); ctx.lineTo(s.x + 8 / z, s.y); ctx.moveTo(s.x, s.y - 8 / z); ctx.lineTo(s.x, s.y + 8 / z); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  /* ---------- event mouse ---------- */
+  const modeOf = e => e.shiftKey ? 'add' : e.altKey ? 'sub' : O.mode;
+  async function down(e, p) {
+    const t = ED.tool;
+    if (t === 'crange') { await crSample(p, e.altKey ? 'sub' : e.shiftKey ? 'add' : O.crPick); return; }
+    if (t === 'levels') { if (LV && LV.pick) await lvPick(p); return; }
+    if (t === 'huesat') return;
+    await flat();
+    if (t === 'wand') { const P = await pix(); setSel(wandMask(P, p.x, p.y, O.tol, O.contig), modeOf(e)); return; }
+    if (t === 'polylasso') { if (!poly) poly = []; if (poly.length > 2 && Math.hypot(p.x - poly[0].x, p.y - poly[0].y) < 10 / ED.c.getZoom()) { finishPoly(e); return; } poly.push({ x: p.x, y: p.y }); drawTop(); renderProps(); return; }
+    if (t === 'healbrush' && (e.altKey || O.setSrc)) { O.healSrc = { x: p.x, y: p.y }; O.setSrc = false; drawTop(); renderProps(); toast('Sumber diambil. Sekarang sapukan di area yang mau diperbaiki.'); return; }
+    if (t === 'healbrush' && !O.healSrc) { toast('Tentukan sumber dulu: Alt+klik (PC) atau tombol "Ambil sumber"', 4000); return; }
+    if (t === 'patch') { if (!sel) { toast('Buat seleksi dulu di area yang mau diperbaiki, lalu seret ke area sumber', 4500); return; } ST = { patch: true, x: p.x, y: p.y }; patchOff = { x: 0, y: 0 }; return; }
+    ST = { mode: modeOf(e), pts: [{ x: p.x, y: p.y }] };
+    if (t === 'objsel') ST = { mode: modeOf(e), rect: { x0: p.x, y0: p.y, x1: p.x, y1: p.y } };
+    if (t === 'healbrush') { const P = await pix(); ST.src = new Uint8ClampedArray(P.d.data); ST.off = { x: O.healSrc.x - p.x, y: O.healSrc.y - p.y }; ST.mask = newMask(); dab(P, p); show(P.d); }
+    if (t === 'maglasso') { ST.g = await gradMap(); ST.pts = [snap(ST.g, p, 6)]; }
+    drawTop();
+  }
+  function dab(P, p) { // healing brush: salin tekstur sumber selama disapukan
+    const w = W(), h = H(), r = O.brush / 2, d = P.d.data, s = ST.src;
+    for (let y = Math.floor(p.y - r); y <= p.y + r; y++) for (let x = Math.floor(p.x - r); x <= p.x + r; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h || (x - p.x) ** 2 + (y - p.y) ** 2 > r * r) continue; const i = y * w + x; if (ST.mask[i]) continue; ST.mask[i] = 255;
+      const sx = clamp(Math.round(x + ST.off.x), 0, w - 1), sy = clamp(Math.round(y + ST.off.y), 0, h - 1), k = i * 4, sk = (sy * w + sx) * 4; d[k] = s[sk]; d[k + 1] = s[sk + 1]; d[k + 2] = s[sk + 2]; }
+  }
+  async function move(e, p) {
+    cursor = { x: p.x, y: p.y };
+    if (!ST) { drawTop(); return; }
+    const t = ED.tool;
+    if (ST.patch) { patchOff = { x: Math.round(p.x - ST.x), y: Math.round(p.y - ST.y) }; ED.c.requestRenderAll(); return; }
+    if (ST.rect) { ST.rect.x1 = p.x; ST.rect.y1 = p.y; drawTop(); return; }
+    if (!ST.pts) return; const last = ST.pts[ST.pts.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) < Math.max(2, O.brush / 6) / (BRUSH.includes(t) ? 1 : 3)) { drawTop(); return; }
+    let q = { x: p.x, y: p.y }; if (t === 'maglasso') q = snap(ST.g, q, 6);
+    if (t === 'healbrush') { const P = ED.pix; const n = Math.ceil(Math.hypot(q.x - last.x, q.y - last.y) / Math.max(1, O.brush / 6)); for (let k = 1; k <= n; k++) dab(P, { x: last.x + (q.x - last.x) * k / n, y: last.y + (q.y - last.y) * k / n }); show(P.d); }
+    ST.pts.push(q); drawTop();
+  }
+  async function up(e) {
+    const t = ED.tool, s = ST; ST = null; if (!s) return;
+    try {
+      if (s.patch) { const off = patchOff; patchOff = null; ED.c.requestRenderAll(); if (!off || (!off.x && !off.y)) return;
+        busy('Menambal (patch)…'); await tick(); const P = await pix(); const src = new Uint8ClampedArray(P.d.data); healBlend(P.d.data, src, sel, off.x, off.y); show(P.d); busy(); await commitPix(); return; }
+      if (t === 'objsel') { const P = await pix(); busy('Mencari objek…'); await tick(); const m = objMask(P, s.rect); busy(); drawTop(); if (!m) { toast('Objek tidak ditemukan. Tarik kotak lebih rapat ke objeknya.'); return; } setSel(m, s.mode); return; }
+      if (t === 'quicksel') { const P = await pix(); busy('Menyeleksi…'); await tick(); const m = quickMask(P, s.pts, Math.max(2, Math.round(O.brush / 2)), O.tol); busy(); drawTop(); setSel(m, s.mode === 'new' && sel && e && !e.altKey ? 'add' : s.mode); return; }
+      if (t === 'selbrush') { const m = strokeMask(s.pts, O.brush / 2); drawTop(); setSel(m, s.mode === 'new' ? 'add' : s.mode); return; }
+      if (t === 'lasso' || t === 'maglasso') { drawTop(); if (s.pts.length < 3) return; setSel(polyMask(s.pts), s.mode); return; }
+      if (t === 'spotheal' || t === 'remove') {
+        const m = strokeMask(s.pts, O.brush / 2 + 2); busy(t === 'remove' ? 'Menghapus objek…' : 'Memperbaiki…'); await tick();
+        const P = await pix(); const hole = new Uint8Array(m.length); for (let i = 0; i < m.length; i++) hole[i] = m[i] ? 1 : 0;
+        inpaint(P.d.data, hole, t === 'remove' ? 3 : 2); show(P.d); busy(); drawTop(); await commitPix(); return; }
+      if (t === 'healbrush') { const P = ED.pix; busy('Menyatukan warna…'); await tick(); const m = s.mask, g = boxBlur(m, W(), H(), 1); for (let i = 0; i < m.length; i++) m[i] = Math.max(m[i], clamp(Math.round(g[i]), 0, 255));
+        P.d.data.set(s.src); healBlend(P.d.data, s.src, m, Math.round(s.off.x), Math.round(s.off.y)); show(P.d); busy(); drawTop(); await commitPix(); return; }
+    } catch (x) { busy(); console.error(x); toast('Gagal: ' + x.message); }
+  }
+  function finishPoly(e) { const pts = poly; poly = null; drawTop(); if (pts && pts.length > 2) setSel(polyMask(pts), e ? modeOf(e) : O.mode); else renderProps(); }
+
+  /* ---------- Rentang Warna (Color Range) ---------- */
+  async function crSample(p, how) {
+    const P = await flat(), x = clamp(Math.round(p.x), 0, W() - 1), y = clamp(Math.round(p.y), 0, H() - 1), k = (y * W() + x) * 4, c = [P.d.data[k], P.d.data[k + 1], P.d.data[k + 2]];
+    if (how === 'sub') O.crMinus.push(c); else if (how === 'add') O.cr.push(c); else { O.cr = [c]; O.crMinus = []; }
+    renderProps();
+  }
+  function crMask(P) {
+    const d = P.d.data, n = W() * H(), m = new Uint8Array(n), F = Math.max(1, O.fuzz) * 1.1;
+    for (let i = 0; i < n; i++) { const k = i * 4; let best = 1e9; for (const c of O.cr) { const e = Math.sqrt((d[k] - c[0]) ** 2 + (d[k + 1] - c[1]) ** 2 + (d[k + 2] - c[2]) ** 2); if (e < best) best = e; }
+      let v = clamp(1 - best / F, 0, 1); if (v > 0.5) v = 1; else v = v * 2;
+      for (const c of O.crMinus) { const e = Math.sqrt((d[k] - c[0]) ** 2 + (d[k + 1] - c[1]) ** 2 + (d[k + 2] - c[2]) ** 2); v *= clamp(e / F, 0, 1); }
+      m[i] = Math.round((O.crInv ? 1 - v : v) * 255); }
+    return m;
+  }
+  async function crPreview() {
+    const cv = $('#crPrev'); if (!cv) return; const P = await pix(); const w = W(), h = H(), s = Math.min(1, 220 / Math.max(w, h)); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+    const x = cv.getContext('2d'), im = x.createImageData(cv.width, cv.height);
+    if (!O.cr.length) { x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height); return; }
+    const m = crMask(P); for (let y = 0; y < cv.height; y++) for (let xx = 0; xx < cv.width; xx++) { const v = m[Math.min(h - 1, Math.floor(y / s)) * w + Math.min(w - 1, Math.floor(xx / s))], o = (y * cv.width + xx) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; }
+    x.putImageData(im, 0, 0);
+  }
+
+  /* ---------- Hue/Saturation ---------- */
+  const RANGES = [['master', 'Master', null], ['red', 'Merah', 0], ['yellow', 'Kuning', 60], ['green', 'Hijau', 120], ['cyan', 'Cyan', 180], ['blue', 'Biru', 240], ['magenta', 'Magenta', 300]];
+  let HS = null, LV = null, prevRaf = 0;
+  function hsInit() { HS = { range: 'master', colorize: false, cz: { h: 0, s: 25, l: 0 } }; RANGES.forEach(([k]) => HS[k] = { h: 0, s: 0, l: 0 }); }
+  function rgb2hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+    if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
+  function hue2(p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }
+  function hsl2rgb(h, s, l) { h = ((h % 360) + 360) % 360 / 360; if (!s) return [l * 255, l * 255, l * 255]; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; return [hue2(p, q, h + 1 / 3) * 255, hue2(p, q, h) * 255, hue2(p, q, h - 1 / 3) * 255]; }
+  const rw = (h, c) => { let d = Math.abs(h - c) % 360; if (d > 180) d = 360 - d; return d <= 15 ? 1 : d >= 45 ? 0 : (45 - d) / 30; };
+  function hsApply(src, out) {
+    const n = src.length / 4, m = HS.master; const anyR = RANGES.slice(1).some(([k]) => HS[k].h || HS[k].s || HS[k].l);
+    for (let i = 0; i < n; i++) { const a = sel ? sel[i] / 255 : 1; const k = i * 4; if (!a) { out[k] = src[k]; out[k + 1] = src[k + 1]; out[k + 2] = src[k + 2]; out[k + 3] = src[k + 3]; continue; }
+      let [h, s, l] = rgb2hsl(src[k], src[k + 1], src[k + 2]); let dh = m.h, ds = m.s, dl = m.l, rgb;
+      if (HS.colorize) { rgb = hsl2rgb(HS.cz.h, HS.cz.s / 100, l); dl = HS.cz.l; }
+      else { if (anyR && s > 0.02) for (let j = 1; j < RANGES.length; j++) { const [key, , c] = RANGES[j], p = HS[key]; if (!p.h && !p.s && !p.l) continue; const wgt = rw(h, c); if (!wgt) continue; dh += p.h * wgt; ds += p.s * wgt; dl += p.l * wgt; }
+        s = clamp(s * (1 + ds / 100), 0, 1); rgb = (dh || ds) ? hsl2rgb(h + dh, s, l) : [src[k], src[k + 1], src[k + 2]]; }
+      for (let c = 0; c < 3; c++) { let v = rgb[c]; if (dl > 0) v = v + (255 - v) * dl / 100; else if (dl < 0) v = v * (1 + dl / 100); out[k + c] = src[k + c] * (1 - a) + v * a; }
+      out[k + 3] = src[k + 3]; }
+  }
+  /* ---------- Levels ---------- */
+  function lvInit() { const ch = () => ({ ib: 0, g: 1, iw: 255, ob: 0, ow: 255 }); LV = { ch: 'rgb', rgb: ch(), r: ch(), g: ch(), b: ch(), pick: null }; }
+  function lut(p) { const t = new Uint8ClampedArray(256); for (let x = 0; x < 256; x++) { let v = clamp((x - p.ib) / Math.max(1, p.iw - p.ib), 0, 1); v = Math.pow(v, 1 / p.g); t[x] = p.ob + v * (p.ow - p.ob); } return t; }
+  function lvApply(src, out) {
+    const L = lut(LV.rgb), R = lut(LV.r), G = lut(LV.g), B = lut(LV.b), n = src.length / 4;
+    for (let i = 0; i < n; i++) { const k = i * 4, a = sel ? sel[i] / 255 : 1; const r = L[R[src[k]]], g = L[G[src[k + 1]]], b = L[B[src[k + 2]]];
+      out[k] = src[k] * (1 - a) + r * a; out[k + 1] = src[k + 1] * (1 - a) + g * a; out[k + 2] = src[k + 2] * (1 - a) + b * a; out[k + 3] = src[k + 3]; }
+  }
+  function histo(src) { const ch = LV.ch, hs = new Uint32Array(256), n = src.length / 4; for (let i = 0; i < n; i++) { if (sel && sel[i] < 128) continue; const k = i * 4; const v = ch === 'r' ? src[k] : ch === 'g' ? src[k + 1] : ch === 'b' ? src[k + 2] : Math.round(src[k] * 0.3 + src[k + 1] * 0.59 + src[k + 2] * 0.11); hs[v]++; } return hs; }
+  function drawHisto() { const cv = $('#lvHist'); if (!cv || !ADJ_ORIG) return; const hs = histo(ADJ_ORIG.data); const x = cv.getContext('2d'); cv.width = 256; cv.height = 90; x.fillStyle = '#1d1f22'; x.fillRect(0, 0, 256, 90); let mx = 0; for (let i = 0; i < 256; i++) mx = Math.max(mx, hs[i]); const sorted = Array.from(hs).sort((a, b) => b - a); mx = Math.min(mx, sorted[3] * 1.2 || mx);
+    x.fillStyle = { rgb: '#ddd', r: '#ff6b6b', g: '#6bdc8b', b: '#6ba8ff' }[LV.ch]; for (let i = 0; i < 256; i++) { const hh = Math.min(90, hs[i] / (mx || 1) * 90); x.fillRect(i, 90 - hh, 1, hh); } }
+  function autoLevels() { const src = ADJ_ORIG.data, n = src.length / 4; ['r', 'g', 'b'].forEach((c, ci) => { const hs = new Uint32Array(256); let tot = 0; for (let i = 0; i < n; i++) { if (sel && sel[i] < 128) continue; hs[src[i * 4 + ci]]++; tot++; } const cut = tot * 0.001; let s = 0, lo = 0, hi = 255; for (lo = 0; lo < 255; lo++) { s += hs[lo]; if (s > cut) break; } s = 0; for (hi = 255; hi > 0; hi--) { s += hs[hi]; if (s > cut) break; } LV[c].ib = lo; LV[c].iw = Math.max(lo + 2, hi); }); }
+  async function lvPick(p) { const x = clamp(Math.round(p.x), 0, W() - 1), y = clamp(Math.round(p.y), 0, H() - 1), k = (y * W() + x) * 4, s = ADJ_ORIG.data, v = [s[k], s[k + 1], s[k + 2]], mode = LV.pick; LV.pick = null;
+    ['r', 'g', 'b'].forEach((c, i) => { const P = LV[c]; if (mode === 'black') P.ib = Math.min(v[i], P.iw - 2); else if (mode === 'white') P.iw = Math.max(v[i], P.ib + 2); else { const t = (v[0] + v[1] + v[2]) / 3, V = clamp((v[i] - P.ib) / (P.iw - P.ib), 0.01, 0.99), T = clamp((t - P.ib) / (P.iw - P.ib), 0.01, 0.99); P.g = clamp(Math.log(V) / Math.log(T), 0.1, 9.99); } });
+    LV.ch = 'rgb'; renderProps(); preview(); toast('Titik ' + ({ black: 'hitam', gray: 'abu-abu', white: 'putih' }[mode]) + ' diambil'); }
+
+  let ADJ_ORIG = null;
+  async function adjOpen(kind) { const P = await flat(); ADJ_ORIG = new ImageData(new Uint8ClampedArray(P.d.data), P.d.width, P.d.height); if (kind === 'huesat') hsInit(); else lvInit(); }
+  function preview() { cancelAnimationFrame(prevRaf); prevRaf = requestAnimationFrame(() => { if (!ADJ_ORIG || !ED.pix) return; const out = ED.pix.d; (ED.tool === 'huesat' ? hsApply : lvApply)(ADJ_ORIG.data, out.data); show(out); }); }
+  async function adjOk() { if (!ADJ_ORIG) return; cancelAnimationFrame(prevRaf); (ED.tool === 'huesat' ? hsApply : lvApply)(ADJ_ORIG.data, ED.pix.d.data); show(ED.pix.d); ADJ_ORIG = null; await commitPix(); setTool('select'); toast('Diterapkan'); }
+  function adjCancel() { if (!ADJ_ORIG) return; cancelAnimationFrame(prevRaf); ED.pix.d.data.set(ADJ_ORIG.data); show(ED.pix.d); ADJ_ORIG = null; }
+
+  /* ---------- panel pengaturan ---------- */
+  const chip = (attr, val, cur, label) => `<button data-px="${attr}" data-v="${val}" class="${cur === val ? 'on' : ''}">${label}</button>`;
+  const r2 = (k, label, v, min, max, step = 1) => `<div class="row"><span class="lbl">${label}</span><input type="range" data-pxr="${k}" min="${min}" max="${max}" step="${step}" value="${v}"><span data-pxv="${k}">${v}</span></div>`;
+  function selActions() {
+    if (!sel) return '';
+    return `<h4>Seleksi aktif</h4><div class="row"><button class="btn" data-pxa="none">Batal pilih</button><button class="btn" data-pxa="inv">Balik</button><button class="btn" data-pxa="all">Pilih semua</button></div>
+      <div class="row"><button class="btn" data-pxa="grow">Perluas</button><button class="btn" data-pxa="shrink">Persempit</button><button class="btn" data-pxa="feather">Haluskan tepi</button></div>
+      <div class="row"><button class="btn pri" data-pxa="fill">Hapus isi (otomatis)</button><button class="btn" data-pxa="color">Isi warna</button><button class="btn" data-pxa="copy">Salin ke lapisan</button><button class="btn" data-pxa="cut">Potong ke lapisan</button></div>
+      <div class="row"><button class="btn" data-pxa="huesat">Hue/Saturasi…</button><button class="btn" data-pxa="levels">Levels…</button></div>
+      <p class="hint">Ctrl+D batal · Ctrl+Shift+I balik · Ctrl+J salin ke lapisan · Delete hapus isi</p>`;
+  }
+  function props(t) {
+    if (SEL[t] && t !== 'crange') {
+      let h = `<h4>${SEL[t][0]}</h4><div class="row"><span class="lbl">Mode</span><div class="chips">${chip('mode', 'new', O.mode, 'Baru')}${chip('mode', 'add', O.mode, 'Tambah')}${chip('mode', 'sub', O.mode, 'Kurangi')}</div></div>`;
+      if (t === 'wand' || t === 'quicksel') h += r2('tol', 'Toleransi', O.tol, 0, 120);
+      if (t === 'wand') h += `<label class="chk"><input type="checkbox" data-pxc="contig" ${O.contig ? 'checked' : ''}> Bersebelahan saja (contiguous)</label>`;
+      if (t === 'quicksel' || t === 'selbrush') h += r2('brush', 'Ukuran kuas', O.brush, 4, 300);
+      h += `<p class="hint">${{ objsel: 'Tarik kotak mengelilingi objek; aplikasi mencari objek di dalamnya.', quicksel: 'Sapukan di area yang mau dipilih. Shift = tambah, Alt = kurangi.', wand: 'Klik warna yang mau dipilih. Shift = tambah, Alt = kurangi.', selbrush: 'Lukis area seleksi. Mode Kurangi untuk menghapus seleksi.', lasso: 'Tarik garis mengelilingi area.', polylasso: 'Klik titik-titik sudut. Klik titik pertama, tombol Selesai, atau Enter untuk menutup.', maglasso: 'Tarik di sepanjang tepi objek; garis menempel ke tepi.' }[t]}</p>`;
+      if (t === 'polylasso' && poly && poly.length) h += `<div class="row"><button class="btn pri" data-pxa="polyDone">Selesai (${poly.length} titik)</button><button class="btn" data-pxa="polyUndo">Hapus titik terakhir</button><button class="btn" data-pxa="polyCancel">Batal</button></div>`;
+      return h + selActions();
+    }
+    if (t === 'crange') return `<h4>Rentang Warna (Color Range)</h4><div class="row"><span class="lbl">Pipet</span><div class="chips">${chip('crPick', 'new', O.crPick, 'Ambil')}${chip('crPick', 'add', O.crPick, '＋ Tambah')}${chip('crPick', 'sub', O.crPick, '− Kurangi')}</div></div>
+      ${r2('fuzz', 'Fuzziness', O.fuzz, 0, 200)}<label class="chk"><input type="checkbox" data-pxc="crInv" ${O.crInv ? 'checked' : ''}> Balik (Invert)</label>
+      <div class="row"><canvas id="crPrev" class="crprev"></canvas><span class="sw">${O.cr.map(c => `<button style="background:rgb(${c})" disabled></button>`).join('')}</span></div>
+      <p class="hint">${O.cr.length ? 'Klik gambar untuk mengganti/menambah warna. Putih = terpilih.' : 'Klik warna di gambar yang mau dipilih.'}</p>
+      <div class="row"><button class="btn pri" data-pxa="crOk" ${O.cr.length ? '' : 'disabled'}>OK</button><select data-pxs="crMode"><option value="new">Seleksi baru</option><option value="add">Tambah ke seleksi</option><option value="sub">Kurangi dari seleksi</option></select><button class="btn" data-pxa="crReset">Reset</button></div>`;
+    if (HEAL[t]) {
+      let h = `<h4>${HEAL[t][0]}</h4>`;
+      if (t !== 'patch') h += r2('brush', 'Ukuran kuas', O.brush, 4, 300);
+      if (t === 'healbrush') h += `<div class="row"><button class="btn ${O.setSrc ? 'pri' : ''}" data-pxa="setSrc">🎯 Ambil sumber</button><span class="hint">${O.healSrc ? 'Sumber sudah diambil.' : 'Belum ada sumber.'}</span></div>`;
+      h += `<p class="hint">${{ spotheal: 'Sapukan di noda/cacat kecil; diperbaiki otomatis dari sekitarnya.', remove: 'Sapukan menutupi objek yang mau dihapus; diisi otomatis.', healbrush: 'Alt+klik (atau Ambil sumber) di area bagus, lalu sapukan di area rusak. Warna disesuaikan otomatis.', patch: 'Buat seleksi di area rusak (pakai Laso dll), lalu seret seleksinya ke area bagus yang mau dipakai.' }[t]}</p>`;
+      return h + selActions();
+    }
+    if ((t === 'huesat' && !HS) || (t === 'levels' && !LV)) return '<p class="hint">Memuat…</p>';
+    if (t === 'huesat') {
+      const p = HS.colorize ? HS.cz : HS[HS.range];
+      return `<h4>Hue/Saturation${sel ? ' (di seleksi)' : ''}</h4>
+        ${HS.colorize ? '' : `<div class="chips hs">${RANGES.map(([k, l]) => chip('range', k, HS.range, l)).join('')}</div>`}
+        ${r2('hs.h', 'Hue', p.h, HS.colorize ? 0 : -180, HS.colorize ? 360 : 180)}${r2('hs.s', 'Saturation', p.s, HS.colorize ? 0 : -100, 100)}${r2('hs.l', 'Lightness', p.l, -100, 100)}
+        <label class="chk"><input type="checkbox" data-pxc="colorize" ${HS.colorize ? 'checked' : ''}> Colorize</label>
+        <div class="spec"><i style="background:linear-gradient(90deg,${[0, 60, 120, 180, 240, 300, 360].map(x => `hsl(${x},100%,50%)`).join(',')})"></i><i style="background:linear-gradient(90deg,${[0, 60, 120, 180, 240, 300, 360].map(x => `hsl(${HS.colorize ? HS.cz.h : x + (HS.master.h)},100%,50%)`).join(',')})"></i></div>
+        <div class="row"><button class="btn pri" data-pxa="ok">OK</button><button class="btn" data-pxa="cancel">Batal</button><button class="btn" data-pxa="hsReset">Reset</button></div>`;
+    }
+    if (t === 'levels') {
+      const p = LV[LV.ch];
+      return `<h4>Levels${sel ? ' (di seleksi)' : ''}</h4><div class="row"><span class="lbl">Kanal</span><div class="chips">${chip('ch', 'rgb', LV.ch, 'RGB')}${chip('ch', 'r', LV.ch, 'Merah')}${chip('ch', 'g', LV.ch, 'Hijau')}${chip('ch', 'b', LV.ch, 'Biru')}</div></div>
+        <canvas id="lvHist" class="hist"></canvas>
+        ${r2('lv.ib', 'Input hitam', p.ib, 0, 253)}${r2('lv.g', 'Gamma', p.g, 0.1, 9.99, 0.01)}${r2('lv.iw', 'Input putih', p.iw, 2, 255)}${r2('lv.ob', 'Output hitam', p.ob, 0, 255)}${r2('lv.ow', 'Output putih', p.ow, 0, 255)}
+        <div class="row"><span class="lbl">Pipet</span><button class="btn ${LV.pick === 'black' ? 'pri' : ''}" data-pxa="pkBlack">⚫ Hitam</button><button class="btn ${LV.pick === 'gray' ? 'pri' : ''}" data-pxa="pkGray">◐ Abu</button><button class="btn ${LV.pick === 'white' ? 'pri' : ''}" data-pxa="pkWhite">⚪ Putih</button></div>
+        <div class="row"><button class="btn pri" data-pxa="ok">OK</button><button class="btn" data-pxa="cancel">Batal</button><button class="btn" data-pxa="auto">Auto</button><button class="btn" data-pxa="lvReset">Reset</button></div>`;
+    }
+    return '';
+  }
+  function afterProps() { if (ED.tool === 'levels') drawHisto(); if (ED.tool === 'crange') crPreview(); }
+  async function input(e) {
+    const el = e.target, k = el.dataset.pxr; if (!k) { if (el.dataset.pxc) { const c = el.dataset.pxc; if (c === 'colorize') { HS.colorize = el.checked; renderProps(); preview(); } else { O[c] = el.checked; if (c === 'crInv') crPreview(); } } return; }
+    const v = +el.value; const lab = $(`[data-pxv="${k}"]`); if (lab) lab.textContent = v;
+    if (k.startsWith('hs.')) { (HS.colorize ? HS.cz : HS[HS.range])[k.slice(3)] = v; preview(); return; }
+    if (k.startsWith('lv.')) { LV[LV.ch][k.slice(3)] = v; preview(); return; }
+    O[k] = v; if (k === 'fuzz' && e.type === 'change') crPreview(); if (k === 'brush') drawTop();
+  }
+  async function click(e) {
+    const c = e.target.closest('[data-px]'); if (c) { const a = c.dataset.px, v = c.dataset.v;
+      if (a === 'mode') O.mode = v; else if (a === 'crPick') O.crPick = v; else if (a === 'range') HS.range = v; else if (a === 'ch') { LV.ch = v; } renderProps(); return true; }
+    const b = e.target.closest('[data-pxa]'); if (!b) return false; const a = b.dataset.pxa;
+    switch (a) {
+      case 'none': setSel(null); break; case 'inv': invert(); break; case 'all': selAll(); break;
+      case 'grow': { const v = await ask('Perluas seleksi (piksel)', '8', { type: 'number', ok: 'Perluas' }); if (v) grow(+v); break; }
+      case 'shrink': { const v = await ask('Persempit seleksi (piksel)', '8', { type: 'number', ok: 'Persempit' }); if (v) grow(-v); break; }
+      case 'feather': { const v = await ask('Haluskan tepi / feather (piksel)', '6', { type: 'number', ok: 'Haluskan' }); if (v) feather(+v); break; }
+      case 'fill': contentFill(); break; case 'color': fillColor(); break; case 'copy': toLayer(false); break; case 'cut': toLayer(true); break;
+      case 'huesat': setTool('huesat'); break; case 'levels': setTool('levels'); break;
+      case 'polyDone': finishPoly(null); break; case 'polyUndo': if (poly) { poly.pop(); if (!poly.length) poly = null; drawTop(); renderProps(); } break; case 'polyCancel': poly = null; drawTop(); renderProps(); break;
+      case 'setSrc': O.setSrc = !O.setSrc; renderProps(); break;
+      case 'crOk': { const P = await pix(); setSel(crMask(P), ($('[data-pxs="crMode"]') || {}).value || 'new'); setTool('select'); break; }
+      case 'crReset': O.cr = []; O.crMinus = []; renderProps(); break;
+      case 'ok': adjOk(); break; case 'cancel': adjCancel(); setTool('select'); break;
+      case 'hsReset': hsInit(); renderProps(); preview(); break; case 'lvReset': lvInit(); renderProps(); preview(); break;
+      case 'auto': autoLevels(); LV.ch = 'rgb'; renderProps(); preview(); break;
+      case 'pkBlack': LV.pick = 'black'; renderProps(); toast('Klik titik paling hitam di gambar'); break;
+      case 'pkGray': LV.pick = 'gray'; renderProps(); toast('Klik titik abu-abu netral di gambar'); break;
+      case 'pkWhite': LV.pick = 'white'; renderProps(); toast('Klik titik paling putih di gambar'); break;
+    }
+    return true;
+  }
+  async function enter(t, prev) { // dipanggil saat ganti alat
+    if ((prev === 'huesat' || prev === 'levels') && ADJ_ORIG && t !== prev) adjCancel();
+    if (prev === 'polylasso' && t !== prev) poly = null;
+    if ((t === 'huesat' || t === 'levels') && !ADJ_ORIG) { await adjOpen(t); renderProps(); }
+    cursor = null; drawTop();
+  }
+  function reset() { sel = null; selCanvas = null; ST = null; poly = null; grad = null; patchOff = null; ADJ_ORIG = null; O.healSrc = null; ED.pix = null; }
+  function key(e) {
+    const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && k === 'd') { setSel(null); return true; }
+    if (ctrl && e.shiftKey && k === 'i') { invert(); return true; }
+    if (ctrl && k === 'j') { toLayer(false); return true; }
+    if (ctrl && k === 'u') { setTool('huesat'); return true; }
+    if (ctrl && k === 'l') { setTool('levels'); return true; }
+    if (ctrl && k === 'a') { selAll(); return true; }
+    if (ctrl) return false;
+    if ((k === 'delete' || k === 'backspace') && sel && !ED.c.getActiveObject()) { contentFill(); return true; }
+    if (k === 'enter' && poly) { finishPoly(null); return true; }
+    if (k === 'escape') { if (poly) { poly = null; drawTop(); renderProps(); } else if (ADJ_ORIG) { adjCancel(); setTool('select'); } else setSel(null); return true; }
+    if (k === '[' || k === ']') { O.brush = clamp(O.brush + (k === ']' ? 1 : -1) * Math.max(2, Math.round(O.brush * 0.15)), 2, 400); drawTop(); renderProps(); return true; }
+    const cyc = { w: ['objsel', 'quicksel', 'wand'], l: ['lasso', 'polylasso', 'maglasso', 'selbrush'], j: ['spotheal', 'remove', 'healbrush', 'patch'] }[k];
+    if (cyc) { const i = cyc.indexOf(ED.tool); setTool(cyc[(i + 1) % cyc.length]); return true; }
+    return false;
+  }
+  return { SEL, HEAL, ADJ, owns, down, move, up, props, afterProps, input, click, enter, reset, key, drawOverlay, hasSel, loadBase, drawTop, isBrushOrSel: t => owns(t) };
+})();
 
 /* pinch-zoom dua jari */
 function bindStage() {
@@ -1383,6 +1936,7 @@ function bindUI() {
     if ($('#editor').hidden || !ED.c || e.target.closest('input,textarea,select')) return;
     const a = ED.c.getActiveObject(); if (a && a.isEditing) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) spacePan(true); return; }
+    if (PX.key(e)) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && a) { e.preventDefault(); ED.c.getActiveObjects().forEach(x => ED.c.remove(x)); ED.c.discardActiveObject(); ED.c.requestRenderAll(); }

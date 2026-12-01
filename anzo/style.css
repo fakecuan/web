@@ -159,3 +159,9 @@ form.f{display:grid;gap:10px}
 .gd-acct .btn{min-height:38px;padding:4px 12px;font-size:14px}
 .sheet-card label{display:grid;gap:4px;font-weight:600;font-size:14px}
 .sheet-card #aiMsg{font-weight:600}
+
+.crprev{width:110px;height:auto;max-height:150px;border:1px solid #45484e;border-radius:6px;background:#000}
+.hist{width:100%;height:90px;border-radius:6px;display:block;margin:4px 0}
+.spec{display:grid;gap:3px;margin:6px 0}.spec i{display:block;height:10px;border-radius:3px}
+.chips.hs button{min-height:32px;padding:2px 9px;font-size:13px}
+.props .sw button[disabled]{width:22px;height:22px}
