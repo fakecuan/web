@@ -165,3 +165,32 @@ form.f{display:grid;gap:10px}
 .spec{display:grid;gap:3px;margin:6px 0}.spec i{display:block;height:10px;border-radius:3px}
 .chips.hs button{min-height:32px;padding:2px 9px;font-size:13px}
 .props .sw button[disabled]{width:22px;height:22px}
+
+/* ===== MODE LANDSCAPE (HP/APK miring & komputer): menu di kiri & kanan ===== */
+@media (orientation:landscape) and (min-width:560px){
+  /* editor: alat kiri | gambar | judul+panel kanan */
+  #editor{display:grid;grid-template-columns:auto minmax(0,1fr) clamp(260px,30vw,360px);grid-template-rows:auto minmax(0,1fr)}
+  #editor .ed-bar{grid-column:3;grid-row:1;padding:calc(4px + var(--sat)) 6px 4px;gap:2px;min-height:52px;border-left:1px solid #3a3d42}
+  #editor .ed-bar .title-btn{font-size:15px;padding:0 4px}
+  #editor .ed-bar select{max-width:96px}
+  #editor .ed-bar .icon{min-width:38px}
+  #editor .stage{grid-column:2;grid-row:1/-1}
+  #editor .props{grid-column:3;grid-row:2;max-height:none;border-top:1px solid #3a3d42;border-left:1px solid #3a3d42;padding-bottom:calc(10px + var(--sab))}
+  #editor .props:empty{display:block}
+  #editor .tools{grid-column:1;grid-row:1/-1;flex-direction:column;overflow-x:hidden;overflow-y:auto;justify-content:flex-start;padding:calc(4px + var(--sat)) 4px calc(4px + var(--sab)) max(4px,env(safe-area-inset-left,0px));border-right:1px solid #2c2e32}
+  #editor .tools button{width:66px;min-height:52px}
+
+  /* daftar projek & halaman projek: bar menu jadi kolom kiri */
+  #projects:not([hidden]),#project:not([hidden]){display:grid;grid-template-columns:clamp(180px,22vw,260px) minmax(0,1fr);min-height:100dvh}
+  #projects .bar,#project .bar{position:sticky;top:0;height:100dvh;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;padding:calc(14px + var(--sat)) 12px calc(14px + var(--sab)) max(12px,env(safe-area-inset-left,0px))}
+  #projects .bar h1{flex:none;font-size:22px}
+  #projects .bar .icon,#project .bar .icon{align-self:flex-start}
+  #project .bar .title-btn{flex:none;white-space:normal;font-size:18px;line-height:1.2;padding:4px 0}
+  #project .bar .btn.pri{width:100%}
+  #projects .wrap,#project .wrap{padding-top:16px;max-width:none;margin:0;width:100%}
+  #project .fab{right:max(16px,env(safe-area-inset-right,0px))}
+
+  /* panel Google Drive */
+  .gd .gd-tools{grid-template-columns:auto minmax(0,1fr);align-items:center}
+  .gd .crumbs,.gd .gd-acct{grid-column:1/-1}
+}
