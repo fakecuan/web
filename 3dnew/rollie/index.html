@@ -131,7 +131,7 @@ button:disabled{opacity:.55;cursor:wait}
 <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
 <script type="module">
 import Module from "./manifold.js";
-import { makeCore } from "./skatecore.js?v=2";
+import { makeCore } from "./skatecore.js?v=3";
 const ICE = new URLSearchParams(location.search).get("mode") === "ice";
 if (ICE) { document.title = "Rollie Ice"; document.querySelector("h1").textContent = "Rollie Ice"; document.querySelector("header p").textContent = "Sepatu skate es short track mini. Pilih warna sepatu, lalu tambahkan nama timbul di sisi sepatu. Frame hitam, blade putih."; }
 const $ = (id) => document.getElementById(id);
@@ -202,7 +202,7 @@ async function boot() {
   const [wasm, m, bin] = await Promise.all([
     Module().then((w) => { w.setup(); return w; }),
     fetch("skate.json").then((r) => r.json()),
-    fetch("skate-mesh-v2.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
+    fetch("skate-mesh-v2.txt?v=3").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
   ]);
   meta = m; core = makeCore(wasm, meta, bin); W = wasm;
   const add = (key, mat) => { const r = core.rawMesh(key); root.add(new THREE.Mesh(geo(r.v, r.f), mat)); };
@@ -323,8 +323,9 @@ async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE } = {})
     items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
   }
   const blob = await core.build3MF(items);
+  const frames = items.filter((it) => /^Frame sisi/.test(it.name)).length;
   const filename = `ROLLIE-CHARM_${(nm || "POLOS").replace(/[^A-Z0-9]+/g, "-")}_${f === "L" ? "KIRI" : "KANAN"}.3mf`;
-  return { blob, filename };
+  return { blob, filename, frames };
 }
 async function buildProduction() {
   return buildSet({ nama: $("tSide").value, warna: sel.shoe, kaki: foot });

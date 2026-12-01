@@ -308,7 +308,7 @@ const rollieInfo=o=>{const t=String(o.size_details||'');const nm=(t.match(/Nama 
   return {nama:nm.trim().slice(0,6).toUpperCase(),warna:w.trim(),kaki:k?(k.toLowerCase()==='kiri'?['L']:['R']):['R','L'],qty:qtyOf(o)}};
 let rollieFrameP=null;
 function rollieEngine(){if(rollieFrameP)return rollieFrameP;
-  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
+  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261201';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
     let n=0;const t=setInterval(()=>{n++;try{const rc=f.contentWindow.rollieCharm;if(rc&&rc.ready&&rc.ready()){clearInterval(t);ok(rc)}}catch(e){}if(n>240){clearInterval(t);rollieFrameP=null;f.remove();no(new Error('model Rollie gagal dimuat'))}},500)});
   return rollieFrameP}
 function openRolliePlate(){
@@ -348,13 +348,14 @@ function openMergePending(){
         if(isR(o)&&(regen||!(o.file&&o.file.chunks))){
           $('mgMsg').textContent='Membuat ulang Rollie #'+o.order_number+' ('+(i+1)+'/'+ids.length+')… model dimuat 10–30 detik pertama kali';
           const rc=await rollieEngine(),r=rollieInfo(o);
-          for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k,ice:/ROLLIE[_ -]?ICE/i.test(o.product||'')});src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
+          for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k,ice:/ROLLIE[_ -]?ICE/i.test(o.product||'')});if(!/ROLLIE[_ -]?ICE/i.test(o.product||'')&&set.frames!==undefined&&set.frames<2)throw new Error('Frame Rollie #'+o.order_number+' hanya '+set.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
             if(saveBack&&r.kaki.length===1){try{const {id:_a,status:_b,images:_c,created_at:_d,order_number:_e,...od}=o;const fn=((String(o.file&&o.file.name||'').match(/^(.*?_)ROLLIE-(?:CHARM|ICE)/i)||[])[1]||(String(o.customer_name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')+'_'))+set.filename.replace(/\.3mf$/i,'')+'_1_PCS.3mf';
               const meta=await store.dsReplaceFile(o.id,od,o.file,new Uint8Array(await set.blob.arrayBuffer()),fn);o.file=meta;o.app='ds';saved++}catch(err){notes.push('#'+o.order_number+' gagal disimpan: '+(err.message||err))}}}
           if(r.kaki.length>1)notes.push('#'+o.order_number+' pesanan sepasang lama: dibuat 2 plate (kanan & kiri), file pesanan tidak diganti');
         }else{$('mgMsg').textContent='Mengambil file '+(i+1)+' dari '+ids.length+' (#'+o.order_number+')…';src.push({blob:await store.dsFile(o.id,o.file),plateName:base})}}
       const r=await merge3mf(src,(i,n)=>{$('mgMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
-      const name='PENDING_GABUNGAN_'+ymd(new Date())+'_'+ids.length+'-pesanan_'+r.plates+'-plate.3mf';
+      const nos=ids.map(id=>(orders.find(x=>x.id===id)||{}).order_number).filter(x=>x!=null).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
+      const name='PENDING_GABUNGAN_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+r.plates+'-plate.3mf';
       const m=await saveFile(r.blob,name);
       $('mgMsg').innerHTML='Selesai: '+r.plates+' plate, '+r.colors.length+' warna filamen. '+esc(m)+(saved?'<br>✅ '+saved+' file Rollie di pesanan sudah diganti ke versi terbaru.':'')+(notes.length?'<br>ℹ️ '+esc(notes.join('; ')):'')+(r.skipped.length?'<br>⚠️ Dilewati: '+esc(r.skipped.join('; ')):'');render();
     }catch(err){$('mgMsg').textContent='Gagal: '+(err.message||err)}
