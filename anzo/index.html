@@ -112,11 +112,11 @@
   <header class="bar">
     <button class="icon" id="gdClose" aria-label="Tutup">✕</button>
     <h1 id="gdTitle">Google Drive</h1>
-    <button class="icon" id="gdOut" title="Keluar akun" aria-label="Keluar akun Google">⎋</button>
   </header>
   <div class="gd-tools">
     <div class="chips" id="gdTabs"><button data-t="my" class="on">Drive Saya</button><button data-t="shared">Dibagikan</button><button data-t="star">Berbintang</button><button data-t="recent">Terbaru</button></div>
     <input type="search" id="gdQ" placeholder="Cari di Google Drive…" autocomplete="off">
+    <div class="gd-acct" id="gdAcct" hidden><span id="gdEmail"></span><button class="btn" id="gdSwitch">Ganti akun</button><button class="btn danger" id="gdOut">Keluar</button></div>
     <div class="crumbs" id="gdCrumbs"></div>
   </div>
   <div id="gdList" class="gd-list"></div>

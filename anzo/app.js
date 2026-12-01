@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '1.6';          // naikkan setiap ada perubahan
+const APP_VERSION = '1.7';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -385,7 +385,18 @@ async function saveProject(proj, { asNew = false, toDrive = null } = {}) {
   // 1) siapkan tujuan dulu (izin file harus diminta selagi masih dari ketukan)
   let target = null;
   if (toDrive) target = { kind: 'gdnew', folder: toDrive };
-  else if (!asNew && proj.gd && proj.gd.id) target = { kind: 'gd' };
+  else if (!asNew && proj.gd && proj.gd.id) {
+    const cur = GD.email();
+    if (proj.gd.email && cur && proj.gd.email !== cur) {
+      const r = await menu(`File ini milik akun ${proj.gd.email}`, [
+        { label: `Ganti ke ${proj.gd.email} lalu simpan`, value: 'switch' },
+        { label: 'Simpan sebagai file baru di HP/PC', value: 'local' }]);
+      if (!r) return;
+      if (r === 'switch') { try { await GD.switchAccount(); } catch (e) { return; } if (GD.email() && GD.email() !== proj.gd.email) { toast('Masih masuk sebagai ' + GD.email() + '. Pilih akun ' + proj.gd.email + '.', 5000); return; } }
+      else return saveProject(proj, { asNew: true });
+    }
+    target = { kind: 'gd' };
+  }
   else if (BR) {
     let tok = !asNew && proj.apkUri ? BR.tokenFor(proj.apkUri) : '';
     if (!tok) { const info = await apkPick('save', proj.fileName, 'application/pdf'); if (!info) return; tok = info.token; proj.apkUri = info.uri; proj.fileName = info.name || proj.fileName; }
@@ -413,7 +424,7 @@ async function saveProject(proj, { asNew = false, toDrive = null } = {}) {
     if (target.kind === 'handle') { const w = await target.h.createWritable(); await w.write(blob); await w.close(); if (target.isNew) { await DB.put('handles', target.h, proj.id); proj.fileName = target.h.name; msg = 'PDF tersimpan'; } else msg = 'File PDF ditimpa'; }
     else if (target.kind === 'apk') { const r = await apkWrite(target.tok, blob); if (r !== 'ok') throw new Error(r); msg = asNew ? 'PDF tersimpan' : 'File PDF ditimpa'; }
     else if (target.kind === 'gd') { await GD.upload({ id: proj.gd.id, name: proj.fileName }, blob); msg = 'File PDF di Google Drive ditimpa'; }
-    else if (target.kind === 'gdnew') { const r = await GD.upload({ name: proj.fileName, parent: target.folder.id }, blob); proj.gd = { id: r.id, name: r.name || proj.fileName, parent: target.folder.id }; msg = 'PDF tersimpan di Google Drive · ' + target.folder.name; }
+    else if (target.kind === 'gdnew') { const r = await GD.upload({ name: proj.fileName, parent: target.folder.id }, blob); proj.gd = { id: r.id, name: r.name || proj.fileName, parent: target.folder.id, email: GD.email() }; msg = 'PDF tersimpan di Google Drive · ' + target.folder.name; }
     else { downloadBlob(blob, proj.fileName); msg = 'PDF diunduh (browser ini tidak bisa menimpa file langsung)'; }
   } catch (e) { busy(); toast('Gagal menyimpan: ' + e.message, 5000); return; }
   // 4) PDF baru menjadi sumber projek
@@ -462,18 +473,29 @@ const GD = (() => {
   const ok = () => tok && tok.t && tok.exp > Date.now() + 60e3;
   function login() {
     if (!cid) return Promise.reject(new Error('Client ID Google belum termuat, coba lagi'));
-    const u = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: cid, redirect_uri: REDIRECT, response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', state: BR ? 'anzo' : 'anzo-web' });
+    const u = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: cid, redirect_uri: REDIRECT, response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', prompt: 'select_account', state: BR ? 'anzo' : 'anzo-web' });
     if (BR) BR.openUrl(u); else { const w = window.open(u, 'gdauth', 'width=480,height=640'); if (!w) location.href = u; }
     return new Promise((res, rej) => { wait = { res, rej }; });
   }
   function done(q) {
     const p = new URLSearchParams(q || ''), w = wait; wait = null;
-    if (p.get('access_token')) { tok = { t: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000 }; LS.set('anzoGdTok', tok); toast('Google Drive terhubung'); if (w) w.res(tok.t); else if (!$('#gd').hidden) render(); }
+    if (p.get('access_token')) {
+      tok = { t: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000 }; LS.set('anzoGdTok', tok);
+      fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)', { headers: { Authorization: 'Bearer ' + tok.t } })
+        .then(r => r.ok ? r.json() : null).then(j => { if (j && j.user && tok) { tok.email = j.user.emailAddress; tok.nm = j.user.displayName; LS.set('anzoGdTok', tok); toast('Google Drive: ' + tok.email); if (!$('#gd').hidden) render(); } }).catch(() => {});
+      if (w) w.res(tok.t); else if (!$('#gd').hidden) render();
+    }
     else { toast('Login Google dibatalkan' + (p.get('error') ? ' (' + p.get('error') + ')' : '')); if (w) w.rej(new Error('batal')); }
   }
   window.__gdAuth = () => { let q = ''; try { q = BR ? BR.authResult() : ''; } catch (e) {} if (q) done(q); };
   window.__anzoAuth = q => done(q);
   async function token() { return ok() ? tok.t : login(); }
+  const email = () => tok && tok.email || '';
+  function logout() {
+    const t = tok && tok.t; tok = null; LS.set('anzoGdTok', null); V.path = [{ id: 'root', name: 'Drive Saya' }]; LS.set('anzoGdPath', V.path);
+    if (t) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).catch(() => {});
+  }
+  async function switchAccount() { logout(); return login(); }
   async function api(url, opt = {}, again) {
     const t = await token();
     const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + t } });
@@ -522,6 +544,8 @@ const GD = (() => {
   const cur = () => V.path[V.path.length - 1];
   async function render() {
     const list = $('#gdList'); $$('#gdTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === V.tab));
+    const ac = $('#gdAcct'); ac.hidden = !ok();
+    if (ok()) $('#gdEmail').textContent = email() ? '👤 ' + email() : '👤 Akun Google terhubung';
     const crumbs = $('#gdCrumbs');
     crumbs.innerHTML = V.tab === 'my' && !V.q ? V.path.map((p, i) => `<button data-i="${i}">${esc(p.name)}</button>`).join('<span>›</span>') : `<span>${esc({ shared: 'Dibagikan dengan saya', star: 'Berbintang', recent: 'Terbaru' }[V.tab] || 'Hasil cari')}</span>`;
     if (!ok() && !wait) { list.innerHTML = `<div class="gd-empty"><p>Masuk ke Google Drive untuk membuka folder dan file PDF.</p><button class="btn pri" id="gdIn">Masuk Google</button></div>`; $('#gdIn').onclick = () => login().then(render).catch(() => {}); return; }
@@ -557,9 +581,10 @@ const GD = (() => {
     $('#gdCrumbs').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; V.path = V.path.slice(0, +b.dataset.i + 1); LS.set('anzoGdPath', V.path); render(); };
     let qt; $('#gdQ').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { V.q = e.target.value.trim(); render(); }, 400); };
     $('#gdHere').onclick = () => { const f = V.tab === 'my' && !V.q ? cur() : null; if (!f) { toast('Buka folder lewat tab "Drive Saya"'); return; } close(); if (V.onFolder) V.onFolder(f); };
-    $('#gdOut').onclick = () => { tok = null; LS.set('anzoGdTok', null); render(); toast('Keluar dari Google Drive'); };
+    $('#gdOut').onclick = () => { logout(); render(); toast('Keluar dari Google Drive'); };
+    $('#gdSwitch').onclick = () => { switchAccount().then(render).catch(() => render()); render(); };
   }
-  return { open, close, upload, download, bind, isOpen: () => !$('#gd').hidden };
+  return { open, close, upload, download, bind, email, switchAccount, isOpen: () => !$('#gd').hidden };
 })();
 
 /* ---------------- routing ---------------- */
@@ -635,7 +660,7 @@ async function openPdfFlow() {
 function openFromDrive() {
   GD.open({ mode: 'open', filter: 'pdf', onPick: async (f, blob) => {
     if (f.mime !== 'application/pdf') { await newProjectFromImages([blob], f.name.replace(/\.[^.]+$/, '')); return; }
-    const proj = await importPdf(new Uint8Array(await blob.arrayBuffer()), f.name, { gd: { id: f.id, name: f.name, parent: f.parent } }); go('#p-' + proj.id);
+    const proj = await importPdf(new Uint8Array(await blob.arrayBuffer()), f.name, { gd: { id: f.id, name: f.name, parent: f.parent, email: GD.email() } }); go('#p-' + proj.id);
   } });
 }
 async function newProjectFromImages(blobs, name) {

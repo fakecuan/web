@@ -154,3 +154,6 @@ form.f{display:grid;gap:10px}
 
 .ver{font-size:12px;color:var(--mute);text-align:center;margin:28px 0 0}
 #gate .ver{color:#8d9096;margin-top:8px}
+.gd-acct{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.gd-acct span{flex:1;min-width:160px;font-weight:600;overflow-wrap:anywhere}
+.gd-acct .btn{min-height:38px;padding:4px 12px;font-size:14px}
