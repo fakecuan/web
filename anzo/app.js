@@ -832,7 +832,7 @@ function drawStyle() {
 }
 function onDown(o) {
   if (ED.pinch) return; const c = ED.c, e = o.e, p = c.getPointer(e), t = ED.tool;
-  if (t === 'pan') { ED.panLast = xy(e); return; }
+  if (t === 'pan' || ED.spacePan) { ED.panLast = xy(e); if (ED.spacePan) c.setCursor('grabbing'); return; }
   if (t === 'text') { addText(p); return; }
   if (t === 'pick') { pickColor(e); return; }
   if (!['line', 'arrow', 'rect', 'ellipse', 'crop'].includes(t)) return;
@@ -848,7 +848,7 @@ function onDown(o) {
 }
 function onMove(o) {
   const c = ED.c, e = o.e;
-  if (ED.tool === 'pan' && ED.panLast && !ED.pinch) { const q = xy(e); c.relativePan(new fabric.Point(q.x - ED.panLast.x, q.y - ED.panLast.y)); ED.panLast = q; return; }
+  if ((ED.tool === 'pan' || ED.spacePan) && ED.panLast && !ED.pinch) { const q = xy(e); c.relativePan(new fabric.Point(q.x - ED.panLast.x, q.y - ED.panLast.y)); ED.panLast = q; return; }
   const d = ED.draft; if (!d || !d.obj || ED.pinch || d.done) return;
   let p = c.getPointer(e);
   if (d.t === 'line') { p = snapPt(d.x, d.y, p.x, p.y); d.obj.set({ x2: p.x, y2: p.y }); }
@@ -858,7 +858,7 @@ function onMove(o) {
   d.obj.setCoords(); c.requestRenderAll();
 }
 function onUp() {
-  if (ED.tool === 'pan') { ED.panLast = null; return; }
+  if (ED.tool === 'pan' || ED.spacePan || ED.panLast) { ED.panLast = null; if (ED.spacePan) ED.c.setCursor('grab'); return; }
   const d = ED.draft, c = ED.c; if (!d || !d.obj || d.done) return;
   const b = d.obj.getBoundingRect(true, true);
   if (Math.max(b.width, b.height) < 6) { c.remove(d.obj); ED.draft = null; return; }
@@ -889,6 +889,28 @@ function pickColor(e) {
   if (targets.length) { const sel = targets.length > 1 ? new fabric.ActiveSelection(targets, { canvas: c }) : targets[0]; c.setActiveObject(sel); }
   setColor(hex); toast('Warna diambil: ' + hex);
 }
+function toolFlags(t) {
+  const c = ED.c, drawing = ['text', 'line', 'arrow', 'rect', 'ellipse', 'pick', 'crop', 'pan'].includes(t);
+  c.isDrawingMode = t === 'brush';
+  c.selection = !drawing && t !== 'brush'; c.skipTargetFind = drawing;
+  c.defaultCursor = c.hoverCursor = t === 'pan' ? 'grab' : drawing ? 'crosshair' : 'default';
+  if (!drawing) c.hoverCursor = 'move';
+  return drawing;
+}
+/* tahan Spasi + klik kiri = geser gambar (seperti Photoshop) */
+function spacePan(on) {
+  const c = ED.c; if (!c || ED.spacePan === on) return; ED.spacePan = on; ED.panLast = null;
+  if (on) {
+    if (ED.draft && !ED.draft.done) cancelDraft();
+    if (c.isDrawingMode) { c.isDrawingMode = false; c.clearContext(c.contextTop); }
+    ED.spaceSel = c.getActiveObject() || null;
+    c.selection = false; c.skipTargetFind = true; c.defaultCursor = c.hoverCursor = 'grab'; c.setCursor('grab');
+  } else {
+    toolFlags(ED.tool); c.setCursor(c.defaultCursor);
+    if (ED.spaceSel && !c.getActiveObject() && c.getObjects().includes(ED.spaceSel)) { c.setActiveObject(ED.spaceSel); c.requestRenderAll(); }
+    ED.spaceSel = null;
+  }
+}
 function setTool(t) {
   const c = ED.c; if (!c) return;
   if (t === 'image') { $('#fileImg').click(); return; }
@@ -898,11 +920,8 @@ function setTool(t) {
   if (ED.draft && t !== ED.tool) cancelDraft();
   if (t === 'pick') ED.pickTargets = c.getActiveObjects();
   ED.tool = t; $$('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
-  const drawing = ['text', 'line', 'arrow', 'rect', 'ellipse', 'pick', 'crop', 'pan'].includes(t);
-  c.isDrawingMode = t === 'brush';
+  const drawing = toolFlags(t);
   if (t === 'brush') { const br = new fabric.PencilBrush(c); br.color = ED.color; br.width = ED.width; br.decimate = 2; c.freeDrawingBrush = br; }
-  c.selection = !drawing && t !== 'brush'; c.skipTargetFind = drawing;
-  c.defaultCursor = t === 'pan' ? 'grab' : drawing ? 'crosshair' : 'default';
   if (drawing || t === 'brush') c.discardActiveObject();
   c.requestRenderAll(); renderProps();
 }
@@ -972,7 +991,7 @@ function renderProps() {
     h = `<h4>Teks</h4><p class="hint">Ketuk gambar di tempat teks akan diletakkan.</p>${sw(ED.color)}<div class="row"><span class="lbl">Huruf</span><select data-font>${FONTS.map(f => `<option ${f === ED.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>`;
   } else if (t === 'pick') h = `<h4>Pipet</h4><p class="hint">Ketuk gambar untuk mengambil warnanya.${ED.pickTargets.length ? ' Warna langsung dipakai ke objek yang tadi dipilih.' : ''}</p>`;
   else if (t === 'pan') h = `<p class="hint">Geser gambar dengan satu jari. Cubit dua jari untuk zoom.</p>`;
-  else h = `<p class="hint">Ketuk objek untuk mengubahnya. Cubit dua jari untuk zoom. Ctrl+V / 📋 Tempel untuk menempel gambar.</p>`;
+  else h = `<p class="hint">Ketuk objek untuk mengubahnya. Cubit dua jari / scroll mouse untuk zoom. Tahan Spasi + klik kiri untuk menggeser gambar. Ctrl+V / 📋 Tempel untuk menempel gambar.</p>`;
   P.innerHTML = h;
 }
 
@@ -1194,10 +1213,13 @@ function bindUI() {
   document.addEventListener('keydown', e => {
     if ($('#editor').hidden || !ED.c || e.target.closest('input,textarea,select')) return;
     const a = ED.c.getActiveObject(); if (a && a.isEditing) return;
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) spacePan(true); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && a) { e.preventDefault(); ED.c.getActiveObjects().forEach(x => ED.c.remove(x)); ED.c.discardActiveObject(); ED.c.requestRenderAll(); }
   });
+  document.addEventListener('keyup', e => { if (e.code === 'Space' && ED.spacePan) { e.preventDefault(); spacePan(false); } });
+  window.addEventListener('blur', () => { if (ED.spacePan) spacePan(false); });
   window.addEventListener('beforeunload', () => { if (ED.saveT) saveEdit(); });
 }
 let NEWPROJ_IMGS = false, PICK_PAGE = null;
