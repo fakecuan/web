@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '1.4';          // naikkan setiap ada perubahan
+const APP_VERSION = '1.5';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -131,6 +131,35 @@ function b64ToBlob(b64, type) { const s = atob(b64); const u = new Uint8Array(s.
 const TURL = new Map();
 async function thumbUrl(id) { if (!id) return ''; if (TURL.has(id)) return TURL.get(id); const b = await getBlob(id); const u = b ? URL.createObjectURL(b) : ''; TURL.set(id, u); return u; }
 
+/* ---------------- nomor halaman (#1) di pojok kanan atas gambar ---------------- */
+const stampOn = proj => !!proj && proj.stamp !== false;
+const pageNum = pg => STATE.proj ? STATE.proj.pages.indexOf(pg.id) + 1 : 0;
+function stampGeom(W, H) { const fs = Math.max(9, W * 0.022); return { fs, x: W * 0.965, y: H * 0.022 + fs }; }
+function drawStampCtx(ctx, W, H, n) {
+  const g = stampGeom(W, H); ctx.save();
+  ctx.font = `700 ${g.fs}px Archivo, Inter, Arial, sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = g.fs * 0.25; ctx.fillStyle = '#ffffff';
+  ctx.fillText('#' + n, g.x, g.y); ctx.restore();
+}
+/** gambar + nomor halaman (PNG, tanpa kompresi) */
+async function stampBlob(b, n) {
+  await document.fonts.load('700 20px Archivo').catch(() => {});
+  const bm = await createImageBitmap(b); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
+  const x = c.getContext('2d'); x.drawImage(bm, 0, 0); bm.close && bm.close(); drawStampCtx(x, c.width, c.height, n);
+  return canvasToBlob(c, 'image/png');
+}
+/** gambar final halaman untuk disalin / dibagikan / disimpan */
+async function pageImage(pg, v) { v = v || curV(pg); const b = await flatten(v); const n = pageNum(pg); return n && stampOn(STATE.proj) ? stampBlob(b, n) : b; }
+function pdfDrawStamp(page, n, font) {
+  const { PDFLib: L } = window; const box = page.getCropBox ? page.getCropBox() : { x: 0, y: 0, ...page.getSize() };
+  const W = box.width, H = box.height, g = stampGeom(W, H), t = '#' + n, tw = font.widthOfTextAtSize(t, g.fs);
+  page.drawText(t, { x: box.x + g.x - tw, y: box.y + H - g.y, size: g.fs, font, color: L.rgb(1, 1, 1) });
+}
+function pdfRemoveStamp(page) { // nomor dari simpanan sebelumnya = content stream terakhir halaman
+  const C = page.node.Contents(); if (C instanceof PDFLib.PDFArray && C.size() > 1) C.remove(C.size() - 1);
+}
+function pdfFreshStream(page) { page.contentStream = undefined; page.contentStreamRef = undefined; } // nomor di stream sendiri
+
 /* ---------------- edit & tanda tangan perubahan ---------------- */
 const hasEdit = e => !!e && !!((e.objects && e.objects.length) || (e.adj && (e.adj.b || e.adj.c || e.adj.s || e.adj.h)) || e.flipX || e.flipY);
 function hashStr(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
@@ -252,16 +281,21 @@ async function readMeta(pdf) {
 /** src: {handle} | {apkUri} | {gd:{id,name,parent}} */
 async function importPdf(bytes, fileName, src = {}) {
   busy('Membaca PDF…');
-  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+  let pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
   const meta = await readMeta(pdf);
+  if (meta && meta.pages && meta.pages.some(m => m.stamped)) { // render tanpa nomor lama (nomor digambar ulang otomatis)
+    try { const d = await PDFLib.PDFDocument.load(bytes.slice(0), { ignoreEncryption: true, updateMetadata: false });
+      d.getPages().forEach((pp, i) => { if (meta.pages[i] && meta.pages[i].stamped) pdfRemoveStamp(pp); });
+      const clean = await d.save(); pdf.destroy(); pdf = await pdfjsLib.getDocument({ data: clean }).promise; } catch (e) { console.warn('bersihkan nomor', e); }
+  }
   const proj = { id: uid(), name: fileName.replace(/\.pdf$/i, ''), fileName: /\.pdf$/i.test(fileName) ? fileName : fileName + '.pdf',
     pdfBlobId: await putBlob(new Blob([bytes], { type: 'application/pdf' })), pages: [], created: Date.now(), updated: Date.now(),
-    apkUri: src.apkUri || null, gd: src.gd || null, dirty: false };
+    apkUri: src.apkUri || null, gd: src.gd || null, dirty: false, stamp: meta ? meta.stamp !== false : true };
   for (let i = 1; i <= pdf.numPages; i++) {
     busy(`Membaca halaman ${i} dari ${pdf.numPages}…`);
     const page = await pdf.getPage(i); const r = await renderPdfPage(page); page.cleanup();
     const m = meta && meta.pages && meta.pages[i - 1] || {};
-    const pg = await newPage(proj, r.blob, m.name || `Halaman ${i}`, { pdfIndex: i - 1, ptW: r.ptW, ptH: r.ptH, note: m.note || '', target: m.target || 'Keduanya', done: !!m.done, marks: !!m.marks });
+    const pg = await newPage(proj, r.blob, m.name || `Halaman ${i}`, { pdfIndex: i - 1, ptW: r.ptW, ptH: r.ptH, note: m.note || '', target: m.target || 'Keduanya', done: !!m.done, marks: !!m.marks, pdfStamped: !!m.stamped });
     pg.versions[0].fromPdf = true; pg.versions[0].name = 'Dari PDF';
     if (m.edit) { // lapisan edit yang disimpan di dalam PDF
       try {
@@ -286,15 +320,18 @@ async function buildPdf(proj, pages, q) {
   let src = null;
   if (proj.pdfBlobId) { try { const b = await getBlob(proj.pdfBlobId); if (b) src = await PDFDocument.load(await b.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false }); } catch (e) { src = null; } }
   const out = await PDFDocument.create();
-  const meta = { v: 1, app: 'ANZO Studio Revisi', pages: [] };
+  const stamp = stampOn(proj), font = stamp ? await out.embedFont(PDFLib.StandardFonts.HelveticaBold) : null;
+  const meta = { v: 1, app: 'ANZO Studio Revisi', stamp, pages: [] };
   const ref = pages.find(p => p.ptW); const refLong = ref ? Math.max(ref.ptW, ref.ptH) : null;
   const sizes = [];
   for (let i = 0; i < pages.length; i++) {
     busy(`Menyusun halaman ${i + 1} dari ${pages.length}…`);
     const pg = pages[i], v = curV(pg);
-    const m = { name: pg.name, note: pg.note, target: pg.target, done: pg.done, marks: pg.marks };
+    const m = { name: pg.name, note: pg.note, target: pg.target, done: pg.done, marks: pg.marks, stamped: stamp };
     if (src && pg.pdfIndex != null && pg.pdfIndex < src.getPageCount() && !pageDirty(pg)) {
       const [cp] = await out.copyPages(src, [pg.pdfIndex]); out.addPage(cp);           // halaman tidak berubah: salin utuh (vektor tetap)
+      if (pg.pdfStamped) pdfRemoveStamp(cp);
+      if (stamp) { pdfFreshStream(cp); pdfDrawStamp(cp, i + 1, font); }
     } else {
       const base = await getBlob(v.blobId);
       const jpg = !hasEdit(v.edit) && /jpe?g/.test(base.type) ? base : (hasEdit(v.edit) ? await flatten(v, 'image/jpeg', q) : await toJpeg(base, q));
@@ -302,6 +339,7 @@ async function buildPdf(proj, pages, q) {
       const long = pg.ptW ? Math.max(pg.ptW, pg.ptH) : (refLong || Math.max(v.w, v.h));
       const s = long / Math.max(v.w, v.h); const W = v.w * s, H = v.h * s;
       const p = out.addPage([W, H]); p.drawImage(img, { x: 0, y: 0, width: W, height: H });
+      if (stamp) { pdfFreshStream(p); pdfDrawStamp(p, i + 1, font); }
     }
     if (hasEdit(v.edit)) { // simpan lapisan supaya bisa diedit lagi di HP/PC lain
       let base = await getBlob(v.blobId); const blobs = {};
@@ -380,7 +418,7 @@ async function saveProject(proj, { asNew = false, toDrive = null } = {}) {
   } catch (e) { busy(); toast('Gagal menyimpan: ' + e.message, 5000); return; }
   // 4) PDF baru menjadi sumber projek
   const old = proj.pdfBlobId; proj.pdfBlobId = await putBlob(blob); if (old) DB.del('blobs', old);
-  for (let i = 0; i < pages.length; i++) { const pg = pages[i]; pg.pdfIndex = i; pg.ptW = built.sizes[i].w; pg.ptH = built.sizes[i].h; pg.savedSig = sigOf(pg); await savePage(pg); }
+  for (let i = 0; i < pages.length; i++) { const pg = pages[i]; pg.pdfIndex = i; pg.ptW = built.sizes[i].w; pg.ptH = built.sizes[i].h; pg.savedSig = sigOf(pg); pg.pdfStamped = stampOn(proj); await savePage(pg); }
   proj.dirty = false; await saveProj(proj);
   busy(); toast(`${msg} · ${fmtSize(blob.size)}`, 4000);
   if (STATE.proj && STATE.proj.id === proj.id) { STATE.proj = proj; if (!$('#project').hidden) renderProject(); }
@@ -635,7 +673,7 @@ async function renderProject() {
     const pg = pages[i]; const el = document.createElement('div'); el.className = 'pg';
     const tags = [pageDirty(pg) ? '<span class="tag ed">Diubah</span>' : '', pg.versions.length > 1 ? `<span class="tag">${pg.versions.length} versi</span>` : '', pg.done ? '<span class="tag ok">Selesai</span>' : ''].join('');
     el.innerHTML = `<div class="tw"><button class="thumb" aria-label="Edit"><img alt="" src="${await thumbUrl(pg.thumbId)}"></button><span class="num">#${i + 1}</span><div class="tags">${tags}</div></div><div class="meta"><b></b><button class="icon" aria-label="Menu halaman">⋯</button></div><div class="pg-acts"><button data-pa="copy">⧉ Salin</button><button data-pa="paste">📋 Tempel</button><button data-pa="pick">📁 Ambil</button></div>`;
-    el.querySelector('[data-pa="copy"]').onclick = () => copyVersionImage(curV(pg), pg.name);
+    el.querySelector('[data-pa="copy"]').onclick = () => copyVersionImage(curV(pg), pg.name, pg);
     el.querySelector('[data-pa="paste"]').onclick = () => pasteButton(b => addVersion(pg, b, 'Revisi'));
     el.querySelector('[data-pa="pick"]').onclick = () => { PICK_PAGE = pg; $('#fileRev').click(); };
     el.querySelector('b').textContent = pg.name;
@@ -701,7 +739,7 @@ async function addPagesFromPdf(blob) {
   pdf.destroy(); p.dirty = true; await saveProj(p); busy(); renderProject();
 }
 async function exportPageImage(pg) {
-  busy('Menyiapkan gambar…'); const v = curV(pg); const b = await flatten(v); busy();
+  busy('Menyiapkan gambar…'); const b = await pageImage(pg); busy();
   const ext = /jpe?g/.test(b.type) ? 'jpg' : 'png';
   try { await saveBlobAs(b, `${safeName(STATE.proj.name)} - ${safeName(pg.name)}.${ext}`); } catch (e) { toast('Gagal menyimpan: ' + e.message); }
 }
@@ -710,6 +748,7 @@ function projMoreMenu() {
   menu(p.name, [
     { label: 'Ganti nama projek', fn: async () => { const n = await ask('Nama projek', p.name); if (n) { p.name = n; await saveProj(p); renderProject(); } } },
     { label: 'Ganti nama file PDF', sub: p.fileName, fn: async () => { let n = await ask('Nama file PDF', p.fileName); if (n) { if (!/\.pdf$/i.test(n)) n += '.pdf'; p.fileName = n; await saveProj(p); renderProject(); } } },
+    { label: `Nomor halaman di gambar: ${stampOn(p) ? 'Aktif' : 'Mati'}`, sub: 'Tulisan #1, #2… kecil putih di kanan atas', fn: async () => { p.stamp = !stampOn(p); p.dirty = true; await saveProj(p); renderProject(); toast('Nomor halaman ' + (p.stamp ? 'aktif' : 'dimatikan')); } },
     { label: 'Simpan sebagai file baru…', fn: () => saveProject(p, { asNew: true }) },
     { label: 'Simpan ke folder Google Drive…', fn: () => GD.open({ mode: 'folder', onFolder: f => saveProject(p, { toDrive: f }) }) },
     { label: `Kualitas gambar: ${q >= 0.9 ? 'Tinggi' : q >= 0.8 ? 'Sedang' : 'Kecil'}`, sub: 'Untuk halaman yang diedit. Halaman lain tetap utuh.', fn: () => menu('Kualitas gambar saat simpan', [
@@ -817,6 +856,11 @@ function bindCanvas(c) {
   c.on('object:modified', () => { commit(); renderProps(); });
   c.on('path:created', e => { e.path.set({ nm: 'Kuas', strokeUniform: true }); commit(); });
   c.on('selection:created', renderProps); c.on('selection:updated', renderProps); c.on('selection:cleared', renderProps);
+  c.on('after:render', () => { // nomor halaman (hanya tampilan, bukan lapisan)
+    if (!ED.pg || !stampOn(STATE.proj)) return; const n = pageNum(ED.pg); if (!n) return;
+    const ctx = c.contextContainer, r = c.getRetinaScaling(), v = c.viewportTransform;
+    ctx.save(); ctx.setTransform(v[0] * r, v[1] * r, v[2] * r, v[3] * r, v[4] * r, v[5] * r); drawStampCtx(ctx, ED.v.w, ED.v.h, n); ctx.restore();
+  });
   c.on('mouse:down', onDown); c.on('mouse:move', onMove); c.on('mouse:up', onUp);
   c.on('mouse:wheel', o => { const e = o.e; let z = c.getZoom() * Math.pow(0.999, e.deltaY); z = Math.min(20, Math.max(0.05, z)); c.zoomToPoint({ x: e.offsetX, y: e.offsetY }, z); e.preventDefault(); e.stopPropagation(); });
 }
@@ -1115,18 +1159,18 @@ function pastedInEditor(blob) {
     { label: 'Tempel sebagai lapisan gambar', sub: 'Mis. logo atau potongan gambar', fn: () => addImageLayer(blob) }
   ]);
 }
-async function copyVersionImage(v, name) {
+async function copyVersionImage(v, name, pg) {
   try {
-    const p = flatten(v).then(toPng); // ClipboardItem dibuat langsung saat ketukan, gambarnya menyusul
+    const p = (pg ? pageImage(pg, v) : flatten(v)).then(toPng); // ClipboardItem dibuat langsung saat ketukan, gambarnya menyusul
     if (BR && BR.copyImage) { busy('Menyalin gambar…'); const b = await p; const tk = BR.temp(safeName(name) + '.png'); const r = await apkWrite(tk, b); busy(); if (r !== 'ok') throw new Error(r); BR.copyImage(tk); toast('Gambar tersalin. Tinggal paste di ChatGPT.'); return; }
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': p })]); toast('Gambar tersalin. Tinggal paste di ChatGPT.');
   } catch (e) { busy(); toast('Tidak bisa menyalin gambar di browser ini. Pakai "Kirim ke ChatGPT" atau simpan gambarnya.', 4500); }
 }
-async function copyImageToClipboard() { if (ED.saveT) { clearTimeout(ED.saveT); ED.saveT = null; const st = stateOf(); ED.v.edit = hasEdit(st) ? st : null; savePage(ED.pg); ED.thumbDirty = true; } copyVersionImage(ED.v, ED.pg.name); }
+async function copyImageToClipboard() { if (ED.saveT) { clearTimeout(ED.saveT); ED.saveT = null; const st = stateOf(); ED.v.edit = hasEdit(st) ? st : null; savePage(ED.pg); ED.thumbDirty = true; } copyVersionImage(ED.v, ED.pg.name, ED.pg); }
 async function shareToChat() {
   await saveEdit(); const text = buildPrompt(ED.pg);
   const copied = await copyText(text);
-  busy('Menyiapkan gambar…'); const blob = await flatten(ED.v); busy();
+  busy('Menyiapkan gambar…'); const blob = await pageImage(ED.pg, ED.v); busy();
   const ext = /jpe?g/.test(blob.type) ? 'jpg' : 'png'; const name = `${safeName(ED.pg.name)}.${ext}`;
   try {
     if (BR && BR.share) { const tk = BR.temp(name); const r = await apkWrite(tk, blob); if (r !== 'ok') throw new Error(r); BR.share(tk, blob.type, text, 'Kirim ke ChatGPT'); }
