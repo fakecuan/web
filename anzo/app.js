@@ -2,6 +2,8 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
+const APP_VERSION = '1.4';          // naikkan setiap ada perubahan
+const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
 const APK = !!BR || /[?&]apk=1\b/.test(location.search) || /AnzoStudioApp/.test(navigator.userAgent);
@@ -1238,6 +1240,8 @@ window.__anzoIncoming = apkIncoming;
 (async function init() {
   bindUI();
   if (APK) $('#lockBtn').hidden = true;
+  let apkV = ''; try { apkV = BR && BR.version ? ' · APK ' + BR.version() : ''; } catch (e) {}
+  $$('.ver').forEach(el => { el.textContent = `ANZO Studio Revisi · versi ${APP_VERSION} (${APP_DATE})${apkV}`; });
   let ss = null; try { ss = sessionStorage.getItem('anzo-unlock'); } catch (e) {}
   unlocked = APK || LS.get('anzo-unlock') === PASS_HASH || ss === PASS_HASH;
   try { db = await openDB(); } catch (e) { toast('Penyimpanan browser tidak tersedia (mode samaran?). Data tidak bisa disimpan.', 8000); return; }

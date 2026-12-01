@@ -151,3 +151,6 @@ form.f{display:grid;gap:10px}
   #editor .props:empty{display:block}
   #editor .tools{grid-column:1/-1;justify-content:center}
 }
+
+.ver{font-size:12px;color:var(--mute);text-align:center;margin:28px 0 0}
+#gate .ver{color:#8d9096;margin-top:8px}
