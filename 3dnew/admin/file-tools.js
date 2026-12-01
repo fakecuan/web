@@ -223,7 +223,8 @@ export async function parse3mf(blob) {
   const items = rootDoc.d.getElementsByTagName('item');
   for (const it of items) {
     const oid = it.getAttribute('objectid');
-    await walk(root, oid, mat(it.getAttribute('transform')), objExt[oid], names[oid] || 'Objek ' + oid, 0);
+    const el0 = rootDoc.objs[oid];
+    await walk(root, oid, mat(it.getAttribute('transform')), objExt[oid], names[oid] || (el0 && el0.getAttribute('name')) || 'Objek ' + oid, 0);
   }
   if (!parts.length) throw new Error('File 3MF tidak berisi model');
   return { parts, colors };

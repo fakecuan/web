@@ -262,26 +262,29 @@ function setFoot(f) { foot = f; sideView(); rebuild(); }
 $("fSel").addEventListener("change", (e) => setFoot(e.target.value));
 
 // ---------- 3MF produksi (tanpa tombol unduh; dipanggil sistem order) ----------
-async function buildProduction() {
-  {
-    const shape = await makeShape();
-    const raw = (k) => { const r = core.rawMesh(k); return { v: r.v, f: r.f }; };
-    const C = (id) => ({ color: sel[id], colorName: cname(sel[id]) });
-    const items = [];
-    for (const [f, nm, x] of [["R", "Sepatu kanan", 8], ["L", "Sepatu kiri", 100]].filter((q) => q[0] === foot)) {
-      const e = core.embossShoe(shape ? shape.cs : null, f); const m = e.merge();
-      items.push({ name: nm, ...C("shoe"), mesh: core.meshOf(m), x, y: 220 });
-    }
-    items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
-    for (let i = 0; i < 4; i++) {
-      items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 90 });
-      items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
-    }
-    const blob = await core.build3MF(items);
-    const tag = $("tSide").value.trim().slice(0, 6) || "POLOS";
-    const filename = `ROLLIE-CHARM_${tag.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}_${foot === "L" ? "KIRI" : "KANAN"}.3mf`;
-    return { blob, filename };
+// Satu set cetak: 1 sepatu (nama timbul / polos) + frame sisi kanan & kiri + 4 ban, 4 velg, 4 poros.
+async function buildSet({ nama = "", warna = null, kaki = "R" } = {}) {
+  if (!core) throw new Error("Model belum siap");
+  const nm = String(nama || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6);
+  let cs = null;
+  if (nm) { const font = await loadFont(FONT_FILE); const t = core.textSection(font, nm, BOX_W * SCALE, TEXT_H * SCALE); cs = t && t.cs; }
+  const hex = warna ? (/^#[0-9a-f]{6}$/i.test(warna) ? warna.toUpperCase() : ((PALETTE.find((q) => q[0].toLowerCase() === String(warna).trim().toLowerCase()) || [])[1] || sel.shoe)) : sel.shoe;
+  const f = kaki === "L" ? "L" : "R";
+  const raw = (k) => { const r = core.rawMesh(k); return { v: r.v, f: r.f }; };
+  const C = (id) => { const c = id === "shoe" ? hex : sel[id]; return { color: c, colorName: cname(c) }; };
+  const e = core.embossShoe(cs, f); const m = e.merge();
+  const items = [{ name: f === "L" ? "Sepatu kiri" : "Sepatu kanan", ...C("shoe"), mesh: core.meshOf(m), x: f === "L" ? 100 : 8, y: 220 }];
+  items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
+  for (let i = 0; i < 4; i++) {
+    items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 90 });
+    items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
   }
+  const blob = await core.build3MF(items);
+  const filename = `ROLLIE-CHARM_${(nm || "POLOS").replace(/[^A-Z0-9]+/g, "-")}_${f === "L" ? "KIRI" : "KANAN"}.3mf`;
+  return { blob, filename };
+}
+async function buildProduction() {
+  return buildSet({ nama: $("tSide").value, warna: sel.shoe, kaki: foot });
 }
 // Plate gabungan untuk admin: hanya sepatu, tiap sepatu dengan nama & warna masing-masing.
 // list: [{nama:"DIVA"|"" , warna:"Biru tua"|"#hex", kaki:"L"|"R", label?:"#12 Rifki"}]
@@ -319,7 +322,7 @@ async function buildShoePlate(list, opts = {}) {
   return out;
 }
 // Dipakai sistem order: window.rollieCharm.buildProduction() -> { blob, filename } (3MF satu plate, kanan + kiri)
-window.rollieCharm = { buildProduction, buildShoePlate, palette: PALETTE, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
+window.rollieCharm = { buildProduction, buildSet, buildShoePlate, palette: PALETTE, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
 boot().catch((e) => { $("status").textContent = "Gagal memuat model: " + e.message; });
 // ---------- dalam katalog Divalicious: keranjang & checkout lewat halaman induk ----------
 const embedded = window.parent && window.parent !== window;

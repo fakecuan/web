@@ -1,6 +1,6 @@
 // Gabung beberapa file 3MF pesanan menjadi satu proyek Bambu Studio.
 // Setiap pesanan ditaruh di plate sendiri supaya tata letak aslinya tidak berubah.
-import { parse3mf } from './file-tools.js?v=6';
+import { parse3mf } from './file-tools.js?v=7';
 import { B3_TPL } from './b3tpl.js';
 
 const BED = 256, GAP = 1 / 5; // plate Bambu 256 mm, jarak antar plate 20% (sama seperti Bambu Studio)
