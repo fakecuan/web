@@ -12,7 +12,7 @@
 input,select,textarea{border:1px solid #d9d9e3;border-radius:10px;padding:10px 12px;width:100%;background:#fff}textarea{min-height:70px;resize:vertical}
 .btn{border:0;border-radius:10px;padding:10px 14px;font-weight:800;background:#181820;color:#fff;text-decoration:none;display:inline-block;font-size:13px}.btn.acc{background:var(--acc)}.btn.light{background:#f0f0f5;color:#292936}.btn.danger{background:#fde8e8;color:#b42318}.btn.wa{background:#e7f8ef;color:#087e55}
 .hidden{display:none!important}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.stat span{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase}.stat strong{display:block;font-size:24px;margin-top:2px}
-.toolbar{display:grid;grid-template-columns:1fr 170px auto;gap:9px;margin-bottom:14px}
+.toolbar{display:grid;grid-template-columns:1fr 150px 170px auto;gap:9px;margin-bottom:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:#fff}.card-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}.card h3{margin:0;font-size:16px}.sub{font-size:12px;color:var(--muted)}
 .tag{display:inline-block;background:#efeaff;color:#4b36b8;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:800}.tag.new{background:#fff1d6;color:#8a5a00}
 pre{white-space:pre-wrap;font:13px/1.5 inherit;background:#f8f8fb;border-radius:10px;padding:10px 12px;margin:10px 0;max-height:260px;overflow:auto}
@@ -35,7 +35,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 .cust{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:#fff}.cust-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}.cust h3{margin:0;font-size:15px}.cust .pill{display:inline-block;background:#f0f0f5;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:800;margin:4px 4px 0 0}
 .cust details{margin-top:8px;font-size:13px}.cust summary{cursor:pointer;font-weight:700;color:#4b36b8}
 @media(max-width:700px){.rep-bar{grid-template-columns:1fr 1fr}.rep-bar button{grid-column:1/-1}}
-@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr 1fr}.toolbar input{grid-column:1/-1}}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr 1fr}.toolbar input,.toolbar #reload{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -47,7 +47,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <section id="tab-orders">
 <div class="stats" id="stats"></div>
 <section class="panel">
-<div class="toolbar"><input id="search" placeholder="Cari nama, no. HP, alamat, isi pesanan…"><select id="statusFilter"><option value="">Semua status</option><option>Pending</option><option>Produksi</option><option>Selesai</option></select><button id="reload" class="btn light" type="button">↻ Muat ulang</button></div>
+<div class="toolbar"><input id="search" placeholder="Cari nama, no. HP, alamat, isi pesanan…"><select id="statusFilter"><option value="">Semua status</option><option>Pending</option><option>Produksi</option><option>Selesai</option></select><select id="prodFilter" aria-label="Filter produk"><option value="">Semua produk</option></select><button id="reload" class="btn light" type="button">↻ Muat ulang</button></div>
 <div class="row" style="margin:-4px 0 12px"><button id="mergePendingBtn" class="btn acc" type="button">🧩 Gabung 3MF Pending</button></div>
 <div class="row" style="margin:-4px 0 12px;gap:8px;flex-wrap:nowrap"><select id="dlProd" style="flex:1;min-width:0" aria-label="Pilih produk"><option value="">Pilih produk…</option></select><button id="dlProdBtn" class="btn light" type="button" style="white-space:nowrap">⬇️ Unduh Pending</button></div>
 <div id="list"></div>
@@ -116,7 +116,7 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginEr
 $('logoutBtn').addEventListener('click',()=>location.reload());
 $('who').addEventListener('click',()=>$('usersTab').click());
 $('reload').addEventListener('click',load);
-$('search').addEventListener('input',render);$('statusFilter').addEventListener('change',render);
+$('search').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('prodFilter').addEventListener('change',render);
 async function load(){$('list').innerHTML='<div class="empty">Memuat pesanan…</div>';
   try{orders=(await store.dsList()).map(o=>({...o,status:stat(o.status)}));render();renderReport();renderCustomers()}
   catch(e){$('list').innerHTML='<div class="empty">Gagal memuat: '+esc(e.message||e)+'</div>'}}
@@ -125,7 +125,9 @@ function render(){try{fillDlProd()}catch(e){}if(typeof renderCustomers==='functi
   const done=orders.filter(o=>o.status==='Selesai').reduce((a,o)=>a+pay(o),0);
   $('stats').innerHTML=[['Total pesanan',orders.length],['Pending',c[0]],['Produksi',c[1]],['Selesai · '+money(done),c[2]]].map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><strong>'+x[1]+'</strong></div>').join('');
   const q=$('search').value.trim().toLowerCase(),sf=$('statusFilter').value;
-  const list=orders.filter(o=>(!sf||o.status===sf)&&(!q||[o.customer_name,o.customer_phone,o.shipping_address,o.size_details,o.product].join(' ').toLowerCase().includes(q)));
+  {const el=$('prodFilter'),cur=el.value,ks=[...new Set(orders.map(o=>prodName(o.product)))].sort((a,b)=>a.localeCompare(b));el.innerHTML='<option value="">Semua produk</option>'+ks.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+orders.filter(o=>prodName(o.product)===k).length+')</option>').join('');el.value=ks.includes(cur)?cur:''}
+  const pf=$('prodFilter').value;
+  const list=orders.filter(o=>(!sf||o.status===sf)&&(!pf||prodName(o.product)===pf)&&(!q||[o.customer_name,o.customer_phone,o.shipping_address,o.size_details,o.product].join(' ').toLowerCase().includes(q)));
   $('list').innerHTML=list.length?list.map(card).join(''):'<div class="empty">Belum ada pesanan.</div>';
 }
 function card(o){
@@ -264,10 +266,20 @@ function renderReport(){
   $('repBars').innerHTML=keys.length?keys.map(k=>'<div title="'+k+': '+money(buckets.get(k))+'" style="height:'+Math.max(2,Math.round(buckets.get(k)/max*100))+'%"></div>').join(''):'<p class="muted">Belum ada data.</p>';
   $('repBarLbl').innerHTML=keys.length?'<span>'+keys[0]+'</span><span>tertinggi '+money(max===1?0:max)+'</span><span>'+keys[keys.length-1]+'</span>':'';
   const P=new Map();L.forEach(o=>{const k=prodName(o.product);const r=P.get(k)||{n:0,q:0,sum:0};r.n++;r.q+=qtyOf(o);r.sum+=pay(o);P.set(k,r)});
-  $('repProducts').innerHTML='<tr><th>Produk</th><th class="n">Pesanan</th><th class="n">Qty</th><th class="n">Omzet</th><th class="n">%</th></tr>'+([...P.entries()].sort((x,y)=>y[1].sum-x[1].sum).map(([k,r])=>'<tr><td>'+esc(k)+'</td><td class="n">'+r.n+'</td><td class="n">'+r.q+'</td><td class="n">'+money(r.sum)+'</td><td class="n">'+(omzet?Math.round(r.sum/omzet*100):0)+'%</td></tr>').join('')||'<tr><td colspan="5" class="muted">Belum ada pesanan pada periode ini.</td></tr>');
+  $('repProducts').innerHTML='<tr><th>Produk</th><th class="n">Pesanan</th><th class="n">Qty</th><th class="n">Omzet</th><th class="n">%</th></tr>'+([...P.entries()].sort((x,y)=>y[1].sum-x[1].sum).map(([k,r])=>'<tr class="rp-row" data-rp-prod="'+esc(k)+'" tabindex="0" style="cursor:pointer"><td><u>'+esc(k)+'</u> ›</td><td class="n">'+r.n+'</td><td class="n">'+r.q+'</td><td class="n">'+money(r.sum)+'</td><td class="n">'+(omzet?Math.round(r.sum/omzet*100):0)+'%</td></tr>').join('')||'<tr><td colspan="5" class="muted">Belum ada pesanan pada periode ini.</td></tr>');
   $('repStatuses').innerHTML='<tr><th>Status</th><th class="n">Pesanan</th><th class="n">Nilai</th></tr>'+statuses.map(s=>{const l=L.filter(o=>o.status===s);return '<tr><td>'+s+'</td><td class="n">'+l.length+'</td><td class="n">'+money(l.reduce((t,o)=>t+pay(o),0))+'</td></tr>'}).join('');
 }
 ['repPeriod','repStatus','repFrom','repTo'].forEach(id=>$(id).addEventListener('change',renderReport));
+function openRepProduct(k){const L=repOrders().filter(o=>prodName(o.product)===k).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const sum=L.reduce((t,o)=>t+pay(o),0),per=$('repPeriod').selectedOptions[0].textContent;
+  $('dialog').innerHTML='<h2 style="margin:0 0 4px">'+esc(k)+'</h2><div class="sub">'+esc(per)+($('repStatus').value?' · '+esc($('repStatus').value):'')+' · '+L.length+' pesanan · '+money(sum)+'</div>'
+   +'<div class="tbl-wrap" style="margin:14px 0"><table class="tbl"><tr><th>No</th><th>Tanggal</th><th>Pelanggan</th><th>Status</th><th class="n">Qty</th><th class="n">Nilai</th></tr>'
+   +L.map(o=>'<tr><td>#'+o.order_number+'</td><td>'+fdate(o.created_at)+'</td><td>'+esc(o.customer_name||'-')+'</td><td>'+o.status+(isGift(o)?' 🎁':'')+'</td><td class="n">'+qtyOf(o)+'</td><td class="n">'+money(pay(o))+'</td></tr>').join('')+'</table></div>'
+   +'<div class="row" style="justify-content:flex-end"><button id="rpClose" class="btn light" type="button">Tutup</button><button id="rpOpen" class="btn acc" type="button">Buka di tab Pesanan</button></div>';
+  $('modal').classList.remove('hidden');$('rpClose').onclick=()=>$('modal').classList.add('hidden');
+  $('rpOpen').onclick=()=>{$('modal').classList.add('hidden');$('search').value='';$('statusFilter').value=$('repStatus').value;render();$('prodFilter').value=k;render();document.querySelector('.tabs [data-tab="orders"]').click();window.scrollTo(0,0)}}
+$('repProducts').addEventListener('click',e=>{const r=e.target.closest('[data-rp-prod]');if(r)openRepProduct(r.dataset.rpProd)});
+$('repProducts').addEventListener('keydown',e=>{const r=e.target.closest('[data-rp-prod]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openRepProduct(r.dataset.rpProd)}});
 $('repCsv').addEventListener('click',()=>{const L=repOrders();csvDl([['No','Tanggal','Pelanggan','No HP','Alamat','Produk','Qty','Status','Tipe','Nilai pesanan','Dibayar','Ongkir','Catatan'],...L.map(o=>[o.order_number,fdate(o.created_at),o.customer_name,o.customer_phone,o.shipping_address,prodName(o.product),qtyOf(o),o.status,isGift(o)?'Hadiah':'Bayar',Number(o.total||0),pay(o),Number(o.shipping_cost||0),o.note||''])],'laporan-divalicious-'+ymd(new Date())+'.csv')});
 
 /* ---------- pelanggan ---------- */
