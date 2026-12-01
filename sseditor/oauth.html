@@ -10,7 +10,15 @@ a{display:inline-block;margin-top:14px;padding:13px 24px;border-radius:24px;back
   ['access_token','expires_in','state','error','scope'].forEach(function(k){var v=h.get(k)||q.get(k);if(v)p.set(k,v)});
   if(p.get('error'))document.getElementById('t').textContent='Login dibatalkan / gagal: '+p.get('error');
   else if(p.get('access_token'))document.getElementById('t').textContent='Berhasil masuk ✓';
-  var url='intent://auth?'+p.toString()+'#Intent;scheme=divaskinsuit;package=com.fakecuan.divaskinsuit;end';
+  var st=p.get('state')||'';
+  if(st==='anzo-web'){ /* ANZO Studio Revisi di browser */
+    var q=p.toString();
+    try{if(window.opener&&window.opener.__anzoAuth){window.opener.__anzoAuth(q);window.close();return}}catch(e){}
+    location.replace('../anzo/#gdauth&'+q);return;
+  }
+  var url=st==='anzo'
+    ?'intent://auth?'+p.toString()+'#Intent;scheme=anzostudio;package=com.fakecuan.anzo;end'
+    :'intent://auth?'+p.toString()+'#Intent;scheme=divaskinsuit;package=com.fakecuan.divaskinsuit;end';
   document.getElementById('go').href=url;
   history.replaceState(null,'',location.pathname);
   setTimeout(function(){location.href=url},150);

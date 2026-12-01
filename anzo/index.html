@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2b2d31">
+<title>ANZO Studio Revisi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&family=Inter:wght@400;600;700&family=Montserrat:wght@400;700;800&family=Poppins:wght@400;600;700&family=Oswald:wght@400;600&family=Bebas+Neue&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ GERBANG PASSWORD ============ -->
+<section id="gate" class="screen">
+  <form id="gateForm" class="gate-card">
+    <div class="logo">ANZO<small>UNIFORM</small></div>
+    <h1>Studio Revisi</h1>
+    <p>Masukkan password untuk membuka.</p>
+    <input id="gatePass" type="password" inputmode="text" autocomplete="current-password" placeholder="Password" required>
+    <label class="chk"><input type="checkbox" id="gateRemember" checked> Ingat di perangkat ini</label>
+    <button class="btn pri big" type="submit">Buka</button>
+    <p id="gateErr" class="err" hidden>Password salah.</p>
+  </form>
+</section>
+
+<!-- ============ DAFTAR PROJEK ============ -->
+<section id="projects" class="screen" hidden>
+  <header class="bar brand">
+    <div class="logo sm">ANZO<small>UNIFORM</small></div>
+    <h1>Projek PDF</h1>
+    <button class="icon" id="lockBtn" title="Kunci" aria-label="Kunci aplikasi">🔒</button>
+  </header>
+  <div class="wrap">
+    <div class="row-actions">
+      <button class="btn pri big" id="openPdfBtn">＋ Buka PDF</button>
+      <button class="btn" id="openDriveBtn">☁ Google Drive</button>
+      <button class="btn" id="newBlankBtn">Projek dari gambar</button>
+    </div>
+    <p class="note">Setiap file PDF jadi satu projek, semua halamannya ikut masuk. <b>Simpan</b> akan menimpa file PDF tersebut (kalau browser mengizinkan), atau mengunduh PDF baru dengan nama yang sama.</p>
+    <div id="projList" class="proj-list"></div>
+    <p id="projEmpty" class="empty" hidden>Belum ada projek. Ketuk <b>＋ Buka PDF</b> untuk mulai.</p>
+  </div>
+</section>
+
+<!-- ============ HALAMAN-HALAMAN PROJEK ============ -->
+<section id="project" class="screen" hidden>
+  <header class="bar">
+    <button class="icon" id="projBack" aria-label="Kembali">←</button>
+    <button class="title-btn" id="projTitle"></button>
+    <button class="btn pri" id="projSave">Simpan</button>
+    <button class="icon" id="projMore" aria-label="Menu">⋯</button>
+  </header>
+  <div class="wrap">
+    <div id="projInfo" class="note"></div>
+    <div id="pageGrid" class="page-grid"></div>
+  </div>
+  <button class="fab" id="addPageBtn">＋ Halaman</button>
+</section>
+
+<!-- ============ EDITOR ============ -->
+<section id="editor" class="screen dark" hidden>
+  <header class="bar ed-bar">
+    <button class="icon" id="edBack" aria-label="Kembali">←</button>
+    <button class="title-btn" id="edTitle"></button>
+    <select id="edVersion" aria-label="Versi"></select>
+    <button class="icon" id="edUndo" aria-label="Urungkan">↶</button>
+    <button class="icon" id="edRedo" aria-label="Ulangi">↷</button>
+    <button class="icon" id="edMore" aria-label="Menu">⋯</button>
+  </header>
+  <div id="stage" class="stage">
+    <canvas id="edCanvas"></canvas>
+    <div class="zoom">
+      <button class="icon" data-zoom="out" aria-label="Perkecil">−</button>
+      <button class="icon" data-zoom="fit" aria-label="Pas layar">⤢</button>
+      <button class="icon" data-zoom="in" aria-label="Perbesar">＋</button>
+    </div>
+  </div>
+  <div id="props" class="props"></div>
+  <nav class="tools" id="tools">
+    <button data-tool="copy"><i>⧉</i>Salin</button>
+    <button data-tool="paste"><i>📋</i>Tempel</button>
+    <button data-tool="pickrev"><i>📁</i>Ambil</button>
+    <button data-tool="select" class="on"><i>➚</i>Pilih</button>
+    <button data-tool="pan"><i>✋</i>Geser</button>
+    <button data-tool="text"><i>T</i>Teks</button>
+    <button data-tool="line"><i>╱</i>Garis</button>
+    <button data-tool="arrow"><i>↗</i>Panah</button>
+    <button data-tool="rect"><i>▭</i>Kotak</button>
+    <button data-tool="ellipse"><i>◯</i>Lingkaran</button>
+    <button data-tool="brush"><i>✎</i>Kuas</button>
+    <button data-tool="image"><i>🖼</i>Gambar</button>
+    <button data-tool="pick"><i>💧</i>Pipet</button>
+    <button data-tool="crop"><i>⌗</i>Crop</button>
+    <button data-tool="adjust"><i>☀</i>Sesuaikan</button>
+    <button data-tool="layers"><i>☰</i>Lapisan</button>
+    <button data-tool="ai"><i>✦</i>Revisi AI</button>
+  </nav>
+</section>
+
+<input type="file" id="filePdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileImgs" accept="image/*" multiple hidden>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileRev" accept="image/*" hidden>
+
+<!-- ============ GOOGLE DRIVE ============ -->
+<section id="gd" class="gd" hidden>
+  <header class="bar">
+    <button class="icon" id="gdClose" aria-label="Tutup">✕</button>
+    <h1 id="gdTitle">Google Drive</h1>
+    <button class="icon" id="gdOut" title="Keluar akun" aria-label="Keluar akun Google">⎋</button>
+  </header>
+  <div class="gd-tools">
+    <div class="chips" id="gdTabs"><button data-t="my" class="on">Drive Saya</button><button data-t="shared">Dibagikan</button><button data-t="star">Berbintang</button><button data-t="recent">Terbaru</button></div>
+    <input type="search" id="gdQ" placeholder="Cari di Google Drive…" autocomplete="off">
+    <div class="crumbs" id="gdCrumbs"></div>
+  </div>
+  <div id="gdList" class="gd-list"></div>
+  <button class="fab" id="gdHere" hidden>Simpan di folder ini</button>
+</section>
+
+<div id="sheet" class="sheet" hidden><div class="sheet-card" role="dialog"></div></div>
+<div id="busy" class="busy" hidden><div><span class="spin"></span><p id="busyMsg">Memproses…</p></div></div>
+<div id="toast" class="toast"></div>
+
+<script src="lib/fabric.min.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
