@@ -336,7 +336,7 @@ function openMergePending(){
   $('dialog').innerHTML='<h2 style="margin:0 0 4px">🧩 Gabung 3MF Pending</h2><div class="sub">Semua file 3MF pesanan berstatus <b>Pending</b> digabung jadi satu proyek Bambu Studio. Setiap pesanan ditaruh di <b>plate sendiri</b> (nama plate = nomor pesanan & pelanggan), warna filamen ikut.</div>'
    +'<div style="margin:14px 0">'+(withFile.length?withFile.map(o=>'<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-mg="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b><br><span class="sub">'+esc(prodName(o.product))+(qtyOf(o)>1?' · <b>qty '+qtyOf(o)+'</b> (cetak ulang plate ini '+qtyOf(o)+'×)':'')+(isGift(o)?' · 🎁 hadiah':'')+' · '+(isR(o)?'👟 dibuat ulang versi terbaru':(o.file.size/1048576).toFixed(1)+' MB')+'</span></span></label>').join(''):'<div class="empty">Tidak ada pesanan Pending yang punya file 3MF.</div>')
    +(noFile.length?'<p class="sub">Tanpa file (dilewati): '+noFile.map(o=>'#'+o.order_number).join(', ')+'</p>':'')+'</div>'
-   +'<p class="sub" style="margin:0 0 10px">👟 Pesanan Rollie Charm selalu dibuat ulang dengan model terbaru, dan file di pesanannya ikut diganti.</p>'
+   +'<p class="sub" style="margin:0 0 10px">👟 Pesanan Rollie Charm dan Rollie Ice selalu dibuat ulang dengan model terbaru, dan file di pesanannya ikut diganti.</p>'
    +'<p class="sub" id="mgMsg"></p><div class="row" style="justify-content:flex-end"><button id="mgCancel" class="btn light">Tutup</button><button id="mgGo" class="btn acc"'+(withFile.length?'':' disabled')+'>Gabung & unduh</button></div>';
   $('modal').classList.remove('hidden');
   $('mgCancel').onclick=()=>$('modal').classList.add('hidden');
@@ -348,8 +348,8 @@ function openMergePending(){
         if(isR(o)&&(regen||!(o.file&&o.file.chunks))){
           $('mgMsg').textContent='Membuat ulang Rollie #'+o.order_number+' ('+(i+1)+'/'+ids.length+')… model dimuat 10–30 detik pertama kali';
           const rc=await rollieEngine(),r=rollieInfo(o);
-          for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k});src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
-            if(saveBack&&r.kaki.length===1){try{const {id:_a,status:_b,images:_c,created_at:_d,order_number:_e,...od}=o;const fn=((String(o.file&&o.file.name||'').match(/^(.*?_)ROLLIE-CHARM/i)||[])[1]||(String(o.customer_name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')+'_'))+set.filename.replace(/\.3mf$/i,'')+'_1_PCS.3mf';
+          for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k,ice:/ROLLIE[_ -]?ICE/i.test(o.product||'')});src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
+            if(saveBack&&r.kaki.length===1){try{const {id:_a,status:_b,images:_c,created_at:_d,order_number:_e,...od}=o;const fn=((String(o.file&&o.file.name||'').match(/^(.*?_)ROLLIE-(?:CHARM|ICE)/i)||[])[1]||(String(o.customer_name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')+'_'))+set.filename.replace(/\.3mf$/i,'')+'_1_PCS.3mf';
               const meta=await store.dsReplaceFile(o.id,od,o.file,new Uint8Array(await set.blob.arrayBuffer()),fn);o.file=meta;o.app='ds';saved++}catch(err){notes.push('#'+o.order_number+' gagal disimpan: '+(err.message||err))}}}
           if(r.kaki.length>1)notes.push('#'+o.order_number+' pesanan sepasang lama: dibuat 2 plate (kanan & kiri), file pesanan tidak diganti');
         }else{$('mgMsg').textContent='Mengambil file '+(i+1)+' dari '+ids.length+' (#'+o.order_number+')…';src.push({blob:await store.dsFile(o.id,o.file),plateName:base})}}

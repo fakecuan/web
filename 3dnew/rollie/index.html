@@ -132,6 +132,8 @@ button:disabled{opacity:.55;cursor:wait}
 <script type="module">
 import Module from "./manifold.js";
 import { makeCore } from "./skatecore.js?v=2";
+const ICE = new URLSearchParams(location.search).get("mode") === "ice";
+if (ICE) { document.title = "Rollie Ice"; document.querySelector("h1").textContent = "Rollie Ice"; document.querySelector("header p").textContent = "Sepatu skate es short track mini. Pilih warna sepatu, lalu tambahkan nama timbul di sisi sepatu. Frame hitam, blade putih."; }
 const $ = (id) => document.getElementById(id);
 const PALETTE = [["Pink muda","#F6A6C8"],["Ungu muda","#B9A4E8"],["Biru muda","#91C8F2"],["Hijau muda","#9AD9A8"],["Kuning","#FACC15"],["Coklat muda","#C99A75"],["Pink tua","#E65391"],["Ungu tua","#7546B8"],["Biru tua","#2764B5"],["Hijau tua","#25864D"],["Coklat tua","#75452E"],["Merah","#D93636"],["Hitam","#23262B"],["Putih","#F2F2EF"]];
 const PARTS = [
@@ -167,7 +169,7 @@ const ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.targ
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a90a0, 0.75));
 const dl1 = new THREE.DirectionalLight(0xffffff, 0.75); dl1.position.set(80, 160, 140); scene.add(dl1);
 const dl2 = new THREE.DirectionalLight(0xffffff, 0.35); dl2.position.set(-120, 60, -100); scene.add(dl2);
-const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; root.position.y = 14; scene.add(root);
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; root.position.y = new URLSearchParams(location.search).get("mode") === "ice" ? 4 : 14; scene.add(root);
 const mats = {}; PARTS.forEach((p) => (mats[p.id] = new THREE.MeshStandardMaterial({ color: p.c, roughness: 0.55, metalness: 0.05 })));
 function applyColors() { PARTS.forEach((p) => mats[p.id].color.set(sel[p.id])); }
 function geo(v, f) {
@@ -193,7 +195,7 @@ async function loadFont(f) {
   return (fontCache[f] = opentype.parse(buf));
 }
 const BOX_W = 36, TEXT_H = 9, SCALE = 0.85;
-let core, meta, shoeGroup, shoeMesh, txtMesh, cur = null;
+let core, meta, shoeGroup, shoeMesh, txtMesh, cur = null, W = null, iceGeo = null;
 let foot = "R";
 const shoeGeo = {};
 async function boot() {
@@ -202,14 +204,17 @@ async function boot() {
     fetch("skate.json").then((r) => r.json()),
     fetch("skate-mesh-v2.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
   ]);
-  meta = m; core = makeCore(wasm, meta, bin);
+  meta = m; core = makeCore(wasm, meta, bin); W = wasm;
   const add = (key, mat) => { const r = core.rawMesh(key); root.add(new THREE.Mesh(geo(r.v, r.f), mat)); };
-  add("as_Frame", mats.frame); add("as_Poros", mats.frame); add("as_Roda", mats.wheel); add("as_Velg", mats.velg);
+  if (!ICE) { add("as_Frame", mats.frame); add("as_Poros", mats.frame); add("as_Roda", mats.wheel); add("as_Velg", mats.velg); }
   const t = meta.shoeTf; shoeGroup = new THREE.Group();
   const M = new THREE.Matrix4().makeTranslation(...t.post)
     .multiply(new THREE.Matrix4().makeRotationY(t.angY * Math.PI / 180))
     .multiply(new THREE.Matrix4().makeTranslation(...t.pre));
   shoeGroup.matrixAutoUpdate = false; shoeGroup.matrix.copy(M); root.add(shoeGroup);
+  if (ICE) { const g = iceParts(); const fm = core.meshOf(g.frame), bm = core.meshOf(g.blade);
+    shoeGroup.add(new THREE.Mesh(geo(new Float32Array(fm.v), new Uint32Array(fm.f)), mats.frame));
+    shoeGroup.add(new THREE.Mesh(geo(new Float32Array(bm.v), new Uint32Array(bm.f)), new THREE.MeshStandardMaterial({ color: "#F2F2EF", roughness: 0.4, metalness: 0.05 }))); }
   resize(); view(...VIEWS.iso);
   await rebuild();
 }
@@ -262,8 +267,37 @@ function setFoot(f) { foot = f; sideView(); rebuild(); }
 $("fSel").addEventListener("change", (e) => setFoot(e.target.value));
 
 // ---------- 3MF produksi (tanpa tombol unduh; dipanggil sistem order) ----------
+// ---------- Rollie Ice: frame kotak (hitam) + blade (putih), koordinat sepatu (x tumit→ujung, z ke atas, sol z=0) ----------
+// Frame: tonjolan masuk lubang sol (9,8 x 13,16 x 4,69 mm, sama dengan frame Rollie), dudukan kotak berjendela,
+// batang 5,2 mm dengan alur blade 1,9 mm x 4 mm di bawahnya. Blade 1,6 mm diselipkan ke alur lalu dilem.
+function iceParts() {
+  if (iceGeo) return iceGeo;
+  const { Manifold, CrossSection } = W;
+  const box = (x0, x1, y0, y1, z0, z1) => Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]);
+  // profil samping (x,z) diekstrusi ke arah y
+  const sideXZ = (pts, y0, y1) => new CrossSection([pts]).extrude(y1 - y0).rotate([90, 0, 0]).translate([0, y1, 0]);
+  const BAR_T = 2.6, ZT = -9, ZB = -17, X0 = -8, X1 = 90;
+  // ujung depan: bawah miring 45 derajat (tanpa support saat dicetak tegak), atas membulat
+  const bar = [[X0, ZB], [X1 - 4, ZB], [X1, ZB + 4]];
+  for (let a = 10; a <= 90; a += 10) { const r = a * Math.PI / 180; bar.push([X1 - 4 + Math.cos(r) * 4, ZB + 4 + Math.sin(r) * 4]); }
+  bar.push([X0, ZT]);
+  let frame = sideXZ(bar, -BAR_T, BAR_T);
+  for (const cx of [11.9, 63.92]) {
+    let br = box(cx - 6.25, cx + 6.25, -6.58, 6.58, ZT - 0.5, 0);
+    const win = box(cx - 3.6, cx + 3.6, -8, 8, ZT + 1.8, -2.2);
+    frame = frame.add(br.subtract(win)).add(box(cx - 4.9, cx + 4.9, -6.58, 6.58, -0.01, 4.69));
+  }
+  frame = frame.subtract(box(X0 + 2, X1 - 7, -0.95, 0.95, ZB - 1, ZB + 4));
+  // blade: bagian atas masuk alur (sisa 0,2 mm di langit-langit alur), bawah sedikit melengkung, ujung depan naik
+  const bl = [[X0 + 2.5, ZB], [X0 + 2.5, ZB + 3.8], [X1 - 7.5, ZB + 3.8], [X1 - 7.5, ZB], [X1 + 3, ZB]];
+  const n = 40;
+  for (let i = n; i >= 0; i--) { const x = X0 + 1 + (X1 + 3 - X0 - 1) * i / n, tt = i / n; let z = ZB - 4.5 + Math.pow((tt - 0.5) * 2, 2) * 0.6; if (tt > 0.88) z += Math.pow((tt - 0.88) / 0.12, 2) * 4.2; bl.push([x, Math.min(z, ZB - 0.4)]); }
+  bl.push([X0 + 1, ZB]);
+  const blade = sideXZ(bl.reverse(), -0.8, 0.8);
+  return (iceGeo = { frame, blade });
+}
 // Satu set cetak: 1 sepatu (nama timbul / polos) + frame sisi kanan & kiri + 4 ban, 4 velg, 4 poros.
-async function buildSet({ nama = "", warna = null, kaki = "R" } = {}) {
+async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE } = {}) {
   if (!core) throw new Error("Model belum siap");
   const nm = String(nama || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6);
   let cs = null;
@@ -274,6 +308,15 @@ async function buildSet({ nama = "", warna = null, kaki = "R" } = {}) {
   const C = (id) => { const c = id === "shoe" ? hex : sel[id]; return { color: c, colorName: cname(c) }; };
   const e = core.embossShoe(cs, f); const m = e.merge();
   const items = [{ name: f === "L" ? "Sepatu kiri" : "Sepatu kanan", ...C("shoe"), mesh: core.meshOf(m), x: f === "L" ? 100 : 8, y: 220 }];
+  if (ice) {
+    const g = iceParts();
+    // frame dicetak tegak (alur blade menghadap bed), blade dicetak rebah datar
+    const fr = g.frame.translate([0, 0, 17]), bd = g.blade.rotate([90, 0, 0]).translate([0, 0, 0.8]);
+    items.push({ name: "Frame es (hitam)", color: "#23262B", colorName: "Hitam", mesh: core.meshOf(fr), x: 20, y: 150 });
+    items.push({ name: "Blade (putih)", color: "#F2F2EF", colorName: "Putih", mesh: core.meshOf(bd), x: 20, y: 110 });
+    const blob = await core.build3MF(items);
+    return { blob, filename: `ROLLIE-ICE_${(nm || "POLOS").replace(/[^A-Z0-9]+/g, "-")}_${f === "L" ? "KIRI" : "KANAN"}.3mf` };
+  }
   items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
   for (let i = 0; i < 4; i++) {
     items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 90 });
@@ -322,13 +365,13 @@ async function buildShoePlate(list, opts = {}) {
   return out;
 }
 // Dipakai sistem order: window.rollieCharm.buildProduction() -> { blob, filename } (3MF satu plate, kanan + kiri)
-window.rollieCharm = { buildProduction, buildSet, buildShoePlate, palette: PALETTE, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
+window.rollieCharm = { buildProduction, buildSet, buildShoePlate, palette: PALETTE, ice: ICE, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
 boot().catch((e) => { $("status").textContent = "Gagal memuat model: " + e.message; });
 // ---------- dalam katalog Divalicious: keranjang & checkout lewat halaman induk ----------
 const embedded = window.parent && window.parent !== window;
 if (embedded) {
   $("backBtn").hidden = false; $("orderBox").hidden = false;
-  const post = (action) => window.parent.postMessage({ type: "ds-rollie", action }, "*");
+  const post = (action) => window.parent.postMessage({ type: "ds-rollie", action, ice: ICE }, "*");
   $("backBtn").addEventListener("click", () => post("back"));
   $("cartBtn").addEventListener("click", () => { $("ordStat").textContent = "Memasukkan ke keranjang…"; post("cart"); });
   $("checkoutBtn").addEventListener("click", () => { $("ordStat").textContent = "Membuka keranjang…"; post("checkout"); });
