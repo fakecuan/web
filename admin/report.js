@@ -45,7 +45,7 @@ const css = `
 .rp-table td.n,.rp-table th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rp-scroll{max-height:340px;overflow:auto}
 .rp .rp-table thead{display:table-header-group}.rp .rp-table tbody tr{display:table-row;border:0;padding:0;margin:0;border-radius:0}.rp .rp-table tbody td{display:table-cell;padding:8px 6px}.rp .rp-table tbody td:before{content:none}
-.rp-wide{overflow-x:auto}.rp-wide .rp-table{min-width:760px}.rp-table tfoot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0}.rp-st{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:800;background:#f0f0f5}.rp-st.Selesai{background:#e3f6ec;color:#087e55}.rp-st.Produksi{background:#e8f0fd;color:#1f5fb8}.rp-st.Pending{background:#fff3e0;color:#a85a00}.rp-sz{font-size:11px;color:#55555f;line-height:1.4}
+.rp-wide{overflow-x:auto}.rp-wide .rp-table{min-width:760px}.rp-table tfoot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0}.rp-st{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:800;background:#f0f0f5}.rp-st.Selesai{background:#e3f6ec;color:#087e55}.rp-st.Produksi{background:#e8f0fd;color:#1f5fb8}.rp-st.Pending{background:#fff3e0;color:#a85a00}.rp-link{border:0;background:none;padding:0;font:inherit;font-weight:800;color:#c2185b;text-decoration:underline;cursor:pointer;white-space:nowrap}.rp-sz{font-size:11px;color:#55555f;line-height:1.4}
 .rp-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 @media(max-width:1200px){.rp-kpis{grid-template-columns:repeat(4,1fr)}}@media(max-width:1000px){.rp-kpis{grid-template-columns:repeat(3,1fr)}.rp-grid,.rp-3{grid-template-columns:1fr}}
 @media(max-width:480px){.rp-kpis{grid-template-columns:repeat(2,1fr)}.rp-kpi strong{font-size:18px}}
@@ -237,7 +237,7 @@ export function renderReport(el, allOrders, h) {
     const tAll = list.reduce((a, r) => a + (totalOf(r.o) || 0), 0);
     detail = `<div class="rp-card"><h3>Detail laporan ${esc(periodLabel)}</h3><div class="muted">${list.length} pesanan · ${tPcs} pcs · urut tanggal pesan. Tagihan dihitung semua status; omzet & untung hanya yang Selesai.</div>
       <div class="rp-wide"><table class="rp-table"><thead><tr><th>Tanggal</th><th>No. Order</th><th>No. PO</th><th>Pelanggan</th><th>Ukuran</th><th class="n">Pcs</th><th>Status</th><th class="n">Tagihan</th><th class="n">Untung</th></tr></thead><tbody>
-      ${list.map(r => `<tr><td style="white-space:nowrap">${fmtD(r.d)}</td><td>#${esc(r.o.order_number ?? '')}</td><td>${r.o.po_number ? esc(r.o.po_number) : '<span class="muted">—</span>'}</td><td><b>${esc(r.o.customer_name || 'Tanpa nama')}</b>${r.o.customer_phone ? `<div class="rp-sz">${esc(r.o.customer_phone)}</div>` : ''}</td><td class="rp-sz">${items(r.c) || esc(String(r.o.size_details || '').slice(0, 80))}</td><td class="n">${r.pcs}</td><td><span class="rp-st ${esc(r.o.status)}">${esc(r.o.status)}</span></td><td class="n">${totalOf(r.o) ? money(totalOf(r.o)) : '—'}</td><td class="n">${r.omzet ? money(Math.round(r.omzet * PROFIT_RATE)) : '—'}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Tidak ada pesanan.</td></tr>'}
+      ${list.map(r => `<tr><td style="white-space:nowrap"><button type="button" class="rp-link" data-rpday="${esc(r.o.id)}" title="Lihat semua pesanan tanggal ini">${fmtD(r.d)}</button></td><td><button type="button" class="rp-link" data-rpedit="${esc(r.o.id)}" title="Buka pesanan">#${esc(r.o.order_number ?? '')}</button></td><td>${r.o.po_number ? esc(r.o.po_number) : '<span class="muted">—</span>'}</td><td><b>${esc(r.o.customer_name || 'Tanpa nama')}</b>${r.o.customer_phone ? `<div class="rp-sz">${esc(r.o.customer_phone)}</div>` : ''}</td><td class="rp-sz">${items(r.c) || esc(String(r.o.size_details || '').slice(0, 80))}</td><td class="n">${r.pcs}</td><td><span class="rp-st ${esc(r.o.status)}">${esc(r.o.status)}</span></td><td class="n">${totalOf(r.o) ? money(totalOf(r.o)) : '—'}</td><td class="n">${r.omzet ? money(Math.round(r.omzet * PROFIT_RATE)) : '—'}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Tidak ada pesanan.</td></tr>'}
       </tbody><tfoot><tr><td colspan="5">Total ${list.length} pesanan</td><td class="n">${tPcs}</td><td></td><td class="n">${money(tAll)}</td><td class="n">${money(Math.round(tOm * PROFIT_RATE))}</td></tr></tfoot></table></div></div>`;
   }
 
@@ -294,6 +294,8 @@ export function renderReport(el, allOrders, h) {
   </div>`;
 
   el.querySelector('#rpYear').onchange = e => { state.year = e.target.value; renderReport(el, allOrders, h); };
+  el.querySelectorAll('[data-rpedit]').forEach(b => b.onclick = () => h.openOrder && h.openOrder(b.dataset.rpedit));
+  el.querySelectorAll('[data-rpday]').forEach(b => b.onclick = () => h.openDay && h.openDay(b.dataset.rpday));
   el.querySelector('#rpMonth').onchange = e => { state.month = e.target.value; renderReport(el, allOrders, h); };
   el.querySelectorAll('#rpMetric button').forEach(b => b.onclick = () => { state.metric = b.dataset.m; renderReport(el, allOrders, h); });
   el.querySelectorAll('[data-tip]').forEach(n => {
