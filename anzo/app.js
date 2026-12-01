@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '1.7';          // naikkan setiap ada perubahan
+const APP_VERSION = '1.8';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -256,7 +256,7 @@ function nextPageName(proj) { return 'Halaman ' + (proj.pages.length + 1); }
 
 /* ---------------- baca PDF ---------------- */
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
-async function renderPdfPage(page) {
+async function renderPdfPage(page, { transparent = false } = {}) {
   const vp1 = page.getViewport({ scale: 1 }); let scale = 2;
   try { // kalau halaman = 1 gambar penuh, render pada resolusi asli gambarnya
     const ops = await page.getOperatorList(); const imgs = [];
@@ -266,11 +266,25 @@ async function renderPdfPage(page) {
   scale = Math.min(scale, 4096 / Math.max(vp1.width, vp1.height));
   const vp = page.getViewport({ scale }); const c = document.createElement('canvas');
   c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: x, viewport: vp }).promise;
+  const x = c.getContext('2d'); if (!transparent) { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+  await page.render({ canvasContext: x, viewport: vp, background: transparent ? 'rgba(0,0,0,0)' : undefined }).promise;
   const blob = await canvasToBlob(c, 'image/png'); c.width = c.height = 0;
   return { blob, ptW: vp1.width, ptH: vp1.height };
 }
+/** file PDF → gambar 1 halaman (pilih halaman kalau lebih dari satu). PNG tanpa kompresi. */
+async function pdfFileToImage(file, transparent) {
+  busy('Membaca PDF…');
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; busy();
+  let n = 1;
+  if (pdf.numPages > 1) {
+    n = await menu(`Pilih halaman dari ${file.name || 'PDF'}`, Array.from({ length: Math.min(pdf.numPages, 60) }, (_, i) => ({ label: `Halaman ${i + 1}`, value: i + 1 })));
+    if (!n) { pdf.destroy(); return null; }
+  }
+  busy('Mengubah halaman PDF jadi gambar…');
+  const page = await pdf.getPage(n); const r = await renderPdfPage(page, { transparent }); pdf.destroy(); busy();
+  return r.blob;
+}
+const isPdf = f => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
 async function readMeta(pdf) {
   try {
     const at = await pdf.getAttachments(); if (!at) return null;
@@ -587,6 +601,80 @@ const GD = (() => {
   return { open, close, upload, download, bind, email, switchAccount, isOpen: () => !$('#gd').hidden };
 })();
 
+/* ---------------- OpenAI (edit gambar langsung) ---------------- */
+const AI_MODELS = [['gpt-image-2.5-sunburst', 'Sunburst — paling presisi untuk edit (disarankan)'], ['gpt-image-2.5-flare', 'Flare — lebih cepat'], ['gpt-image-2', 'GPT Image 2'], ['chatgpt-image-latest', 'Sama dengan ChatGPT']];
+const AI = {
+  get: () => LS.get('anzo-openai', {}) || {},
+  key: () => (AI.get().key || '').trim(),
+  model: () => AI.get().model || AI_MODELS[0][0],
+  quality: () => AI.get().quality || 'high',
+  set(v) { LS.set('anzo-openai', { ...AI.get(), ...v }); }
+};
+function aiSettings() {
+  return openSheet((c, close) => {
+    const cur = AI.get();
+    c.innerHTML = `<h3>Pengaturan AI (OpenAI)</h3>
+      <p>API key hanya disimpan di perangkat ini (browser / APK), tidak masuk ke repo, PDF, atau Google Drive.</p>
+      <form class="f"><label>API key OpenAI<input type="password" id="aiKey" placeholder="sk-..." autocomplete="off" spellcheck="false"></label>
+      <label>Model<select id="aiModel">${AI_MODELS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <label>Kualitas<select id="aiQ"><option value="high">Tinggi</option><option value="medium">Sedang (lebih murah)</option><option value="low">Rendah (paling murah)</option></select></label>
+      <p id="aiMsg"></p>
+      <div class="acts"><button type="button" class="btn danger" id="aiDel">Hapus kunci</button><button type="button" class="btn" id="aiTest">Tes kunci</button><button class="btn pri">Simpan</button></div></form>`;
+    const k = c.querySelector('#aiKey'); k.value = cur.key || ''; c.querySelector('#aiModel').value = AI.model(); c.querySelector('#aiQ').value = AI.quality();
+    const msg = t => { c.querySelector('#aiMsg').textContent = t; };
+    c.querySelector('#aiTest').onclick = async () => {
+      msg('Mengecek…');
+      try { const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + k.value.trim() } });
+        msg(r.ok ? '✓ Kunci valid.' : r.status === 401 ? '✗ Kunci salah atau sudah dicabut.' : '✗ OpenAI menjawab ' + r.status); }
+      catch (e) { msg('✗ Tidak bisa menghubungi OpenAI: ' + e.message); }
+    };
+    c.querySelector('#aiDel').onclick = () => { LS.set('anzo-openai', null); toast('API key dihapus dari perangkat ini'); close(null); renderProps(); };
+    c.querySelector('form').onsubmit = e => { e.preventDefault(); AI.set({ key: k.value.trim(), model: c.querySelector('#aiModel').value, quality: c.querySelector('#aiQ').value }); toast(k.value.trim() ? 'Pengaturan AI disimpan' : 'API key kosong'); close(true); renderProps(); };
+  });
+}
+/** kirim gambar halaman + prompt ke OpenAI, hasilnya PNG */
+async function aiEditImage(pg, onTick) {
+  const key = AI.key(); if (!key) throw new Error('API key OpenAI belum dipasang');
+  const img = await toPng(await flatten(curV(pg)));                      // tanpa nomor halaman, PNG tanpa kompresi
+  const fd = new FormData();
+  fd.append('model', AI.model()); fd.append('prompt', buildPrompt(pg)); fd.append('image', new File([img], 'halaman.png', { type: 'image/png' }));
+  fd.append('size', 'auto'); fd.append('quality', AI.quality()); fd.append('output_format', 'png'); fd.append('n', '1');
+  const t0 = Date.now(); const tick = setInterval(() => onTick && onTick(Math.round((Date.now() - t0) / 1000)), 1000);
+  try {
+    const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || 'OpenAI menjawab ' + r.status);
+    const d = j.data && j.data[0]; if (!d) throw new Error('OpenAI tidak mengirim gambar');
+    if (d.b64_json) return b64ToBlob(d.b64_json, 'image/png');
+    if (d.url) return (await fetch(d.url)).blob();
+    throw new Error('Format jawaban OpenAI tidak dikenal');
+  } finally { clearInterval(tick); }
+}
+async function aiEditFlow(pg, inEditor) {
+  if (!AI.key()) { await aiSettings(); if (!AI.key()) return; }
+  if (!(pg.note || '').trim()) { toast('Tulis dulu perubahannya di kolom Revisi AI'); return; }
+  if (inEditor) await saveEdit();
+  try {
+    busy('Mengirim ke OpenAI…');
+    const b = await aiEditImage(pg, s => busy(`AI sedang mengedit ${pg.name}… ${s} detik`));
+    busy();
+    if (inEditor && ED.pg && ED.pg.id === pg.id) await addVersionInEditor(b, 'AI'); else await addVersion(pg, b, 'AI');
+  } catch (e) { busy(); toast('AI gagal: ' + e.message, 7000); }
+}
+async function aiBatch() {
+  const p = STATE.proj; if (!AI.key()) { await aiSettings(); if (!AI.key()) return; }
+  const pages = (await getPages(p)).filter(pg => (pg.note || '').trim() && !pg.done);
+  if (!pages.length) { toast('Tidak ada halaman dengan catatan revisi (yang belum Selesai)'); return; }
+  if (!await confirmBox('Edit semua dengan AI?', `${pages.length} halaman yang punya catatan revisi akan dikirim ke OpenAI satu per satu. Tiap gambar memakai saldo API Anda. Hasilnya jadi versi baru, versi lama tetap ada.`, 'Mulai', false)) return;
+  let ok = 0;
+  for (let i = 0; i < pages.length; i++) {
+    const pg = pages[i];
+    try { const b = await aiEditImage(pg, s => busy(`AI ${i + 1}/${pages.length}: ${pg.name}… ${s} detik`)); busy(); await addVersion(pg, b, 'AI'); ok++; }
+    catch (e) { busy(); toast(`${pg.name}: ${e.message}`, 6000); if (/key|401|billing|quota/i.test(e.message)) break; }
+  }
+  busy(); toast(`Selesai: ${ok} dari ${pages.length} halaman diedit AI`, 5000); renderProject();
+}
+
 /* ---------------- routing ---------------- */
 const STATE = { proj: null };
 let unlocked = false;
@@ -780,6 +868,8 @@ function projMoreMenu() {
       { label: 'Tinggi (92%)', sub: 'File paling besar', fn: () => { LS.set('anzo-q', 0.92); toast('Kualitas: Tinggi'); } },
       { label: 'Sedang (82%)', sub: 'Disarankan', fn: () => { LS.set('anzo-q', 0.82); toast('Kualitas: Sedang'); } },
       { label: 'Kecil (70%)', sub: 'File paling ringan', fn: () => { LS.set('anzo-q', 0.7); toast('Kualitas: Kecil'); } }]) },
+    { label: '✨ Edit semua halaman dengan AI', sub: 'Halaman yang punya catatan revisi & belum Selesai', fn: aiBatch },
+    { label: '⚙ Pengaturan AI (API key OpenAI)', sub: AI.key() ? 'Terpasang · ' + AI.model() : 'Belum dipasang', fn: aiSettings },
     { label: 'Salin semua prompt revisi', fn: async () => {
       const pages = (await getPages(p)).filter(pg => pg.note.trim());
       if (!pages.length) { toast('Belum ada catatan revisi'); return; }
@@ -1034,7 +1124,9 @@ function renderProps() {
     h = `<h4>Revisi AI (ChatGPT)</h4><div class="row"><span class="lbl">Untuk</span><div class="chips">${['Wanita', 'Pria', 'Keduanya'].map(x => `<button data-tg="${x}" class="${pg.target === x ? 'on' : ''}">${x === 'Keduanya' ? 'Semua' : x}</button>`).join('')}</div></div>
     <textarea data-ai="note" placeholder="Satu baris = satu perubahan. Contoh: ubah jas jadi biru navy">${esc(pg.note)}</textarea>
     <label class="chk"><input type="checkbox" data-ai="marks" ${pg.marks ? 'checked' : ''}> Gambar berisi coretan/tanda petunjuk</label>
-    <div class="row"><button class="btn pri" data-a="aiShare">Kirim ke ChatGPT</button><button class="btn" data-a="aiImg">Salin gambar</button><button class="btn" data-a="aiTxt">Salin prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">Buka ChatGPT ↗</a></div>
+    <div class="row"><button class="btn pri" data-a="aiRun">✨ Edit dengan AI langsung</button><button class="btn" data-a="aiSet">⚙ ${AI.key() ? 'Pengaturan AI' : 'Pasang API key'}</button></div>
+    <p class="hint">${AI.key() ? `Pakai API key OpenAI Anda (model ${esc(AI.model())}). Hasilnya jadi versi baru, versi lama tetap ada.` : 'Belum ada API key. Tanpa API key, pakai cara manual di bawah (kirim ke ChatGPT lalu tempel hasilnya).'}</p>
+    <div class="row"><button class="btn" data-a="aiShare">Kirim ke ChatGPT</button><button class="btn" data-a="aiImg">Salin gambar</button><button class="btn" data-a="aiTxt">Salin prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">Buka ChatGPT ↗</a></div>
     <div class="row"><button class="btn pri" data-a="aiPaste">📋 Tempel hasil dari clipboard</button><button class="btn" data-a="aiUp">Pilih file hasil</button></div>
     <p class="hint">Gambar yang dikirim = versi aktif beserta coretannya. Hasil dari ChatGPT cukup di-copy (tekan lama → Salin), lalu ketuk Tempel. Hasilnya jadi versi baru.</p>`;
   } else if (t === 'select' && sel.length) {
@@ -1144,6 +1236,8 @@ async function propsClick(e) {
     case 'aiTxt': toast(await copyText(buildPrompt(ED.pg)) ? 'Prompt tersalin' : 'Gagal menyalin prompt'); break;
     case 'aiImg': copyImageToClipboard(); break;
     case 'aiShare': shareToChat(); break;
+    case 'aiRun': aiEditFlow(ED.pg, true); break;
+    case 'aiSet': aiSettings(); break;
     case 'aiPaste': pasteButton(b2 => addVersionInEditor(b2)); break;
     case 'aiUp': $('#fileRev').click(); break;
   }
@@ -1171,12 +1265,12 @@ async function geometryOp(kind, rect) {
     busy(); await loadVersion(); toast(`Versi baru "${base} ${n}" dibuat. Versi lama tetap ada.`);
   } catch (e) { busy(); ED.loading = false; toast('Gagal: ' + e.message); }
 }
-async function addVersionInEditor(blob) {
+async function addVersionInEditor(blob, base = 'Revisi') {
   await saveEdit(); const pg = ED.pg; const { w, h } = await imgSize(blob);
-  const n = pg.versions.filter(v => v.name.startsWith('Revisi')).length + 1;
-  pg.versions.push({ id: uid(), name: `Revisi ${n}`, blobId: await putBlob(blob), w, h, edit: null, fromAI: true });
+  const n = pg.versions.filter(v => v.name.startsWith(base)).length + 1;
+  pg.versions.push({ id: uid(), name: `${base} ${n}`, blobId: await putBlob(blob), w, h, edit: null, fromAI: true });
   pg.active = pg.versions.length - 1; await savePage(pg); ED.thumbDirty = true;
-  await loadVersion(); setTool('select'); toast(`Hasil ditempel sebagai versi "Revisi ${n}"`);
+  await loadVersion(); setTool(base === 'AI' ? 'ai' : 'select'); toast(`Hasil masuk sebagai versi "${base} ${n}"`);
 }
 function pastedInEditor(blob) {
   menu('Gambar dari clipboard', [
@@ -1253,6 +1347,7 @@ function bindStage() {
 function bindUI() {
   bindGate();
   $('#openPdfBtn').onclick = openPdfFlow;
+  $('#aiSetBtn').onclick = aiSettings;
   $('#openDriveBtn').onclick = openFromDrive;
   $('#newBlankBtn').onclick = () => menu('Projek baru dari gambar', [
     { label: 'Tempel dari clipboard', fn: () => pasteButton(b => newProjectFromImages([b])) },
@@ -1267,8 +1362,11 @@ function bindUI() {
     const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
     if (NEWPROJ_IMGS) { NEWPROJ_IMGS = false; newProjectFromImages(fs); } else addPagesFromBlobs(fs);
   };
-  $('#fileImg').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) addImageLayer(f); };
-  $('#fileRev').onchange = e => { const f = e.target.files[0]; e.target.value = ''; const pg = PICK_PAGE; PICK_PAGE = null; if (!f) return; if (pg && $('#editor').hidden) addVersion(pg, f, 'Revisi'); else if (ED.pg) addVersionInEditor(f); };
+  $('#fileImg').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const b = isPdf(f) ? await pdfFileToImage(f, true) : f; if (b) addImageLayer(b); } catch (x) { busy(); toast('Gagal membaca file: ' + x.message); } };
+  $('#fileRev').onchange = async e => { let f = e.target.files[0]; e.target.value = ''; const pg = PICK_PAGE; PICK_PAGE = null; if (!f) return;
+    try { if (isPdf(f)) { f = await pdfFileToImage(f, false); if (!f) return; } } catch (x) { busy(); toast('Gagal membaca PDF: ' + x.message); return; }
+    if (pg && $('#editor').hidden) addVersion(pg, f, 'Revisi'); else if (ED.pg) addVersionInEditor(f); };
   $('#projBack').onclick = () => go('#');
   $('#projTitle').onclick = async () => { const p = STATE.proj; const n = await ask('Nama projek', p.name); if (n) { p.name = n; await saveProj(p); renderProject(); } };
   $('#projSave').onclick = () => saveProject(STATE.proj);

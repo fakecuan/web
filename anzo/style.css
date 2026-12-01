@@ -157,3 +157,5 @@ form.f{display:grid;gap:10px}
 .gd-acct{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
 .gd-acct span{flex:1;min-width:160px;font-weight:600;overflow-wrap:anywhere}
 .gd-acct .btn{min-height:38px;padding:4px 12px;font-size:14px}
+.sheet-card label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.sheet-card #aiMsg{font-weight:600}
