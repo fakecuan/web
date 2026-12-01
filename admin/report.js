@@ -7,7 +7,7 @@ const SIZE_ORDER = ['12S','11S','10S','9S','8S','7S','6S','5S','4S','3S','2S','X
 
 // Keuntungan = 66% dari harga (omzet pesanan Selesai).
 export const PROFIT_RATE = 0.66;
-let state = { year: 'all', metric: 'omzet' };
+let state = { year: 'all', month: 'all', metric: 'omzet' };
 
 const css = `
 .rp{--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--grid:#ececf1;--axis:#8a8a96}
@@ -45,6 +45,7 @@ const css = `
 .rp-table td.n,.rp-table th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rp-scroll{max-height:340px;overflow:auto}
 .rp .rp-table thead{display:table-header-group}.rp .rp-table tbody tr{display:table-row;border:0;padding:0;margin:0;border-radius:0}.rp .rp-table tbody td{display:table-cell;padding:8px 6px}.rp .rp-table tbody td:before{content:none}
+.rp-wide{overflow-x:auto}.rp-wide .rp-table{min-width:760px}.rp-table tfoot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0}.rp-st{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:800;background:#f0f0f5}.rp-st.Selesai{background:#e3f6ec;color:#087e55}.rp-st.Produksi{background:#e8f0fd;color:#1f5fb8}.rp-st.Pending{background:#fff3e0;color:#a85a00}.rp-sz{font-size:11px;color:#55555f;line-height:1.4}
 .rp-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 @media(max-width:1200px){.rp-kpis{grid-template-columns:repeat(4,1fr)}}@media(max-width:1000px){.rp-kpis{grid-template-columns:repeat(3,1fr)}.rp-grid,.rp-3{grid-template-columns:1fr}}
 @media(max-width:480px){.rp-kpis{grid-template-columns:repeat(2,1fr)}.rp-kpi strong{font-size:18px}}
@@ -121,7 +122,11 @@ export function renderReport(el, allOrders, h) {
   const { calcOrder, totalOf, money, esc, billed, MODEL_LABEL } = h;
   const years = [...new Set(allOrders.map(o => new Date(o.created_at).getFullYear()))].sort();
   if (state.year !== 'all' && !years.includes(+state.year)) state.year = 'all';
-  const orders = allOrders.filter(o => state.year === 'all' || new Date(o.created_at).getFullYear() === +state.year);
+  const inYear = allOrders.filter(o => state.year === 'all' || new Date(o.created_at).getFullYear() === +state.year);
+  const monthsHave = new Set(inYear.map(o => new Date(o.created_at).getMonth()));
+  if (state.month !== 'all' && !monthsHave.has(+state.month)) state.month = 'all';
+  const orders = inYear.filter(o => state.month === 'all' || new Date(o.created_at).getMonth() === +state.month);
+  const periodLabel = state.month === 'all' ? '' : BULAN[+state.month] + ' ' + (state.year === 'all' ? '(semua tahun)' : state.year);
 
   // Hitung semua angka sekali.
   const rows = orders.map(o => {
@@ -220,9 +225,26 @@ export function renderReport(el, allOrders, h) {
 
   const yearOpts = ['<option value="all">Semua tahun</option>', ...years.map(y => `<option value="${y}"${String(y) === String(state.year) ? ' selected' : ''}>${y}</option>`)].join('');
 
+  const monthOpts = ['<option value="all">Semua bulan</option>', ...BULAN.map((b, i) => `<option value="${i}"${String(i) === String(state.month) ? ' selected' : ''}${monthsHave.has(i) ? '' : ' disabled'}>${b}${monthsHave.has(i) ? '' : ' (kosong)'}</option>`)].join('');
+
+  // Detail laporan bulanan: semua pesanan pada bulan terpilih.
+  let detail = '';
+  if (state.month !== 'all') {
+    const list = [...rows].sort((a, b) => a.d - b.d || String(a.o.po_number || '').localeCompare(String(b.o.po_number || '')));
+    const fmtD = d => d.getDate() + ' ' + BLN[d.getMonth()] + ' ' + d.getFullYear();
+    const items = c => c.items.map(it => `${esc(it.size)} ${esc(MODEL_LABEL[it.model] || it.model)} ×${it.qty}`).join('<br>');
+    const tPcs = list.reduce((a, r) => a + r.pcs, 0), tOm = list.reduce((a, r) => a + r.omzet, 0);
+    const tAll = list.reduce((a, r) => a + (totalOf(r.o) || 0), 0);
+    detail = `<div class="rp-card"><h3>Detail laporan ${esc(periodLabel)}</h3><div class="muted">${list.length} pesanan · ${tPcs} pcs · urut tanggal pesan. Tagihan dihitung semua status; omzet & untung hanya yang Selesai.</div>
+      <div class="rp-wide"><table class="rp-table"><thead><tr><th>Tanggal</th><th>No. Order</th><th>No. PO</th><th>Pelanggan</th><th>Ukuran</th><th class="n">Pcs</th><th>Status</th><th class="n">Tagihan</th><th class="n">Untung</th></tr></thead><tbody>
+      ${list.map(r => `<tr><td style="white-space:nowrap">${fmtD(r.d)}</td><td>#${esc(r.o.order_number ?? '')}</td><td>${r.o.po_number ? esc(r.o.po_number) : '<span class="muted">—</span>'}</td><td><b>${esc(r.o.customer_name || 'Tanpa nama')}</b>${r.o.customer_phone ? `<div class="rp-sz">${esc(r.o.customer_phone)}</div>` : ''}</td><td class="rp-sz">${items(r.c) || esc(String(r.o.size_details || '').slice(0, 80))}</td><td class="n">${r.pcs}</td><td><span class="rp-st ${esc(r.o.status)}">${esc(r.o.status)}</span></td><td class="n">${totalOf(r.o) ? money(totalOf(r.o)) : '—'}</td><td class="n">${r.omzet ? money(Math.round(r.omzet * PROFIT_RATE)) : '—'}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Tidak ada pesanan.</td></tr>'}
+      </tbody><tfoot><tr><td colspan="5">Total ${list.length} pesanan</td><td class="n">${tPcs}</td><td></td><td class="n">${money(tAll)}</td><td class="n">${money(Math.round(tOm * PROFIT_RATE))}</td></tr></tfoot></table></div></div>`;
+  }
+
   el.innerHTML = `<div class="rp">
   <div class="rp-filters">
     <select id="rpYear">${yearOpts}</select>
+    <select id="rpMonth">${monthOpts}</select>
     <span class="muted" style="margin:0">Omzet dihitung dari pesanan berstatus <b>Selesai</b>.</span>
   </div>
   <div class="rp-kpis">
@@ -234,6 +256,7 @@ export function renderReport(el, allOrders, h) {
     <div class="rp-kpi"><span>Pelanggan</span><strong>${custs.length.toLocaleString('id-ID')}</strong><small>${repeat.length} pesan ulang</small></div>
     <div class="rp-kpi"><span>Belum ditagih</span><strong>${pending.length}</strong><small>${pendingPcs} pcs pending/produksi</small></div>
   </div>
+  ${detail}
   <div class="rp-grid">
     <div class="rp-card">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
@@ -271,6 +294,7 @@ export function renderReport(el, allOrders, h) {
   </div>`;
 
   el.querySelector('#rpYear').onchange = e => { state.year = e.target.value; renderReport(el, allOrders, h); };
+  el.querySelector('#rpMonth').onchange = e => { state.month = e.target.value; renderReport(el, allOrders, h); };
   el.querySelectorAll('#rpMetric button').forEach(b => b.onclick = () => { state.metric = b.dataset.m; renderReport(el, allOrders, h); });
   el.querySelectorAll('[data-tip]').forEach(n => {
     n.addEventListener('mousemove', e => showTip(e, decodeURIComponent(n.dataset.tip)));
