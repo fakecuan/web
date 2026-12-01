@@ -1,0 +1,76 @@
+name: ANZO Studio Revisi APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android-anzo/**"
+      - "android-update-check/**"
+      - ".github/workflows/anzo-apk.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: anzo-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-anzo
+    env:
+      VC: ${{ github.run_number }}
+      KS_B64: ${{ secrets.ANZO_KEYSTORE_BASE64 }}
+      KS_PASS_SECRET: ${{ secrets.ANZO_KEYSTORE_PASSWORD }}
+      KS_ALIAS_SECRET: ${{ secrets.ANZO_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee build.log || {
+            grep -E "error:|What went wrong|FAILURE|Could not|> " build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+
+      - name: Tanda tangani APK
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS_SECRET" ] && [ -n "$KS_ALIAS_SECRET" ]; then
+            echo "$KS_B64" | base64 -d > release.jks; KS=release.jks; export KS_PASS="$KS_PASS_SECRET"; ALIAS="$KS_ALIAS_SECRET"
+          else
+            KS=signing/anzo.jks; export KS_PASS=anzo2026; ALIAS=anzo
+          fi
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          IN=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+          "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KS_PASS --out ANZO-Studio-Revisi.apk aligned.apk
+          "$BT/apksigner" verify ANZO-Studio-Revisi.apk
+          rm -f release.jks
+          ls -la ANZO-Studio-Revisi.apk
+
+      - name: Unggah ke Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="anzo-latest"
+          gh release delete "$TAG" -y --cleanup-tag || true
+          git push origin ":refs/tags/$TAG" || true
+          gh release create "$TAG" ANZO-Studio-Revisi.apk \
+            --target "${{ github.sha }}" \
+            --title "ANZO Studio Revisi APK 1.${{ github.run_number }}" \
+            --notes "APK Android ANZO Studio Revisi (tanpa password). Aplikasi memuat https://fakecuan.github.io/web/anzo/, jadi fitur ikut ter-update tanpa instal ulang. Pasang di atas versi sebelumnya untuk update. Link tetap: https://github.com/fakecuan/web/releases/download/anzo-latest/ANZO-Studio-Revisi.apk" \
+            --latest=false
