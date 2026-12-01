@@ -16,7 +16,11 @@ export function makeCore(wasm, meta, bin) {
     m.merge();
     return new Manifold(m);
   }
-  const shoe = toManifold("shoe");
+  // Lubang dudukan frame di sol sepatu diperlebar sedikit (asli 10,00 x 13,36 mm untuk tonjolan frame 9,80 x 13,16 mm)
+  // supaya frame tidak terlalu sesak saat ditempel: celah jadi 0,2 mm per sisi. Kedalaman lubang tidak diubah.
+  const POCKET_GROW = 0.1;
+  const pocketBox = (x0, x1) => Manifold.cube([x1 - x0 + 2 * POCKET_GROW, 13.36 + 2 * POCKET_GROW, 5.95]).translate([x0 - POCKET_GROW, -6.68 - POCKET_GROW, -1]);
+  const shoe = toManifold("shoe").subtract(pocketBox(6.90, 16.90)).subtract(pocketBox(58.92, 68.92));
 
   // ---------- teks -> CrossSection (mm), berpusat di 0,0 ----------
   function flatten(path, tol = 0.02) {

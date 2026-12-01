@@ -131,7 +131,7 @@ button:disabled{opacity:.55;cursor:wait}
 <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
 <script type="module">
 import Module from "./manifold.js";
-import { makeCore } from "./skatecore.js";
+import { makeCore } from "./skatecore.js?v=2";
 const $ = (id) => document.getElementById(id);
 const PALETTE = [["Pink muda","#F6A6C8"],["Ungu muda","#B9A4E8"],["Biru muda","#91C8F2"],["Hijau muda","#9AD9A8"],["Kuning","#FACC15"],["Coklat muda","#C99A75"],["Pink tua","#E65391"],["Ungu tua","#7546B8"],["Biru tua","#2764B5"],["Hijau tua","#25864D"],["Coklat tua","#75452E"],["Merah","#D93636"],["Hitam","#23262B"],["Putih","#F2F2EF"]];
 const PARTS = [
@@ -272,7 +272,7 @@ async function buildProduction() {
       const e = core.embossShoe(shape ? shape.cs : null, f); const m = e.merge();
       items.push({ name: nm, ...C("shoe"), mesh: core.meshOf(m), x, y: 220 });
     }
-    items.push(foot === "R" ? { name: "Frame kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 } : { name: "Frame kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
+    items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
     for (let i = 0; i < 4; i++) {
       items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 90 });
       items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
