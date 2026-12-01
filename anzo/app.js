@@ -632,7 +632,7 @@ async function renderProject() {
   for (let i = 0; i < pages.length; i++) {
     const pg = pages[i]; const el = document.createElement('div'); el.className = 'pg';
     const tags = [pageDirty(pg) ? '<span class="tag ed">Diubah</span>' : '', pg.versions.length > 1 ? `<span class="tag">${pg.versions.length} versi</span>` : '', pg.done ? '<span class="tag ok">Selesai</span>' : ''].join('');
-    el.innerHTML = `<button class="thumb" aria-label="Edit"><img alt="" src="${await thumbUrl(pg.thumbId)}"></button><span class="num">${i + 1}</span><div class="tags">${tags}</div><div class="meta"><b></b><button class="icon" aria-label="Menu halaman">⋯</button></div><div class="pg-acts"><button data-pa="copy">⧉ Salin</button><button data-pa="paste">📋 Tempel</button><button data-pa="pick">📁 Ambil</button></div>`;
+    el.innerHTML = `<div class="tw"><button class="thumb" aria-label="Edit"><img alt="" src="${await thumbUrl(pg.thumbId)}"></button><span class="num">#${i + 1}</span><div class="tags">${tags}</div></div><div class="meta"><b></b><button class="icon" aria-label="Menu halaman">⋯</button></div><div class="pg-acts"><button data-pa="copy">⧉ Salin</button><button data-pa="paste">📋 Tempel</button><button data-pa="pick">📁 Ambil</button></div>`;
     el.querySelector('[data-pa="copy"]').onclick = () => copyVersionImage(curV(pg), pg.name);
     el.querySelector('[data-pa="paste"]').onclick = () => pasteButton(b => addVersion(pg, b, 'Revisi'));
     el.querySelector('[data-pa="pick"]').onclick = () => { PICK_PAGE = pg; $('#fileRev').click(); };
@@ -755,6 +755,7 @@ async function closeEditor() {
   if (ED.baseUrl) { URL.revokeObjectURL(ED.baseUrl); ED.baseUrl = null; }
   if (ED.thumbDirty && pg) { ED.thumbDirty = false; await refreshThumb(pg); }
 }
+function setEdTitle() { const i = STATE.proj ? STATE.proj.pages.indexOf(ED.pg.id) : -1; $('#edTitle').textContent = (i >= 0 ? `#${i + 1} · ` : '') + ED.pg.name; }
 function renderVersionSelect() {
   const s = $('#edVersion'); const pg = ED.pg;
   s.innerHTML = pg.versions.map((v, i) => `<option value="${i}">${esc(v.name)}${hasEdit(v.edit) ? ' ✎' : ''}</option>`).join('');
@@ -762,7 +763,7 @@ function renderVersionSelect() {
 }
 async function loadVersion() {
   const pg = ED.pg, v = curV(pg); ED.v = v;
-  $('#edTitle').textContent = pg.name; renderVersionSelect();
+  setEdTitle(); renderVersionSelect();
   if (ED.c) { ED.c.dispose(); ED.c = null; }
   const stage = $('#stage'); $$('.canvas-container, canvas', stage).forEach(e => e.remove());
   const el = document.createElement('canvas'); stage.prepend(el);
@@ -1119,7 +1120,7 @@ async function shareToChat() {
 function edMoreMenu() {
   const pg = ED.pg, v = ED.v;
   menu(pg.name, [
-    { label: 'Ganti nama halaman', fn: async () => { const n = await ask('Nama halaman', pg.name); if (n) { pg.name = n; await savePage(pg); $('#edTitle').textContent = n; STATE.proj.dirty = true; saveProj(STATE.proj); } } },
+    { label: 'Ganti nama halaman', fn: async () => { const n = await ask('Nama halaman', pg.name); if (n) { pg.name = n; await savePage(pg); setEdTitle(); STATE.proj.dirty = true; saveProj(STATE.proj); } } },
     { label: 'Ganti nama versi', sub: v.name, fn: async () => { const n = await ask('Nama versi', v.name); if (n) { v.name = n; await savePage(pg); renderVersionSelect(); } } },
     pg.versions.length > 1 && { label: 'Hapus versi ini', danger: true, fn: async () => {
       if (!await confirmBox('Hapus versi?', `Versi "${v.name}" beserta editnya akan dihapus.`)) return;
@@ -1184,7 +1185,7 @@ function bindUI() {
   $('#projMore').onclick = projMoreMenu;
   $('#addPageBtn').onclick = addPageFlow;
   $('#edBack').onclick = () => go('#p-' + STATE.proj.id);
-  $('#edTitle').onclick = async () => { const pg = ED.pg; const n = await ask('Nama halaman', pg.name); if (n) { pg.name = n; await savePage(pg); $('#edTitle').textContent = n; STATE.proj.dirty = true; saveProj(STATE.proj); } };
+  $('#edTitle').onclick = async () => { const pg = ED.pg; const n = await ask('Nama halaman', pg.name); if (n) { pg.name = n; await savePage(pg); setEdTitle(); STATE.proj.dirty = true; saveProj(STATE.proj); } };
   $('#edVersion').onchange = async e => { const vi = +e.target.value; await saveEdit(); ED.pg.active = vi; await savePage(ED.pg); ED.thumbDirty = true; await loadVersion(); };
   $('#edUndo').onclick = undo; $('#edRedo').onclick = redo; $('#edMore').onclick = edMoreMenu;
   $('#tools').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); };
