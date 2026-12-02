@@ -1,0 +1,31 @@
+/* ANZO Vektor — tambahan di atas style.css */
+.vk-stage{background:#3b3e43}
+.vk-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;z-index:4;background:#2b2d31}
+.vk-empty>div{max-width:460px;display:grid;gap:12px;justify-items:center}
+.vk-empty h2{margin:0;font:800 30px Archivo,sans-serif;color:#fff}
+.vk-empty p{margin:0;color:#c3c6cc}
+#vkPage{max-width:120px}
+.fsbox{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.fs{position:relative;width:54px;height:54px}
+.fs button{position:absolute;width:34px;height:34px;border-radius:4px;border:2px solid #6b6e74;padding:0}
+.fs .f{left:0;top:0;z-index:2}
+.fs .s{right:0;bottom:0;z-index:1;background:transparent!important}
+.fs .s::after{content:"";position:absolute;inset:7px;background:#2b2d31;border-radius:1px}
+.fs button.cur{border-color:#f39200;z-index:3}
+.none{background:linear-gradient(135deg,#fff 45%,#d71920 45%,#d71920 55%,#fff 55%)!important}
+.props .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.props .grid2 label{display:flex;align-items:center;gap:6px;color:#b8bbc1;font-size:13px}
+.props .grid2 input{width:100%;padding:6px 8px;font-size:15px}
+.props input[type=number]{background:#1d1f22;color:#fff;border:1px solid #45484e;border-radius:8px}
+.props hr{border:0;border-top:1px solid #3a3d42;margin:10px 0}
+.props .icons .btn{min-width:42px;padding:6px 8px}
+.doccol{display:flex;align-items:center;gap:8px;padding:4px;border-radius:8px;background:#1d1f22;margin:4px 0}
+.doccol i{width:28px;height:28px;border-radius:6px;border:1px solid #555;flex:none}
+.doccol b{flex:1;font:600 13px ui-monospace,monospace}
+.doccol small{color:#9a9da3}
+.doccol .btn{min-height:34px;padding:4px 10px}
+.vk-layer{display:flex;align-items:center;gap:4px;padding:2px 4px;border-radius:6px;background:#1d1f22;margin:3px 0;font-size:13px}
+.vk-layer.sel{outline:2px solid #f39200}
+.vk-layer b{flex:1;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px;cursor:pointer}
+.vk-layer i{width:14px;height:14px;border-radius:3px;border:1px solid #555;flex:none}
+.vk-layer .icon{min-width:32px;min-height:32px;font-size:14px;color:#ddd}
