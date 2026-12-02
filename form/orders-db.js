@@ -74,16 +74,20 @@ const CHUNK=600000;
 const bytesToB64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
 export async function submitDsOrder(data,fileBytes,fileName,opts={}){
   await ready();
-  const ref=doc(collection(db,COLLECTION));
+  // docId tetap per item keranjang: kirim ulang tidak membuat pesanan dobel
+  const fixed=opts&&opts.docId?String(opts.docId).replace(/[^A-Za-z0-9_-]/g,'').slice(0,80):'';
+  const ref=fixed?doc(db,COLLECTION,fixed):doc(collection(db,COLLECTION));
+  const denied=e=>/permission|insufficient/i.test(String(e&&(e.code||e.message)||e));
   const d={...data,app:'ds'};
   if(fileBytes&&fileBytes.length){
     const n=Math.ceil(fileBytes.length/CHUNK);
     try{
-      for(let i=0;i<n;i++)await setDoc(doc(db,IMAGES,ref.id+'_f'+i),{full:bytesToB64(fileBytes.subarray(i*CHUNK,(i+1)*CHUNK))});
+      for(let i=0;i<n;i++){try{await setDoc(doc(db,IMAGES,ref.id+'_f'+i),{full:bytesToB64(fileBytes.subarray(i*CHUNK,(i+1)*CHUNK))})}catch(e){if(!(fixed&&denied(e)))throw e}}
       d.file={name:fileName||'pesanan.3mf',size:fileBytes.length,chunks:n};
     }catch(e){if(opts&&opts.strictFile)throw new Error('file 3MF gagal diunggah: '+(e&&e.message||e));d.file={name:fileName||'pesanan.3mf',size:fileBytes.length,error:String(e&&e.message||e)}}
   }
-  await setDoc(ref,{v:1,status:'Pending',createdAt:serverTimestamp(),...await seal(d)});
+  try{await setDoc(ref,{v:1,status:'Pending',createdAt:serverTimestamp(),...await seal(d)})}
+  catch(e){if(fixed&&denied(e))return ref.id; /* sudah tersimpan pada percobaan sebelumnya */ throw e}
   await notifyAdmin('ds','Order baru Divalicious','Pesanan '+String(data&&data.product||'baru').replace(/_/g,' ')+' masuk'+rupiah(data&&data.total)+'. Buka admin untuk detail.');
   return ref.id;
 }

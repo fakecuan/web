@@ -782,6 +782,7 @@ body.ds-pen-holder-open #penHolderEditor{
   </div>
   <p class="sum" id="dsCartStatus" aria-live="polite"></p>
   <button type="button" class="btn ds-cart-more" id="dsCartRetry" hidden>↻ Kirim ulang ke admin</button>
+  <a class="btn main" id="dsCartWa" href="#" target="_blank" rel="noopener" hidden style="text-align:center;text-decoration:none">💬 Buka WhatsApp</a>
  </div>
 </div>
 
@@ -2572,7 +2573,7 @@ refresh();
  let lastCustomer=null;
  const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error("waktu habis")),ms))]);
  const submitAll=async customer=>{
-  const {submitDsOrder}=await withTimeout(import("../form/orders-db.js?v=19"),30000);
+  const {submitDsOrder}=await withTimeout(import("../form/orders-db.js?v=20"),30000);
   const safe=C().safeName(customer.name),list=items.slice(),n=list.length,failed=[];
   for(let i=0;i<n;i++){const it=list[i];
    cstat.textContent=`Menyimpan pesanan ${i+1} dari ${n} ke admin…`;
@@ -2580,12 +2581,23 @@ refresh();
     if(!it.blob)throw new Error("file 3MF tidak ada");
     const bytes=new Uint8Array(await it.blob.arrayBuffer());
     const note=(it.note||(n>1?`Keranjang ${i+1}/${n}`:""));it.note=note;
-    await withTimeout(submitDsOrder({customer_name:customer.name,customer_phone:customer.phone,shipping_address:customer.address,product:it.label,size_details:(M(it)>1?`QTY ${M(it)} — cetak ${M(it)}× desain yang sama (warna & tulisan sama)\n\n`:"")+it.lines.join("\n\n"),total:sub(it),note:[M(it)>1?`Qty ${M(it)} (sama)`:"",note].filter(Boolean).join(" · ")},bytes,`${safe}_${it.fileName}`,{strictFile:true}),Math.max(60000,(it.blob.size/1e6)*20000));
-    items=items.filter(x=>x.id!==it.id);await drop(it.id);
+    await withTimeout(submitDsOrder({customer_name:customer.name,customer_phone:customer.phone,shipping_address:customer.address,product:it.label,size_details:(M(it)>1?`QTY ${M(it)} — cetak ${M(it)}× desain yang sama (warna & tulisan sama)\n\n`:"")+it.lines.join("\n\n"),total:sub(it),note:[M(it)>1?`Qty ${M(it)} (sama)`:"",note].filter(Boolean).join(" · ")},bytes,`${safe}_${it.fileName}`,{strictFile:true,docId:"ds_"+it.id}),Math.max(60000,(it.blob.size/1e6)*20000));
+    sentLog.add(it.sig,customer.phone);items=items.filter(x=>x.id!==it.id);await drop(it.id);
    }catch(err){console.warn("Simpan ke admin gagal",it.label,err);failed.push(`${it.heading}: ${err?.message||err}`);await save(it)}
   }
   render();return failed;
  };
+ // catatan pesanan yang sudah terkirim (3 jam) untuk mencegah order dobel
+ const digits=v=>String(v||"").replace(/\D/g,"").replace(/^0/,"62");
+ const sentLog={
+  get(){try{const a=JSON.parse(localStorage.getItem("dsSent")||"[]");return a.filter(x=>Date.now()-x.at<15*60e3)}catch(e){return []}},
+  add(sig,phone){try{const a=this.get();a.push({sig,phone:digits(phone),at:Date.now()});localStorage.setItem("dsSent",JSON.stringify(a.slice(-50)))}catch(e){}},
+  dupes(phone){const p=digits(phone),a=this.get();return items.filter(it=>a.some(x=>x.sig===it.sig&&x.phone===p))}
+ };
+ const waBtn=$("dsCartWa");
+ const showWa=url=>{waBtn.href=url;waBtn.hidden=false;try{localStorage.setItem("dsLastWa",JSON.stringify({url,at:Date.now()}))}catch(e){}};
+ try{const l=JSON.parse(localStorage.getItem("dsLastWa")||"null");if(l&&Date.now()-l.at<15*60e3){waBtn.href=l.url;waBtn.hidden=false;waBtn.textContent="💬 Buka WhatsApp pesanan terakhir"}}catch(e){}
+ let dupOk=false;
  const retryBtn=$("dsCartRetry");
  const report=(failed,waOpened)=>{
   retryBtn.hidden=!failed.length;
@@ -2597,6 +2609,11 @@ refresh();
   const customer={name:$("dsCustomerName").value.trim(),phone:$("dsCustomerPhone").value.trim(),address:$("dsCustomerAddress").value.trim()};
   if(!items.length){cstat.textContent="Keranjang masih kosong.";return}
   if(!customer.name||!customer.phone||!customer.address){cstat.textContent="Lengkapi nama, nomor WhatsApp, dan alamat terlebih dahulu.";return}
+  const dd=sentLog.dupes(customer.phone);
+  if(dd.length&&!dupOk){dupOk=true;$("dsSendWhatsApp").textContent="Tetap kirim lagi";
+   cstat.textContent=`⚠️ ${dd.map(x=>x.heading).join(", ")} dengan isi yang sama sudah Anda pesan 15 menit terakhir dan sudah masuk ke admin. Kalau tadi WhatsApp tidak terbuka, tekan "Buka WhatsApp" di bawah — tidak perlu pesan ulang. Tekan "Tetap kirim lagi" hanya jika memang ingin pesan lagi.`;
+   if(!waBtn.hidden)waBtn.textContent="💬 Buka WhatsApp pesanan tadi";return}
+  dupOk=false;$("dsSendWhatsApp").textContent="Pesan lewat WhatsApp";
   const msg=buildMessage(customer);lastCustomer=customer;
   const popup=window.open("about:blank","_blank");
   const btn=$("dsSendWhatsApp");btn.disabled=true;
@@ -2604,7 +2621,8 @@ refresh();
   try{failed=await submitAll(customer)}
   catch(err){failed=items.map(it=>`${it.heading}: ${err?.message||err}`)}
   const waUrl="https://wa.me/"+WA_NUMBER+"?text="+encodeURIComponent(msg);
-  if(popup&&!popup.closed)popup.location.href=waUrl;else window.open(waUrl,"_blank")||(window.location.href=waUrl);
+  showWa(waUrl);waBtn.textContent="💬 Buka WhatsApp (jika belum terbuka)";
+  try{if(popup&&!popup.closed)popup.location.href=waUrl;else window.open(waUrl,"_blank")}catch(e){}
   report(failed,true);
   btn.disabled=!items.length;
   if(failed.length){$("dsCartCheckout").hidden=false}
