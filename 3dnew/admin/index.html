@@ -39,7 +39,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 </style>
 </head>
 <body>
-<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.02-4</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
+<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.02-5</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
 <section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
@@ -91,7 +91,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <div id="toast" class="hidden"></div>
 <script type="module">
 import { unlock } from "../../form/orders-db.js?v=19";
-import { saveFile, openPreview, openWith } from "./file-tools.js?v=7";
+import { saveFile, openPreview, openWith } from "./file-tools.js?v=8";
 import { merge3mf } from "./merge3mf.js?v=2";
 const $=id=>document.getElementById(id);
 const statuses=['Pending','Produksi','Selesai'];
@@ -435,7 +435,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>keys.includes(dlKey(o));const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.02-4';
+<script>const APP_VER='2026.12.02-5';
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';

@@ -278,7 +278,7 @@ export async function openPreview(getBlob, title) {
   }
   const ov = document.createElement('div');
   ov.id = 'p3Overlay';
-  ov.innerHTML = `<div class="p3Top"><div class="p3Title"></div><button class="p3Btn" data-reset>⟲ Pusatkan</button><button class="p3Btn" data-jpg>⬇ JPG</button><button class="p3Btn" data-close>✕ Tutup</button></div>
+  ov.innerHTML = `<div class="p3Top"><div class="p3Title"></div><button class="p3Btn" data-reset>⟲ Pusatkan</button><button class="p3Btn" data-guide hidden>📐 Panduan susun</button><button class="p3Btn" data-jpg>⬇ JPG</button><button class="p3Btn" data-close>✕ Tutup</button></div>
     <div class="p3Stage"><div class="p3Msg">Memuat file 3MF…</div></div><div class="p3Info">Menyiapkan…</div>`;
   ov.querySelector('.p3Title').textContent = title || 'Preview 3MF';
   document.body.appendChild(ov);
@@ -328,6 +328,7 @@ export async function openPreview(getBlob, title) {
       let mtl = matCache.get(hex);
       if (!mtl) { mtl = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.62, metalness: 0.02 }); matCache.set(hex, mtl); }
       const mesh = new THREE.Mesh(g, mtl);
+      mesh.userData.label = p.label || ''; mesh.userData.hex = hex;
       mesh.matrixAutoUpdate = false;
       mesh.matrix.fromArray(p.matrix);
       model.add(mesh);
@@ -381,9 +382,111 @@ export async function openPreview(getBlob, title) {
         info.textContent = await saveFile(jpg, 'preview-' + base + '.jpg');
       } catch (e) { info.textContent = 'Gagal membuat JPG: ' + (e && e.message || e); }
     };
+    // Panduan susun Clicker 3x3: keycap dipindah ke posisi terpasang, tampak atas, diberi nomor
+    const groups3 = clickerGroups(model.children);
+    if (groups3.length) {
+      const gb = ov.querySelector('[data-guide]'); gb.hidden = false;
+      gb.onclick = async () => {
+        try { gb.disabled = true; info.textContent = 'Membuat panduan susun…';
+          const jpg = await clickerGuide(THREE, groups3, title);
+          showGuide(ov, jpg, title, info);
+        } catch (e) { info.textContent = 'Gagal membuat panduan: ' + (e && e.message || e); }
+        gb.disabled = false;
+      };
+    }
   } catch (e) {
     if (!alive) return;
     msg.textContent = 'Preview gagal: ' + (e && e.message || e);
     info.textContent = 'File tetap bisa diunduh lalu dibuka di Bambu Studio.';
   }
+}
+
+
+/* ---------- Panduan susun Clicker 3x3 ---------- */
+const MC_NAMES = { '#F6A6C8': 'Pink muda', '#B9A4E8': 'Ungu muda', '#91C8F2': 'Biru muda', '#9AD9A8': 'Hijau muda', '#FACC15': 'Kuning', '#C99A75': 'Coklat muda', '#E65391': 'Pink tua', '#7546B8': 'Ungu tua', '#2764B5': 'Biru tua', '#25864D': 'Hijau tua', '#75452E': 'Coklat tua', '#D93636': 'Merah', '#23262B': 'Hitam', '#F2F2EF': 'Putih' };
+const colorName = (h) => MC_NAMES[String(h || '').toUpperCase()] || String(h || '').toUpperCase();
+// Kelompokkan mesh per pesanan: Base + Key 1..9 (nama objek "Pesanan N - Key i")
+function clickerGroups(meshes) {
+  const by = new Map();
+  for (const m of meshes) {
+    const t = String(m.userData.label || '').match(/^Pesanan\s+(\d+)\s*-\s*(Base|Key\s+(\d+))\b/i);
+    if (!t) continue;
+    const k = +t[1]; if (!by.has(k)) by.set(k, { no: k, base: [], keys: {} });
+    const g = by.get(k);
+    if (/^base$/i.test(t[2])) g.base.push(m); else { const i = +t[3]; (g.keys[i] = g.keys[i] || []).push(m); }
+  }
+  return [...by.values()].filter((g) => g.base.length && Object.keys(g.keys).length === 9).sort((a, b) => a.no - b.no);
+}
+async function clickerGuide(THREE, groups, title) {
+  const PITCH = 22, GAP = 95; // sama dengan halaman order
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x99909f, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.45); sun.position.set(-40, 60, 200); scene.add(sun);
+  const box = (list) => { const b = new THREE.Box3(); for (const m of list) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrix)); } return b; };
+  const add = (list, dx, dy, dz) => { const g = new THREE.Group(); g.position.set(dx, dy, dz); for (const m of list) { const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.copy(m.matrix); g.add(c); } scene.add(g); return g; };
+  const marks = [], legends = [];
+  groups.forEach((G, gi) => {
+    const ox = gi * GAP;
+    const bb = box(G.base), bs = bb.getSize(new THREE.Vector3());
+    const bc = new THREE.Vector3(bb.min.x + bs.x / 2, bb.min.y + bs.x / 2, 0); // badan base persegi; cincin di atas tidak dihitung
+    add(G.base, ox - bc.x, -bc.y, -bb.min.z);
+    const top = bb.max.z - bb.min.z;
+    const cols = {};
+    for (let i = 1; i <= 9; i++) {
+      const L = G.keys[i], kb = box(L), kc = kb.getCenter(new THREE.Vector3());
+      const tx = ox + ((i - 1) % 3 - 1) * PITCH, ty = (Math.floor((i - 1) / 3) - 1) * PITCH;
+      add(L, tx - kc.x, ty - kc.y, top + 1 - kb.min.z);
+      const cap = L.reduce((a, m) => { const v = m.geometry.boundingBox; const vol = (v.max.x - v.min.x) * (v.max.y - v.min.y); return vol > a.v ? { v: vol, h: m.userData.hex } : a; }, { v: -1, h: '' }).h;
+      cols[cap] = (cols[cap] || []).concat(i);
+      marks.push({ x: tx - 10.2, y: ty + 10.2, n: i });
+    }
+    legends.push({ x: ox, y: 0, no: G.no, base: G.base[0].userData.hex, cols });
+  });
+  const span = (groups.length - 1) * GAP, halfW = span / 2 + 52, halfH = 52;
+  const W = Math.min(2600, Math.round(1000 * (halfW / halfH))), H = 1000;
+  const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 1000);
+  cam.position.set(span / 2, 0, 300); cam.up.set(0, 1, 0); cam.lookAt(span / 2, 0, 0);
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1); r.setSize(W, H, false); r.setClearColor(0xffffff);
+  r.render(scene, cam);
+  const HEAD = 120, FOOT = 230;
+  const c = document.createElement('canvas'); c.width = W; c.height = H + HEAD + FOOT;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(r.domElement, 0, HEAD);
+  r.dispose(); r.forceContextLoss && r.forceContextLoss();
+  const px = (X, Y) => [(X - (span / 2 - halfW)) / (2 * halfW) * W, HEAD + (halfH - Y) / (2 * halfH) * H];
+  x.fillStyle = '#1d1b29'; x.font = '800 44px system-ui, sans-serif'; x.textBaseline = 'middle';
+  x.fillText('Panduan susun Clicker 3×3 · tampak atas', 36, 46);
+  x.font = '600 28px system-ui, sans-serif'; x.fillStyle = '#5d5a6e';
+  x.fillText(String(title || '').slice(0, 90), 36, 92);
+  for (const m of marks) {
+    const [X, Y] = px(m.x, m.y);
+    x.beginPath(); x.arc(X, Y, 24, 0, Math.PI * 2); x.fillStyle = '#1d1b29'; x.fill();
+    x.lineWidth = 4; x.strokeStyle = '#fff'; x.stroke();
+    x.fillStyle = '#fff'; x.font = '800 28px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(m.n), X, Y + 1); x.textAlign = 'left';
+  }
+  for (const L of legends) {
+    let [X] = px(L.x - 46, 0), Y = HEAD + H + 30;
+    const sw = (hex, yy) => { x.fillStyle = hex; x.fillRect(X, yy - 16, 32, 32); x.strokeStyle = '#0003'; x.lineWidth = 2; x.strokeRect(X, yy - 16, 32, 32); };
+    x.fillStyle = '#1d1b29'; x.font = '800 30px system-ui, sans-serif';
+    if (groups.length > 1) { x.fillText('Pesanan ' + L.no, X, Y); Y += 44; }
+    x.font = '600 26px system-ui, sans-serif';
+    sw(L.base, Y); x.fillStyle = '#1d1b29'; x.fillText('Base: ' + colorName(L.base), X + 44, Y); Y += 44;
+    for (const [hex, nums] of Object.entries(L.cols)) { sw(hex, Y); x.fillStyle = '#1d1b29'; x.fillText(colorName(hex) + ': key ' + nums.join(', '), X + 44, Y); Y += 44; }
+  }
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('gagal membuat JPG'))), 'image/jpeg', 0.95));
+}
+function showGuide(ov, jpg, title, info) {
+  const url = URL.createObjectURL(jpg);
+  const lay = document.createElement('div');
+  lay.style.cssText = 'position:absolute;inset:0;z-index:5;background:#f4f2f7;display:flex;flex-direction:column';
+  lay.innerHTML = '<div class="p3Top"><div class="p3Title">📐 Panduan susun</div><button class="p3Btn" data-dl>⬇ Unduh JPG</button><button class="p3Btn" data-x>✕ Kembali</button></div><div style="flex:1;min-height:0;overflow:auto;padding:12px;display:flex;align-items:flex-start;justify-content:center"><img alt="Panduan susun Clicker 3x3" style="max-width:100%;height:auto;border-radius:12px;background:#fff;box-shadow:0 2px 10px #0002"></div>';
+  lay.querySelector('img').src = url;
+  lay.querySelector('[data-x]').onclick = () => { lay.remove(); URL.revokeObjectURL(url); };
+  lay.querySelector('[data-dl]').onclick = async () => {
+    const base = String(title || 'clicker').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'clicker';
+    info.textContent = await saveFile(jpg, 'panduan-susun-' + base + '.jpg');
+  };
+  ov.appendChild(lay);
+  info.textContent = 'Panduan susun siap. Angka = nomor key; lihat warna di bawah gambar.';
 }
