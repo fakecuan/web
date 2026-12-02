@@ -135,6 +135,7 @@ function card(o){
   return '<div class="card" data-id="'+o.id+'"><div class="card-h"><div><h3>#'+o.order_number+' · '+esc(o.customer_name)+'</h3><div class="sub">'+fdate(o.created_at)+' · <span class="tag">'+esc(o.product||'-')+'</span> '+(o.status==='Pending'?'<span class="tag new">baru</span>':'')+'</div></div><div class="total">'+(isGift(o)?'<span style="text-decoration:line-through;color:var(--muted);font-size:13px;font-weight:600">'+money(o.total)+'</span> 🎁 Rp0':money(o.total))+'</div></div>'
   +'<pre>'+esc(o.size_details)+'</pre>'
   +'<div class="sub">📞 '+esc(o.customer_phone)+'<br>📍 '+esc(o.shipping_address)+'</div>'
+  +'<button class="btn light" data-addr="'+o.id+'" type="button" style="margin-top:8px">📋 Copy alamat</button>'
   +(o.note?'<div class="sub" style="margin-top:6px">📝 '+esc(o.note)+'</div>':'')
   +(o.status==='Selesai'?'<div class="inv"><label for="ship-'+o.id+'">Ongkir</label><input id="ship-'+o.id+'" type="number" min="0" step="500" inputmode="numeric" placeholder="0" value="'+(o.shipping_cost!=null?Number(o.shipping_cost):'')+'" data-ship="'+o.id+'"><button class="btn light" data-shipsave="'+o.id+'">Simpan ongkir</button><button class="btn acc" data-inv="'+o.id+'">📋 Copy invoice</button><div class="sum">Subtotal '+money(pay(o))+(isGift(o)?' (hadiah)':'')+' + ongkir '+money(o.shipping_cost||0)+' = <b>'+money(pay(o)+Number(o.shipping_cost||0))+'</b></div></div>':'')
   +'<div class="row"><select class="s-'+o.status.toLowerCase()+'" data-st="'+o.id+'">'+statuses.map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join('')+'</select><select data-type="'+o.id+'" title="Tipe pesanan" style="'+(isGift(o)?'background:#fde8f3':'')+'"><option value="Bayar"'+(isGift(o)?'':' selected')+'>💳 Bayar</option><option value="Hadiah"'+(isGift(o)?' selected':'')+'>🎁 Hadiah (gratis)</option></select>'
@@ -154,6 +155,7 @@ $('list').addEventListener('click',async e=>{
     catch(err){toast('Gagal membuka: '+(err.message||err))}b.disabled=false;b.textContent=t}
   if(b.dataset.pv){const o=orders.find(x=>x.id===b.dataset.pv);if(o&&o.file)openPreview(()=>store.dsFile(o.id,o.file),'#'+o.order_number+' · '+(o.customer_name||'')+' · '+(o.file.name||'3MF'))}
   if(b.dataset.shipsave){const o=orders.find(x=>x.id===b.dataset.shipsave);await saveShip(o,b)}
+  if(b.dataset.addr){const o=orders.find(x=>x.id===b.dataset.addr);await copyText('Nama: '+String(o.customer_name||'-').trim()+'\nNo. HP: '+String(o.customer_phone||'-').trim()+'\nAlamat: '+String(o.shipping_address||'-').trim(),'Alamat disalin, tinggal tempel ke ekspedisi');return}
   if(b.dataset.inv){const o=orders.find(x=>x.id===b.dataset.inv);const v=$('ship-'+o.id).value;if(v!==''&&Number(v)!==Number(o.shipping_cost||0))await saveShip(o,null);await copyText(invoice(o))}
   if(b.dataset.edit)openEdit(b.dataset.edit);if(b.dataset.file)openFileManager(b.dataset.file)});
 async function saveShip(o,btn){const v=Math.max(0,Math.round(Number($('ship-'+o.id).value||0)));if(btn){btn.disabled=true;btn.textContent='Menyimpan…'}
@@ -164,7 +166,7 @@ function invoice(o){const ship=Number(o.shipping_cost||0),sub=pay(o);
    '*Kepada*',o.customer_name||'-',o.customer_phone||'-',o.shipping_address||'-','',
    '*Pesanan* ('+String(o.product||'-').replace(/_/g,' ')+')',String(o.size_details||'').trim(),'',
    (isGift(o)?'Subtotal: Rp0 (hadiah — gratis 🎁)':'Subtotal: '+money(sub)),'Ongkir: '+money(ship),'*TOTAL BAYAR: '+money(sub+ship)+'*','','*Pembayaran*','Transfer BCA 8810389045 a.n. Dessy Ika','Mohon kirim bukti transfer setelah pembayaran.','','Terima kasih sudah berbelanja di DivaLicious Studio 💜'].join('\n')}
-async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Invoice disalin, tinggal tempel di WhatsApp')}catch{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();toast(ok?'Invoice disalin':'Gagal menyalin, izinkan akses clipboard')}}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Invoice disalin, tinggal tempel di WhatsApp')}catch{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();toast(ok?(msg||'Invoice disalin'):'Gagal menyalin, izinkan akses clipboard')}}
 function openFileManager(id){
   const o=orders.find(x=>x.id===id);if(!o)return;
   const {id:_id,status:_status,images:_images,created_at:_created,order_number:_number,...orderData}=o;
