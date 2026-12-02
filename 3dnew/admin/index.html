@@ -192,8 +192,17 @@ function openFileManager(id){
     catch(err){toast('Gagal menghapus: '+(err.message||err));remove.disabled=false;remove.textContent='Hapus file saja'}
   };
 }
+function rollieColBox(){const ps=rollieParts(CUR_EDIT);const opt=(v,c)=>RC_COLORS.map(n=>'<option'+(n.toLowerCase()===String(c).toLowerCase()?' selected':'')+'>'+n+'</option>').join('');
+  const f=(lbl,key)=>'<div class="field"><label>'+lbl+'</label><select data-rc="'+key+'">'+opt(0,ps[key])+'</select></div>';
+  return '<div class="edit-items"><b>Warna Rollie</b><div class="edit-item-grid">'+f('Roda','wheel')+f('Velg','velg')+f('Frame & baut','frame')+'</div></div>'}
+function setRollieCols(d){const g=k=>{const el=document.querySelector('[data-rc="'+k+'"]');return el?el.value:''};
+  const line='Roda '+g('wheel').toLowerCase()+', velg '+g('velg').toLowerCase()+', frame & baut '+g('frame').toLowerCase();
+  if(/^\s*Roda\s[^\n]*$/im.test(d))return d.replace(/^\s*Roda\s[^\n]*$/im,'   '+line);
+  return d.trimEnd()+'\n   '+line}
+let CUR_EDIT=null;
 function openEdit(id){
- const o=orders.find(x=>x.id===id);if(!o)return;
+ const o=orders.find(x=>x.id===id);if(!o)return;CUR_EDIT=o;
+ const isRC=/ROLLIE/i.test(o.product||'')&&!/ROLLIE[_ -]?ICE/i.test(o.product||'');
  const details=String(o.size_details||'');
  const isPen=/NAME_PEN_HOLDER/i.test(o.product||'');
  const palette=[['Pink Muda','#ffc7e8'],['Pink Tua','#e84b9b'],['Merah Muda','#ff9da8'],['Merah Tua','#c62828'],['Ungu Muda','#c9a7f5'],['Ungu Tua','#673ab7'],['Biru Muda','#8ecbff'],['Biru Tua','#2455b8'],['Hijau Muda','#9be7b0'],['Hijau Tua','#16834a'],['Kuning Muda','#ffe58a'],['Kuning Tua','#d49a00'],['Oranye Muda','#ffc18a'],['Oranye Tua','#d96a12'],['Putih','#ffffff'],['Abu-abu','#9ca3af'],['Hitam','#1d1d1f']];
@@ -208,7 +217,7 @@ function openEdit(id){
  }
  const colorInput=(label,key,val)=>'<div class="field"><label>'+label+'</label><div class="edit-color-row"><input type="color" data-key="'+key+'" value="'+esc(val)+'"><select data-key="'+key+'">'+palette.map(([n,v])=>'<option value="'+v+'" '+(v.toLowerCase()===String(val).toLowerCase()?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div>';
  const itemHtml=items.map((p,i)=>'<div class="edit-item"><div class="edit-item-head"><b>Item '+(i+1)+'</b><button type="button" class="btn danger" data-remove>Hapus</button></div><div class="edit-item-grid"><div class="field"><label>Nama</label><input data-key="name" value="'+esc(p.name)+'"></div><div class="field"><label>Font</label><input data-key="font" value="'+esc(p.font)+'"></div><div class="field"><label>Dasar holder</label><select data-key="flat"><option value="false" '+(!p.flat?'selected':'')+'>Versi 2 — mengikuti font</option><option value="true" '+(p.flat?'selected':'')+'>Versi 1 — dasar datar</option></select></div><div class="field"><label>Ukuran</label><select data-key="size">'+['S','M','L','XL'].map(s=>'<option '+(s===(p.size||'M')?'selected':'')+'>'+s+'</option>').join('')+'</select></div></div>'+colorInput('Warna dasar','base',p.base)+colorInput('Warna tulisan','text',p.text)+'</div>').join('');
- $('dialog').innerHTML='<h2>#'+o.order_number+' · '+esc(o.customer_name)+'</h2><div class="sub">Edit semua detail order</div><div class="edit-grid"><div class="field"><label>Nama pelanggan</label><input id="editCustomer" value="'+esc(o.customer_name)+'"></div><div class="field"><label>No. HP</label><input id="editPhone" value="'+esc(o.customer_phone)+'"></div><div class="field full"><label>Alamat</label><textarea id="editAddress">'+esc(o.shipping_address)+'</textarea></div><div class="field"><label>Status</label><select id="editStatus">'+statuses.map(s=>'<option '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="field"><label>Total tagihan'+(isPen?' (otomatis Rp60.000 × jumlah nama)':'')+'</label><input type="number" id="editTotal" value="'+Number(o.total||0)+'"'+(isPen?' readonly':'')+'></div><div class="field full"><label>Tipe pesanan</label><select id="editType"><option value="Bayar"'+(isGift(o)?'':' selected')+'>💳 Bayar</option><option value="Hadiah"'+(isGift(o)?' selected':'')+'>🎁 Hadiah (gratis)</option></select></div></div>'+(isPen?'<div class="edit-items"><b>Detail Name Pen Holder</b><div id="editItems">'+itemHtml+'</div><button type="button" id="addEditItem" class="btn light">＋ Tambah nama</button></div>':'<div class="field"><label>Detail pesanan</label><textarea id="editDetails">'+esc(details)+'</textarea></div>')+'<div class="field"><label>Catatan admin</label><textarea id="noteIn">'+esc(o.note||'')+'</textarea></div><div class="row" style="justify-content:flex-end"><button id="delBtn" class="btn danger" style="margin-right:auto">Hapus order</button><button id="cancelBtn" class="btn light">Batal</button><button id="saveBtn" class="btn acc">Simpan perubahan</button></div>';
+ $('dialog').innerHTML='<h2>#'+o.order_number+' · '+esc(o.customer_name)+'</h2><div class="sub">Edit semua detail order</div><div class="edit-grid"><div class="field"><label>Nama pelanggan</label><input id="editCustomer" value="'+esc(o.customer_name)+'"></div><div class="field"><label>No. HP</label><input id="editPhone" value="'+esc(o.customer_phone)+'"></div><div class="field full"><label>Alamat</label><textarea id="editAddress">'+esc(o.shipping_address)+'</textarea></div><div class="field"><label>Status</label><select id="editStatus">'+statuses.map(s=>'<option '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="field"><label>Total tagihan'+(isPen?' (otomatis Rp60.000 × jumlah nama)':'')+'</label><input type="number" id="editTotal" value="'+Number(o.total||0)+'"'+(isPen?' readonly':'')+'></div><div class="field full"><label>Tipe pesanan</label><select id="editType"><option value="Bayar"'+(isGift(o)?'':' selected')+'>💳 Bayar</option><option value="Hadiah"'+(isGift(o)?' selected':'')+'>🎁 Hadiah (gratis)</option></select></div></div>'+(isPen?'<div class="edit-items"><b>Detail Name Pen Holder</b><div id="editItems">'+itemHtml+'</div><button type="button" id="addEditItem" class="btn light">＋ Tambah nama</button></div>':(isRC?rollieColBox():'')+'<div class="field"><label>Detail pesanan</label><textarea id="editDetails">'+esc(details)+'</textarea></div>')+'<div class="field"><label>Catatan admin</label><textarea id="noteIn">'+esc(o.note||'')+'</textarea></div><div class="row" style="justify-content:flex-end"><button id="delBtn" class="btn danger" style="margin-right:auto">Hapus order</button><button id="cancelBtn" class="btn light">Batal</button><button id="saveBtn" class="btn acc">Simpan perubahan</button></div>';
  $('modal').classList.remove('hidden');
  const wrap=$('editItems');
  const read=()=>wrap?[...wrap.querySelectorAll('.edit-item')].map(el=>{const d={};el.querySelectorAll('[data-key]').forEach(x=>d[x.dataset.key]=x.value);d.flat=d.flat==='true';return d}):[];
@@ -224,7 +233,7 @@ function openEdit(id){
   const data={...o,customer_name:$('editCustomer').value.trim(),customer_phone:$('editPhone').value.trim(),shipping_address:$('editAddress').value.trim(),total:Number($('editTotal').value||0),note:$('noteIn').value.trim(),order_type:$('editType').value};
   delete data.id;delete data.created_at;delete data.order_number;delete data.images;/* file 3MF tetap ikut disimpan */
   if(isPen){const arr=read();if(!arr.length||arr.some(x=>!x.name.trim())){toast('Nama Pen Holder wajib diisi');btn.disabled=false;return}data.size_details=arr.map((p,i)=>(i+1)+'. '+p.name.toUpperCase()+'\n   Dasar: '+(p.flat?'Versi 1 — dasar datar':'Versi 2 — mengikuti font')+'\n   Font: '+p.font+'\n   Warna dasar: '+(palette.find(x=>x[1].toLowerCase()===p.base.toLowerCase())?.[0]||p.base)+'\n   Warna tulisan: '+(palette.find(x=>x[1].toLowerCase()===p.text.toLowerCase())?.[0]||p.text)+'\n   1 pcs — Rp60.000').join('\n\n');data.total=arr.length*PEN_PRICE}
-  else data.size_details=$('editDetails').value;
+  else data.size_details=isRC?setRollieCols($('editDetails').value):$('editDetails').value;
   try{await store.save(o.id,$('editStatus').value,data);Object.assign(o,data,{status:$('editStatus').value});$('modal').classList.add('hidden');render();toast('Revisi order tersimpan')}
   catch(e){toast('Gagal: '+(e.message||e));btn.disabled=false}
  };
@@ -319,8 +328,11 @@ $('userTable').addEventListener('click',async e=>{const b=e.target.closest('[dat
   try{await store.removeUser(b.dataset.deluser);toast('Pengguna dihapus');await loadUsers()}catch(err){toast('Gagal: '+(err.message||err))}});
 
 /* ---------- plate gabungan Rollie Charm ---------- */
+const RC_COLORS=['Putih','Hitam','Merah','Pink muda','Pink tua','Ungu muda','Ungu tua','Biru muda','Biru tua','Hijau muda','Hijau tua','Kuning','Coklat muda','Coklat tua'];
+const rollieParts=o=>{const t=String(o.size_details||'');const g=re=>((t.match(re)||[])[1]||'').trim();
+  return {wheel:g(/Roda\s+([^,\n]+)/i)||'Putih',velg:g(/velg\s+([^,\n]+)/i)||'Hitam',frame:g(/frame\s*&\s*baut\s+([^,\n]+)/i)||'Hitam'}};
 const rollieInfo=o=>{const t=String(o.size_details||'');const nm=(t.match(/Nama timbul:\s*([^\n]+)/i)||[])[1]||'';const w=(t.match(/Warna sepatu:\s*([^\n]+)/i)||[])[1]||'Merah';const k=(t.match(/Model:\s*Sepatu\s*(kiri|kanan)/i)||[])[1];
-  return {nama:nm.trim().slice(0,6).toUpperCase(),warna:w.trim(),kaki:k?(k.toLowerCase()==='kiri'?['L']:['R']):['R','L'],qty:qtyOf(o)}};
+  return {nama:nm.trim().slice(0,6).toUpperCase(),warna:w.trim(),kaki:k?(k.toLowerCase()==='kiri'?['L']:['R']):['R','L'],qty:qtyOf(o),parts:rollieParts(o)}};
 let rollieFrameP=null;
 function rollieEngine(){if(rollieFrameP)return rollieFrameP;
   rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261201b';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
@@ -364,7 +376,7 @@ function openMergePending(pred,title){
         if(isR(o)&&(regen||!(o.file&&o.file.chunks))){
           $('mgMsg').textContent='Membuat ulang Rollie #'+o.order_number+' ('+(i+1)+'/'+ids.length+')… model dimuat 10–30 detik pertama kali';
           const rc=await rollieEngine(),r=rollieInfo(o);
-          for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k,ice:/ROLLIE[_ -]?ICE/i.test(o.product||'')});if(!/ROLLIE[_ -]?ICE/i.test(o.product||'')&&set.frames!==undefined&&set.frames<2)throw new Error('Frame Rollie #'+o.order_number+' hanya '+set.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
+          for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k,ice:/ROLLIE[_ -]?ICE/i.test(o.product||''),parts:r.parts});if(!/ROLLIE[_ -]?ICE/i.test(o.product||'')&&set.frames!==undefined&&set.frames<2)throw new Error('Frame Rollie #'+o.order_number+' hanya '+set.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
             if(saveBack&&r.kaki.length===1){try{const {id:_a,status:_b,images:_c,created_at:_d,order_number:_e,...od}=o;const fn=((String(o.file&&o.file.name||'').match(/^(.*?_)ROLLIE-(?:CHARM|ICE)/i)||[])[1]||(String(o.customer_name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')+'_'))+set.filename.replace(/\.3mf$/i,'')+'_1_PCS.3mf';
               const meta=await store.dsReplaceFile(o.id,od,o.file,new Uint8Array(await set.blob.arrayBuffer()),fn);o.file=meta;o.app='ds';saved++}catch(err){notes.push('#'+o.order_number+' gagal disimpan: '+(err.message||err))}}}
           if(r.kaki.length>1)notes.push('#'+o.order_number+' pesanan sepasang lama: dibuat 2 plate (kanan & kiri), file pesanan tidak diganti');
@@ -394,7 +406,8 @@ function openRolliePending(pred,title){
     const b=$('rqGo');b.disabled=true;$('rqMsg').textContent='Memuat model Rollie… (bisa 10–30 detik)';
     try{const rc=await rollieEngine();$('rqMsg').textContent='Menyusun '+list.length+' sepatu…';await new Promise(r=>setTimeout(r,30));
       const shoes=await rc.buildShoePlate(list);const src=shoes.map((f,i)=>({blob:f.blob,plateName:'Sepatu'+(shoes.length>1?' '+(i+1):'')+' ('+f.count+')'}));
-      if(sel.some(o=>!isIce(o))){const s=await rc.buildPartsSet(false);if(s.frames<2)throw new Error('Frame Rollie hanya '+s.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:s.blob,plateName:'Set frame, roda & baut'})}
+      const combos=new Map();sel.filter(o=>!isIce(o)).forEach(o=>{const p=rollieParts(o),k=p.wheel+'|'+p.velg+'|'+p.frame;if(!combos.has(k))combos.set(k,p)});
+      for(const p of combos.values()){const s=await rc.buildPartsSet(false,p);if(s.frames<2)throw new Error('Frame Rollie hanya '+s.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:s.blob,plateName:'Set frame ('+p.frame.toLowerCase()+'), roda ('+p.wheel.toLowerCase()+'), velg ('+p.velg.toLowerCase()+'), baut'})}
       if(sel.some(isIce)){const s=await rc.buildPartsSet(true);src.push({blob:s.blob,plateName:'Set frame es & blade'})}
       const r=await merge3mf(src,(i,n)=>{$('rqMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=sel.map(o=>o.order_number).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');

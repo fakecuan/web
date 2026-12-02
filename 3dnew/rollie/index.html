@@ -297,7 +297,15 @@ function iceParts() {
   return (iceGeo = { frame, blade });
 }
 // Satu set cetak: 1 sepatu (nama timbul / polos) + frame sisi kanan & kiri + 4 ban, 4 velg, 4 poros.
-async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE } = {}) {
+// warna part dari pesanan (nama atau hex); kosong = default
+const partHex = (id, parts) => {
+  const v = parts && parts[id];
+  if (!v) return sel[id];
+  if (/^#[0-9a-f]{6}$/i.test(v)) return v.toUpperCase();
+  const q = PALETTE.find((p) => p[0].toLowerCase() === String(v).trim().toLowerCase());
+  return q ? q[1] : sel[id];
+};
+async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE, parts = null } = {}) {
   if (!core) throw new Error("Model belum siap");
   const nm = String(nama || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6);
   let cs = null;
@@ -305,7 +313,7 @@ async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE } = {})
   const hex = warna ? (/^#[0-9a-f]{6}$/i.test(warna) ? warna.toUpperCase() : ((PALETTE.find((q) => q[0].toLowerCase() === String(warna).trim().toLowerCase()) || [])[1] || sel.shoe)) : sel.shoe;
   const f = kaki === "L" ? "L" : "R";
   const raw = (k) => { const r = core.rawMesh(k); return { v: r.v, f: r.f }; };
-  const C = (id) => { const c = id === "shoe" ? hex : sel[id]; return { color: c, colorName: cname(c) }; };
+  const C = (id) => { const c = id === "shoe" ? hex : partHex(id, parts); return { color: c, colorName: cname(c) }; };
   const e = core.embossShoe(cs, f); const m = e.merge();
   const items = [{ name: f === "L" ? "Sepatu kiri" : "Sepatu kanan", ...C("shoe"), mesh: core.meshOf(m), x: f === "L" ? 100 : 8, y: 220 }];
   if (ice) {
@@ -366,10 +374,10 @@ async function buildShoePlate(list, opts = {}) {
   return out;
 }
 // Satu set part tanpa sepatu (untuk admin): Charm = 2 frame + 4 ban + 4 velg + 4 baut; Ice = frame + blade.
-async function buildPartsSet(ice = false) {
+async function buildPartsSet(ice = false, parts = null) {
   if (!core) throw new Error("Model belum siap");
   const raw = (k) => { const r = core.rawMesh(k); return { v: r.v, f: r.f }; };
-  const C = (id) => ({ color: sel[id], colorName: cname(sel[id]) });
+  const C = (id) => { const c = partHex(id, parts); return { color: c, colorName: cname(c) }; };
   const items = [];
   if (ice) {
     const g = iceParts();
