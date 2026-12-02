@@ -418,7 +418,7 @@ const isCharm=o=>/ROLLIE/i.test(o.product||'')&&!/ROLLIE[_ -]?ICE/i.test(o.produ
 const dlKey=o=>{const k=prodName(o.product);if(!isCharm(o))return k;const w=String(rollieInfo(o).warna||'').trim();return k+' · '+(w?w.charAt(0).toUpperCase()+w.slice(1):'Merah')};
 function fillDlProd(){const el=$('dlProd');if(!el)return;const cur=el.value,m=new Map();
   orders.forEach(o=>{const k=dlKey(o);if(!m.has(k))m.set(k,0);if(o.status==='Pending')m.set(k,m.get(k)+1)});
-  const keys=[...m.keys()].sort((a,b)=>a.localeCompare(b));
+  const keys=[...m.keys()].filter(k=>m.get(k)>0).sort((a,b)=>a.localeCompare(b));
   el.innerHTML='<option value="">Pilih produk…</option>'+keys.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+m.get(k)+' pending)</option>').join('');if(keys.includes(cur))el.value=cur}
 $('dlProdBtn').addEventListener('click',()=>{const k=$('dlProd').value;if(!k){$('dlProd').focus();return}
   const pred=o=>dlKey(o)===k;
