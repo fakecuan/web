@@ -49,7 +49,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <section class="panel">
 <div class="toolbar"><input id="search" placeholder="Cari nama, no. HP, alamat, isi pesanan…"><select id="statusFilter"><option value="">Semua status</option><option>Pending</option><option>Produksi</option><option>Selesai</option></select><select id="prodFilter" aria-label="Filter produk"><option value="">Semua produk</option></select><button id="reload" class="btn light" type="button">↻ Muat ulang</button></div>
 <div class="row" style="margin:-4px 0 12px"><button id="mergePendingBtn" class="btn acc" type="button">🧩 Gabung 3MF Pending</button></div>
-<div class="row" style="margin:-4px 0 12px;gap:8px;flex-wrap:nowrap"><select id="dlProd" style="flex:1;min-width:0" aria-label="Pilih produk"><option value="">Pilih produk…</option></select><button id="dlProdBtn" class="btn light" type="button" style="white-space:nowrap">⬇️ Unduh Pending</button></div>
+<div class="row" style="margin:-4px 0 12px;gap:8px;flex-wrap:nowrap"><details id="dlProd" style="flex:1;min-width:0;position:relative"><summary id="dlSum" class="btn light" style="display:block;list-style:none;cursor:pointer;padding:10px 12px;border:1px solid #ccc;border-radius:10px;background:#fff;color:inherit">Pilih produk…</summary><div id="dlList" class="card" style="position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);padding:6px;max-height:60vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.18)"></div></details><button id="dlProdBtn" class="btn light" type="button" style="white-space:nowrap">⬇️ Unduh Pending</button></div>
 <div id="list"></div>
 </section>
 </section>
@@ -417,13 +417,19 @@ function openRolliePending(pred,title){
     catch(err){$('rqMsg').textContent='Gagal: '+(err.message||err)}b.disabled=false}}
 const isCharm=o=>/ROLLIE/i.test(o.product||'')&&!/ROLLIE[_ -]?ICE/i.test(o.product||'');
 const dlKey=o=>{const k=prodName(o.product);if(!isCharm(o))return k;const w=String(rollieInfo(o).warna||'').trim();return k+' · '+(w?w.charAt(0).toUpperCase()+w.slice(1):'Merah')};
-function fillDlProd(){const el=$('dlProd');if(!el)return;const cur=el.value,m=new Map();
+const isRollieKey=k=>/ROLLIE/i.test(k);
+function dlChecked(){return [...$('dlList').querySelectorAll('input:checked')].map(x=>x.value)}
+function fillDlProd(){const box=$('dlList');if(!box)return;const prev=new Set(dlChecked()),m=new Map();
   orders.forEach(o=>{const k=dlKey(o);if(!m.has(k))m.set(k,0);if(o.status==='Pending')m.set(k,m.get(k)+1)});
   const keys=[...m.keys()].filter(k=>m.get(k)>0).sort((a,b)=>a.localeCompare(b));
-  el.innerHTML='<option value="">Pilih produk…</option>'+keys.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+m.get(k)+' pending)</option>').join('');if(keys.includes(cur))el.value=cur}
-$('dlProd').addEventListener('change',()=>{if($('dlProd').value)$('dlProdBtn').click()});
-$('dlProdBtn').addEventListener('click',()=>{const k=$('dlProd').value;if(!k){$('dlProd').focus();return}
-  const pred=o=>dlKey(o)===k;
-  if(/ROLLIE/i.test(k))openRolliePending(pred,k);else openMergePending(pred,k)});
+  box.innerHTML=keys.map(k=>'<label style="display:flex;gap:10px;align-items:center;min-height:40px;padding:4px 8px;border-radius:8px;cursor:pointer"><input type="checkbox" value="'+esc(k)+'"'+(prev.has(k)?' checked':'')+' style="width:20px;height:20px;flex:none"><span>'+esc(k)+' ('+m.get(k)+' pending)</span></label>').join('')||'<div class="sub" style="padding:8px">Tidak ada pesanan pending.</div>';
+  dlUpdateSum()}
+function dlUpdateSum(){const c=dlChecked();$('dlSum').textContent=c.length?c.length+' produk dipilih':'Pilih produk…'}
+$('dlList').addEventListener('change',e=>{const c=dlChecked();
+  if(c.some(isRollieKey)&&c.some(k=>!isRollieKey(k))){e.target.checked=false;toast('Rollie dan produk lain tidak bisa diunduh bersamaan. Unduh satu jenis dulu.')}
+  dlUpdateSum()});
+$('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.length){$('dlProd').open=true;toast('Centang produk dulu');return}
+  const pred=o=>keys.includes(dlKey(o));const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
+  $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title);else openMergePending(pred,title)});
 </script>
 </body></html>
