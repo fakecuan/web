@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '2.1';          // naikkan setiap ada perubahan
+const APP_VERSION = '2.2';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -171,7 +171,7 @@ const quality = () => LS.get('anzo-q', 0.82);
 /* ---------------- fabric ---------------- */
 fabric.filterBackend = new fabric.Canvas2dFilterBackend();
 Object.assign(fabric.Object.prototype, { transparentCorners: false, cornerColor: '#f39200', cornerStrokeColor: '#fff', borderColor: '#f39200', cornerStyle: 'circle', cornerSize: 16, touchCornerSize: 40, padding: 4, borderScaleFactor: 2 });
-const PROPS = ['blobId', 'nm', 'locked', 'arrow'];
+const PROPS = ['blobId', 'nm', 'locked', 'arrow', 'ghost'];
 const FONTS = ['Archivo', 'Inter', 'Montserrat', 'Poppins', 'Oswald', 'Bebas Neue', 'Playfair Display', 'Roboto', 'Arial', 'Georgia'];
 const SW = ['#d71920', '#f39200', '#ffd400', '#14975a', '#1f6fd1', '#1f3a68', '#7b3fb3', '#ffffff', '#9a9da3', '#2b2d31', '#000000'];
 function loadFImg(url) { return new Promise((res, rej) => fabric.Image.fromURL(url, (img, err) => (err || !img || !img.width) ? rej(new Error('Gambar tidak bisa dimuat')) : res(img))); }
@@ -188,25 +188,26 @@ function applyBase(img, e) {
   img.filters = adjFilters(e && e.adj); img.applyFilters();
 }
 async function loadFonts(objs) {
-  const fams = new Set((objs || []).filter(o => o.fontFamily).map(o => `${o.fontStyle === 'italic' ? 'italic ' : ''}${o.fontWeight || 400} 40px "${o.fontFamily}"`));
+  const fams = new Set((objs || []).filter(o => o.fontFamily).map(o => `${o.fontStyle === 'italic' ? 'italic ' : ''}${o.fontWeight || 400} 40px ${/[,'"]/.test(o.fontFamily) ? o.fontFamily : '"' + o.fontFamily + '"'}`));
   await Promise.all([...fams].map(f => document.fonts.load(f).catch(() => {})));
 }
 async function enliven(objs) {
   if (!objs || !objs.length) return [];
   await loadFonts(objs);
   const prep = (await Promise.all(objs.map(async o => {
-    if (o.type === 'image') { const b = o.blobId && await getBlob(o.blobId); return b ? { ...o, src: URL.createObjectURL(b) } : null; }
+    if (o.type === 'image') { if (!o.blobId) return o.src ? o : null; const b = await getBlob(o.blobId); return b ? { ...o, src: URL.createObjectURL(b) } : null; }
     return o;
   }))).filter(Boolean);
   return new Promise(res => fabric.util.enlivenObjects(prep, list => res(list.filter(Boolean))));
 }
-function ser(o) { const j = o.toObject(PROPS); if (j.type === 'image') j.src = ''; return j; }
-function lockApply(o) { const l = !!o.locked; o.selectable = !l; o.evented = !l; }
+function ser(o) { const j = o.toObject(PROPS); if (j.type === 'image' && o.blobId) j.src = ''; return j; }
+function lockApply(o) { const l = !!o.locked || !!o.ghost; o.selectable = !l; o.evented = !l; }
 
 /** gambar akhir sebuah versi (gambar dasar + semua edit). Tanpa edit = file asli apa adanya. */
-async function flatten(v, type = 'image/png', q) {
+async function flatten(v, type = 'image/png', q, multOverride) {
   const base = await getBlob(v.blobId);
-  if (!hasEdit(v.edit)) return base;
+  if (!hasEdit(v.edit) && v.kind !== 'vector') return base;
+  const mult = multOverride || (v.kind === 'vector' ? 3 : 1);   // halaman vektor (satuan pt) dirender ±216 dpi
   const sc = new fabric.StaticCanvas(document.createElement('canvas'), { width: v.w, height: v.h, enableRetinaScaling: false });
   if (type === 'image/jpeg') sc.backgroundColor = '#fff';
   const url = URL.createObjectURL(base);
@@ -214,7 +215,7 @@ async function flatten(v, type = 'image/png', q) {
     const img = await loadFImg(url); applyBase(img, v.edit); sc.setBackgroundImage(img);
     (await enliven(v.edit.objects)).forEach(o => sc.add(o));
     sc.renderAll();
-    const el = sc.toCanvasElement(1);
+    const el = sc.toCanvasElement(mult);
     return await canvasToBlob(el, type, q);
   } finally { sc.dispose(); URL.revokeObjectURL(url); }
 }
@@ -230,7 +231,7 @@ async function newPage(proj, blob, name, extra = {}) {
   await savePage(pg); return pg;
 }
 async function refreshThumb(pg) {
-  const b = await flatten(curV(pg)); const old = pg.thumbId;
+  const cv = curV(pg); const b = await flatten(cv, 'image/png', undefined, cv.kind === 'vector' ? Math.min(1, 420 / cv.w) : undefined); const old = pg.thumbId;
   pg.thumbId = await putBlob(await makeThumb(b)); if (old) { DB.del('blobs', old); TURL.delete(old); }
   await savePage(pg);
 }
@@ -253,6 +254,68 @@ async function duplicatePage(proj, pg) {
   return n;
 }
 function nextPageName(proj) { return 'Halaman ' + (proj.pages.length + 1); }
+
+/* ---------------- PDF vektor → objek yang bisa diedit ---------------- */
+const VFONTS = [['Arimo, Arial, Helvetica, sans-serif', 'Arial'], ["'Arial Narrow', 'Roboto Condensed', Arimo, sans-serif", 'Arial Narrow'], ["'Myriad Pro', 'PT Sans', Arimo, sans-serif", 'Myriad Pro'], ["'Times New Roman', Tinos, serif", 'Times New Roman']];
+const vIsCol = v => typeof v === 'string' && !!v && v !== 'none' && v !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(v);
+const vHex = v => { if (!vIsCol(v)) return null; try { return '#' + new fabric.Color(v).toHex().toLowerCase(); } catch (e) { return null; } };
+function vFont(name) {
+  name = String(name || '').replace(/^[A-Z]{6}\+/, ''); const n = name.toLowerCase();
+  const bold = /bold|black|heavy|semibold|demi/.test(n), italic = /italic|oblique/.test(n); let fam = VFONTS[0][0], narrow = false;
+  if (/narrow|condensed|cond\b|compressed/.test(n)) narrow = true;
+  else if (/myriad|segoe|ptsans|pt sans|calibri|frutiger/.test(n)) fam = VFONTS[2][0];
+  else if (/times|georgia|garamond|minion|serif/.test(n) && !/sans/.test(n)) fam = VFONTS[3][0];
+  return { fam, bold, italic, narrow };
+}
+async function isVectorPage(page) {
+  try { const ops = await page.getOperatorList(), O = pdfjsLib.OPS; let paths = 0, texts = 0, imgs = 0;
+    ops.fnArray.forEach(f => { if (f === O.constructPath) paths++; else if (f === O.showText || f === O.showSpacedText) texts++; else if (f === O.paintImageXObject || f === O.paintInlineImageXObject) imgs++; });
+    return texts > 0 || paths > 3; } catch (e) { return false; }
+}
+async function pageToObjects(page) {
+  const vp = page.getViewport({ scale: 1 }); const ops = await page.getOperatorList();
+  const g = new pdfjsLib.SVGGraphics(page.commonObjs, page.objs, true); g.embedFonts = false;
+  const svg = await g.getSVG(ops, vp);
+  const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-99999px;top:0;width:10px;height:10px;overflow:hidden'; document.body.append(host); host.append(svg);
+  await Promise.all(['400 20px Arimo', '700 20px Arimo', 'italic 400 20px Arimo', 'italic 700 20px Arimo', '400 20px "PT Sans"', '700 20px "PT Sans"', '400 20px Tinos'].map(f => document.fonts.load(f).catch(() => {})));
+  const spans = [...svg.querySelectorAll('tspan')].map(t => { const m = t.getCTM(); const xs = (t.getAttribute('x') || '0').trim().split(/\s+/).map(Number); const p = new DOMPoint(xs[0], +t.getAttribute('y') || 0).matrixTransform(m); return { x: p.x, y: p.y, fill: t.getAttribute('fill') || '#000' }; });
+  const mctx = document.createElement('canvas').getContext('2d'); const texts = [];
+  const tc = await page.getTextContent();
+  for (const it of tc.items) {
+    const str = it.str; if (!str || !str.trim()) continue;
+    const m = pdfjsLib.Util.transform(vp.transform, it.transform), size = Math.hypot(m[2], m[3]); if (!size) continue;
+    const ang = Math.atan2(m[1], m[0]) * 180 / Math.PI, px = m[4], py = m[5];
+    let fo = vFont(''); try { const f = page.commonObjs.get(it.fontName); fo = vFont(f && f.name); } catch (e) {}
+    let fill = '#000000', bd = 1e9; for (const sp of spans) { const d = Math.hypot(sp.x - px, sp.y - py); if (d < bd) { bd = d; fill = sp.fill; } } if (bd > size * 2) fill = '#000000';
+    mctx.font = `${fo.italic ? 'italic ' : ''}${fo.bold ? 700 : 400} ${size}px ${fo.fam}`;
+    const nat = mctx.measureText(str).width, target = it.width; let cs = 0, scaleX = 1;
+    if (fo.narrow) scaleX = Math.min(1.2, Math.max(0.5, target / (nat || 1)));
+    else if (str.length > 1) { cs = (target - nat) / (str.length - 1) / size * 1000; if (!isFinite(cs) || Math.abs(cs) > 1500) cs = 0; }
+    const r = ang * Math.PI / 180, off = 0.908 * size;
+    texts.push(new fabric.IText(str, { left: px + Math.sin(r) * off, top: py - Math.cos(r) * off, originX: 'left', originY: 'top', fontSize: size, angle: ang, fill, fontFamily: fo.fam, fontWeight: fo.bold ? 700 : 400, fontStyle: fo.italic ? 'italic' : 'normal', charSpacing: cs, scaleX, lineHeight: 1, nm: 'Teks' }));
+  }
+  svg.querySelectorAll('text').forEach(t => t.remove());
+  const str = new XMLSerializer().serializeToString(svg); host.remove();
+  const objs = await new Promise(res => fabric.loadSVGFromString(str, o => res((o || []).filter(Boolean))));
+  objs.forEach(o => { o.nm = o.type === 'image' ? 'Gambar' : 'Bentuk';
+    if (o.type !== 'image' && !vIsCol(o.fill) && !(o.fill && typeof o.fill === 'object') && !(vIsCol(o.stroke) && o.strokeWidth)) { o.ghost = true; o.nm = 'Bentuk tak terlihat'; } });
+  return { w: vp.width, h: vp.height, objects: objs.concat(texts).map(ser) };
+}
+/** versi vektor: latar putih seukuran halaman (pt) + objek vektor sebagai lapisan */
+async function makeVectorVersion(objects, ptW, ptH, name) {
+  const w = Math.round(ptW), h = Math.round(ptH);
+  return { id: uid(), name: name || 'Vektor', kind: 'vector', blobId: await putBlob(await whiteBlob(w, h)), w, h, edit: { objects, adj: { b: 0, c: 0, s: 0, h: 0 }, flipX: false, flipY: false } };
+}
+async function vectorPageBytes(pg, v) {
+  const sc = new fabric.StaticCanvas(document.createElement('canvas'), { width: v.w, height: v.h, enableRetinaScaling: false });
+  (await enliven(v.edit && v.edit.objects)).forEach(o => { if (o.visible !== false) sc.add(o); });
+  const svgStr = sc.toSVG({ width: v.w, height: v.h, viewBox: { x: 0, y: 0, width: v.w, height: v.h } }); sc.dispose();
+  const el = new DOMParser().parseFromString(svgStr, 'image/svg+xml').documentElement;
+  const W = pg.ptW || v.w, H = pg.ptH || v.h;
+  const doc = new jspdf.jsPDF({ orientation: W > H ? 'l' : 'p', unit: 'pt', format: [W, H], compress: true });
+  await doc.svg(el, { x: 0, y: 0, width: W, height: H });
+  return new Uint8Array(doc.output('arraybuffer'));
+}
 
 /* ---------------- baca PDF ---------------- */
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
@@ -295,23 +358,32 @@ async function readMeta(pdf) {
 /** src: {handle} | {apkUri} | {gd:{id,name,parent}} */
 async function importPdf(bytes, fileName, src = {}) {
   busy('Membaca PDF…');
-  let pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+  let pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), isOffscreenCanvasSupported: false }).promise;
   const meta = await readMeta(pdf);
   if (meta && meta.pages && meta.pages.some(m => m.stamped)) { // render tanpa nomor lama (nomor digambar ulang otomatis)
     try { const d = await PDFLib.PDFDocument.load(bytes.slice(0), { ignoreEncryption: true, updateMetadata: false });
       d.getPages().forEach((pp, i) => { if (meta.pages[i] && meta.pages[i].stamped) pdfRemoveStamp(pp); });
-      const clean = await d.save(); pdf.destroy(); pdf = await pdfjsLib.getDocument({ data: clean }).promise; } catch (e) { console.warn('bersihkan nomor', e); }
+      const clean = await d.save(); pdf.destroy(); pdf = await pdfjsLib.getDocument({ data: clean, isOffscreenCanvasSupported: false }).promise; } catch (e) { console.warn('bersihkan nomor', e); }
   }
   const proj = { id: uid(), name: fileName.replace(/\.pdf$/i, ''), fileName: /\.pdf$/i.test(fileName) ? fileName : fileName + '.pdf',
     pdfBlobId: await putBlob(new Blob([bytes], { type: 'application/pdf' })), pages: [], created: Date.now(), updated: Date.now(),
     apkUri: src.apkUri || null, gd: src.gd || null, dirty: false, stamp: meta ? meta.stamp !== false : true };
   for (let i = 1; i <= pdf.numPages; i++) {
     busy(`Membaca halaman ${i} dari ${pdf.numPages}…`);
-    const page = await pdf.getPage(i); const r = await renderPdfPage(page); page.cleanup();
+    const page = await pdf.getPage(i); const r = await renderPdfPage(page);
     const m = meta && meta.pages && meta.pages[i - 1] || {};
     const pg = await newPage(proj, r.blob, m.name || `Halaman ${i}`, { pdfIndex: i - 1, ptW: r.ptW, ptH: r.ptH, note: m.note || '', target: m.target || 'Keduanya', done: !!m.done, marks: !!m.marks, pdfStamped: !!m.stamped });
     pg.versions[0].fromPdf = true; pg.versions[0].name = 'Dari PDF';
-    if (m.edit) { // lapisan edit yang disimpan di dalam PDF
+    if (m.edit && m.edit.kind === 'vector') { // halaman vektor yang dulu disimpan aplikasi ini
+      try { const remap = {}; for (const [k, b] of Object.entries(m.edit.blobs || {})) remap[k] = await putBlob(b64ToBlob(b.d, b.t));
+        const objs = JSON.parse(JSON.stringify(m.edit.edit.objects || [])); objs.forEach(o => { if (o.blobId) o.blobId = remap[o.blobId] || o.blobId; });
+        const vv = await makeVectorVersion(objs, r.ptW, r.ptH, m.edit.vname || 'Vektor'); DB.del('blobs', pg.versions[0].blobId); pg.versions = [vv]; pg.active = 0; pg.vecGen = true;
+      } catch (e) { console.warn('vektor gagal dibaca', e); }
+    } else if (!m.edit && await isVectorPage(page)) {
+      busy(`Halaman ${i} dari ${pdf.numPages}: membongkar vektor jadi objek…`);
+      try { const vr = await pageToObjects(page); const vv = await makeVectorVersion(vr.objects, vr.w, vr.h, 'Vektor'); DB.del('blobs', pg.versions[0].blobId); pg.versions = [vv]; pg.active = 0; }
+      catch (e) { console.warn('halaman tetap gambar', e); }
+    } else if (m.edit) { // lapisan edit yang disimpan di dalam PDF
       try {
         const remap = {};
         for (const [k, b] of Object.entries(m.edit.blobs || {})) remap[k] = await putBlob(b64ToBlob(b.d, b.t));
@@ -320,7 +392,7 @@ async function importPdf(bytes, fileName, src = {}) {
         pg.active = 1; await refreshThumb(pg);
       } catch (e) { console.warn('lapisan gagal dibaca', e); }
     }
-    pg.savedSig = sigOf(pg); await savePage(pg); proj.pages.push(pg.id);
+    page.cleanup(); pg.savedSig = sigOf(pg); await savePage(pg); proj.pages.push(pg.id);
   }
   await saveProj(proj);
   if (src.handle) { try { await DB.put('handles', src.handle, proj.id); } catch (e) {} }
@@ -337,7 +409,7 @@ async function buildPdf(proj, pages, q) {
   const stamp = stampOn(proj), font = stamp ? await out.embedFont(PDFLib.StandardFonts.HelveticaBold) : null;
   const meta = { v: 1, app: 'ANZO Studio Revisi', stamp, pages: [] };
   const ref = pages.find(p => p.ptW); const refLong = ref ? Math.max(ref.ptW, ref.ptH) : null;
-  const sizes = [];
+  const sizes = [], gen = [];
   for (let i = 0; i < pages.length; i++) {
     busy(`Menyusun halaman ${i + 1} dari ${pages.length}…`);
     const pg = pages[i], v = curV(pg);
@@ -346,6 +418,11 @@ async function buildPdf(proj, pages, q) {
       const [cp] = await out.copyPages(src, [pg.pdfIndex]); out.addPage(cp);           // halaman tidak berubah: salin utuh (vektor tetap)
       if (pg.pdfStamped) pdfRemoveStamp(cp);
       if (stamp) { pdfFreshStream(cp); pdfDrawStamp(cp, i + 1, font); }
+    } else if (v.kind === 'vector') {
+      busy(`Menyusun halaman vektor ${i + 1} dari ${pages.length}…`);
+      const vd = await PDFDocument.load(await vectorPageBytes(pg, v)); const [cp] = await out.copyPages(vd, [0]); out.addPage(cp);
+      if (stamp) { pdfFreshStream(cp); pdfDrawStamp(cp, i + 1, font); }
+      gen.push(pg.id);
     } else {
       const base = await getBlob(v.blobId);
       const jpg = !hasEdit(v.edit) && /jpe?g/.test(base.type) ? base : (hasEdit(v.edit) ? await flatten(v, 'image/jpeg', q) : await toJpeg(base, q));
@@ -355,7 +432,10 @@ async function buildPdf(proj, pages, q) {
       const p = out.addPage([W, H]); p.drawImage(img, { x: 0, y: 0, width: W, height: H });
       if (stamp) { pdfFreshStream(p); pdfDrawStamp(p, i + 1, font); }
     }
-    if (hasEdit(v.edit)) { // simpan lapisan supaya bisa diedit lagi di HP/PC lain
+    if (v.kind === 'vector') { // objek vektor ikut disimpan supaya dibuka lagi persis sama
+      if (pageDirty(pg) || pg.vecGen) { const blobs = {}; for (const id of blobIdsOfEdit(v.edit)) { let b = await getBlob(id); if (!b) continue; b = await shrinkLayer(b, q); blobs[id] = { t: b.type, d: await blobToB64(b) }; }
+        m.edit = { kind: 'vector', vname: v.name, edit: { objects: (v.edit && v.edit.objects) || [] }, blobs }; }
+    } else if (hasEdit(v.edit)) { // simpan lapisan supaya bisa diedit lagi di HP/PC lain
       let base = await getBlob(v.blobId); const blobs = {};
       if (!/jpe?g/.test(base.type)) base = await toJpeg(base, Math.max(q, 0.85));   // gambar dasar untuk edit ulang, dikompres
       for (const id of blobIdsOfEdit(v.edit)) { let b = await getBlob(id); if (!b) continue; b = await shrinkLayer(b, q); blobs[id] = { t: b.type, d: await blobToB64(b) }; }
@@ -367,7 +447,7 @@ async function buildPdf(proj, pages, q) {
   out.setTitle(proj.name); out.setProducer('ANZO Studio Revisi'); out.setCreator('ANZO Studio Revisi');
   await out.attach(new TextEncoder().encode(JSON.stringify(meta)), 'anzo-studio.json', { mimeType: 'application/json', description: 'Data ANZO Studio Revisi: nama halaman, catatan, lapisan edit' });
   const bytes = await out.save({ useObjectStreams: true });
-  return { bytes, sizes };
+  return { bytes, sizes, gen };
 }
 
 /* ---------------- simpan file ---------------- */
@@ -443,7 +523,7 @@ async function saveProject(proj, { asNew = false, toDrive = null } = {}) {
   } catch (e) { busy(); toast('Gagal menyimpan: ' + e.message, 5000); return; }
   // 4) PDF baru menjadi sumber projek
   const old = proj.pdfBlobId; proj.pdfBlobId = await putBlob(blob); if (old) DB.del('blobs', old);
-  for (let i = 0; i < pages.length; i++) { const pg = pages[i]; pg.pdfIndex = i; pg.ptW = built.sizes[i].w; pg.ptH = built.sizes[i].h; pg.savedSig = sigOf(pg); pg.pdfStamped = stampOn(proj); await savePage(pg); }
+  for (let i = 0; i < pages.length; i++) { const pg = pages[i]; pg.pdfIndex = i; pg.ptW = built.sizes[i].w; pg.ptH = built.sizes[i].h; pg.savedSig = sigOf(pg); pg.pdfStamped = stampOn(proj); if (built.gen.includes(pg.id)) pg.vecGen = true; await savePage(pg); }
   proj.dirty = false; await saveProj(proj);
   busy(); toast(`${msg} · ${fmtSize(blob.size)}`, 4000);
   if (STATE.proj && STATE.proj.id === proj.id) { STATE.proj = proj; if (!$('#project').hidden) renderProject(); }
@@ -847,7 +927,7 @@ async function addPageFlow() {
 let PDF_ADD = false;
 async function addPagesFromPdf(blob) {
   const p = STATE.proj; busy('Membaca PDF…');
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isOffscreenCanvasSupported: false }).promise;
   for (let i = 1; i <= pdf.numPages; i++) { busy(`Menambah halaman ${i} dari ${pdf.numPages}…`); const page = await pdf.getPage(i); const r = await renderPdfPage(page); const pg = await newPage(p, r.blob, nextPageName(p), { ptW: r.ptW, ptH: r.ptH }); p.pages.push(pg.id); }
   pdf.destroy(); p.dirty = true; await saveProj(p); busy(); renderProject();
 }
@@ -929,7 +1009,8 @@ async function loadVersion() {
   ED.c = c; ED.loading = true;
   PX.reset(); ED.baseId = v.blobId;
   const e = v.edit || {}; ED.adj = { b: 0, c: 0, s: 0, h: 0, ...(e.adj || {}) }; ED.flipX = !!e.flipX; ED.flipY = !!e.flipY;
-  ED.width = Math.max(2, Math.round(v.w / 200));
+  ED.isVec = v.kind === 'vector'; c.perPixelTargetFind = ED.isVec; c.targetFindTolerance = ED.isVec ? 4 : 10;
+  ED.width = ED.isVec ? 1 : Math.max(2, Math.round(v.w / 200));
   if (ED.baseUrl) URL.revokeObjectURL(ED.baseUrl);
   ED.baseUrl = URL.createObjectURL(await getBlob(v.blobId));
   const img = await loadFImg(ED.baseUrl); ED.base = img; applyBase(img, { adj: ED.adj, flipX: ED.flipX, flipY: ED.flipY }); c.setBackgroundImage(img);
@@ -1089,8 +1170,10 @@ function setTool(t) {
   if (t === 'paste') { pasteButton(pastedInEditor); return; }
   if (t === 'copy') { copyImageToClipboard(); return; }
   if (t === 'pickrev') { PICK_PAGE = null; $('#fileRev').click(); return; }
+  if (ED.isVec && (t === 'g-sel' || t === 'g-heal' || PX.owns(t) || t === 'crop' || t === 'adjust')) { vecOnlyRaster(); return; }
   if (t === 'g-sel' || t === 'g-heal' || t === 'g-adj') {
-    const g = t === 'g-sel' ? PX.SEL : t === 'g-heal' ? PX.HEAL : PX.ADJ;
+    let g = t === 'g-sel' ? PX.SEL : t === 'g-heal' ? PX.HEAL : PX.ADJ;
+    if (ED.isVec && t === 'g-adj') g = { doccolors: PX.ADJ.doccolors };
     menu({ 'g-sel': 'Seleksi', 'g-heal': 'Perbaiki', 'g-adj': 'Warna' }[t], Object.entries(g).map(([k, [nm, ic, sc]]) => ({ label: `${ic}  ${nm}${sc ? '   (' + sc + ')' : ''}`, fn: () => setTool(k) })));
     return;
   }
@@ -1126,6 +1209,7 @@ function renderProps() {
   const P = $('#props'); if (!ED.c) { P.innerHTML = ''; return; }
   const t = ED.tool, sel = ED.c.getActiveObjects(), one = sel.length === 1 ? sel[0] : null;
   if (PX.owns(t) || t === 'crange') { P.innerHTML = PX.props(t); PX.afterProps(); return; }
+  if (t === 'doccolors') { P.innerHTML = docColorsHTML(); return; }
   let h = '';
   if (t === 'adjust') {
     h = `<h4>Sesuaikan gambar dasar</h4>${rng('adj.b', 'Kecerahan', ED.adj.b, -100, 100)}${rng('adj.c', 'Kontras', ED.adj.c, -100, 100)}${rng('adj.s', 'Saturasi', ED.adj.s, -100, 100)}${rng('adj.h', 'Rona warna', ED.adj.h, -180, 180)}
@@ -1135,7 +1219,7 @@ function renderProps() {
     h = ED.draft && ED.draft.done ? `<h4>Crop</h4><div class="row"><button class="btn pri" data-a="cropApply">Terapkan crop</button><button class="btn" data-a="cropCancel">Batal</button></div><p class="hint">Hasil crop jadi versi baru. Tarik lagi untuk mengulang kotak.</p>`
       : `<h4>Crop</h4><p class="hint">Tarik kotak di atas gambar untuk memilih area yang dipertahankan.</p>`;
   } else if (t === 'layers') {
-    const objs = ED.c.getObjects().filter(o => !o.isDraft).slice().reverse();
+    const objs = ED.c.getObjects().filter(o => !o.isDraft && !o.ghost).slice().reverse();
     h = `<h4>Lapisan (${objs.length})</h4>` + objs.map(o => { const i = ED.c.getObjects().indexOf(o); return `<div class="layer${sel.includes(o) ? ' sel' : ''}"><b data-l="sel" data-i="${i}">${esc(o.nm || o.type)}${/text/.test(o.type) ? ': ' + esc(String(o.text).slice(0, 24)) : ''}</b><button class="icon" data-l="vis" data-i="${i}" aria-label="Tampil/sembunyi">${o.visible === false ? '🚫' : '👁'}</button><button class="icon" data-l="lock" data-i="${i}" aria-label="Kunci">${o.locked ? '🔒' : '🔓'}</button><button class="icon" data-l="up" data-i="${i}" aria-label="Naik">↑</button><button class="icon" data-l="down" data-i="${i}" aria-label="Turun">↓</button><button class="icon" data-l="del" data-i="${i}" aria-label="Hapus">✕</button></div>`; }).join('')
       + `<div class="layer"><b>Gambar dasar halaman</b></div>${objs.length ? '<div class="row"><button class="btn danger" data-a="clearAll">Hapus semua lapisan</button></div>' : ''}`;
   } else if (t === 'ai') {
@@ -1152,7 +1236,7 @@ function renderProps() {
     const o = one, isText = o && /text/.test(o.type), isShape = o && (o.type === 'rect' || o.type === 'ellipse'), isStroke = o && (o.type === 'line' || o.type === 'path' || (isShape && !(o.fill && o.fill !== 'transparent')));
     h = `<h4>${one ? esc(o.nm || o.type) : sel.length + ' objek dipilih'}</h4>`;
     if (isText) {
-      h += `<textarea data-p="text" rows="2">${esc(o.text)}</textarea><div class="row"><span class="lbl">Huruf</span><select data-p="fontFamily">${FONTS.map(f => `<option ${f === o.fontFamily ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
+      h += `<textarea data-p="text" rows="2">${esc(o.text)}</textarea><div class="row"><span class="lbl">Huruf</span><select data-p="fontFamily">${VFONTS.map(([v, l]) => `<option value="${esc(v)}" ${v === o.fontFamily ? 'selected' : ''}>${l}</option>`).join('')}${FONTS.map(f => `<option value="${esc(f)}" ${f === o.fontFamily ? 'selected' : ''}>${f}</option>`).join('')}${[...VFONTS.map(x => x[0]), ...FONTS].includes(o.fontFamily) ? '' : `<option value="${esc(o.fontFamily)}" selected>${esc(String(o.fontFamily).split(',')[0].replace(/['"]/g, ''))}</option>`}</select></div>
       ${rng('fontSize', 'Ukuran', Math.round(o.fontSize), 8, Math.round(ED.v.w / 3))}
       <div class="row"><button class="btn ${o.fontWeight >= 700 || o.fontWeight === 'bold' ? 'on' : ''}" data-a="bold"><b>B</b></button><button class="btn ${o.fontStyle === 'italic' ? 'on' : ''}" data-a="italic"><i>I</i></button><button class="btn ${o.underline ? 'on' : ''}" data-a="underline"><u>U</u></button><button class="btn" data-a="alignL">⯇</button><button class="btn" data-a="alignC">≡</button><button class="btn" data-a="alignR">⯈</button></div>
       ${rng('strokeWidth', 'Tepi', o.strokeWidth || 0, 0, 20)}<div class="row"><span class="lbl">Warna tepi</span><button class="btn" data-a="outlineW">Putih</button><button class="btn" data-a="outlineB">Hitam</button></div>`;
@@ -1163,6 +1247,7 @@ function renderProps() {
     if (o && o.type === 'rect') h += rng('rx', 'Sudut', Math.round(o.rx || 0), 0, 200);
     if (isStroke) h += `<div class="row"><button class="btn ${o.strokeDashArray ? 'on' : ''}" data-a="dash">Putus-putus</button></div>`;
     if (o && o.type === 'image') { const rc = (o.filters || []).find(f => f.type === 'RemoveColor'); h += rng('rmbg', 'Hapus latar putih', rc ? Math.round(rc.distance * 100) : 0, 0, 60) + `<p class="hint">Untuk logo berlatar putih: geser sampai latarnya hilang.</p>`; }
+    if (ED.isVec) h += vecPanel(sel);
     h += rng('opacity', 'Transparan', Math.round((o ? o.opacity : 1) * 100), 5, 100);
     h += `<div class="row"><button class="btn" data-a="dup">Duplikat</button><button class="btn" data-a="front">Ke depan</button><button class="btn" data-a="back">Ke belakang</button><button class="btn" data-a="flipObj">Balik</button><button class="btn" data-a="lock">Kunci</button><button class="btn danger" data-a="del">Hapus</button></div>`;
   } else if (t === 'brush' || t === 'line' || t === 'arrow') {
@@ -1179,6 +1264,7 @@ function renderProps() {
 
 function propsInput(e) {
   if (e.target.dataset.pxr || e.target.dataset.pxc) { PX.input(e); return; }
+  if (vecInput(e)) return;
   const c = ED.c, el = e.target, objs = c.getActiveObjects(), o = objs[0], final = e.type === 'change';
   if (el.dataset.colorin !== undefined) { if (final) setColor(el.value); return; }
   if (el.dataset.ai) { const pg = ED.pg; if (el.dataset.ai === 'note') pg.note = el.value; else pg.marks = el.checked; clearTimeout(ED.aiT); ED.aiT = setTimeout(async () => { await savePage(pg); if (STATE.proj) { STATE.proj.dirty = true; saveProj(STATE.proj); } }, 400); return; }
@@ -1201,7 +1287,8 @@ function propsInput(e) {
 }
 async function propsClick(e) {
   const c = ED.c; if (!c) return;
-  if (await PX.click(e)) return; const objs = c.getActiveObjects(), o = objs[0];
+  if (await PX.click(e)) return;
+  if (vecClick(e)) return; const objs = c.getActiveObjects(), o = objs[0];
   const col = e.target.closest('[data-color]'); if (col) { setColor(col.dataset.color); return; }
   const tg = e.target.closest('[data-tg]'); if (tg) { ED.pg.target = tg.dataset.tg; await savePage(ED.pg); renderProps(); return; }
   const l = e.target.closest('[data-l]');
@@ -1266,6 +1353,7 @@ async function propsClick(e) {
 
 /* rotasi 90° / crop → versi baru (piksel asli tidak diubah) */
 async function geometryOp(kind, rect) {
+  if (ED.isVec) { vecOnlyRaster(); return; }
   await saveEdit(); busy('Memproses…');
   try {
     const v = ED.v, W = v.w, H = v.h; const bm = await createImageBitmap(await getBlob(v.blobId));
@@ -1332,6 +1420,7 @@ function edMoreMenu() {
       const i = pg.active; pg.versions.splice(i, 1); pg.active = Math.max(0, i - 1); DB.del('blobs', v.blobId); blobIdsOfEdit(v.edit).forEach(id => DB.del('blobs', id));
       await savePage(pg); ED.thumbDirty = true; await loadVersion(); } },
     v.origBlobId && { label: 'Kembalikan piksel asli versi ini', sub: 'Membatalkan semua edit piksel (seleksi, perbaikan, warna)', fn: async () => { ED.baseId = v.origBlobId; await PX.loadBase(v.origBlobId); applyBase(ED.base, ED); ED.c.requestRenderAll(); commit(); toast('Piksel asli dikembalikan'); } },
+    ED.isVec && { label: 'Jadikan versi gambar (raster)', sub: 'Untuk memakai alat Seleksi, Perbaiki, Hue/Levels. Versi vektor tetap ada.', fn: rasterizeVersion },
     { label: 'Simpan gambar halaman ini', fn: async () => { await saveEdit(); exportPageImage(pg); } },
     { label: 'Tempel gambar dari clipboard', fn: () => pasteButton(pastedInEditor) },
     { label: 'Simpan PDF projek', sub: 'Menimpa file PDF', fn: async () => { await saveEdit(); saveProject(STATE.proj); } }
@@ -1345,7 +1434,7 @@ function edMoreMenu() {
 const PX = (() => {
   const SEL = { objsel: ['Pilih Objek', '⬚', 'W'], quicksel: ['Seleksi Cepat', '🖌', 'W'], wand: ['Tongkat Ajaib', '🪄', 'W'], selbrush: ['Kuas Seleksi', '◍', 'L'], lasso: ['Laso', '➰', 'L'], polylasso: ['Laso Poligon', '⬠', 'L'], maglasso: ['Laso Magnet', '🧲', 'L'], crange: ['Rentang Warna', '🎯', ''] };
   const HEAL = { spotheal: ['Spot Healing', '🩹', 'J'], remove: ['Hapus (Remove)', '🧽', 'J'], healbrush: ['Healing Brush', '✚', 'J'], patch: ['Patch', '▦', 'J'] };
-  const ADJ = { huesat: ['Hue/Saturasi', '🎨', 'Ctrl+U'], levels: ['Levels', '📊', 'Ctrl+L'], adjust: ['Kecerahan & Balik', '☀', ''] };
+  const ADJ = { doccolors: ['Warna Dokumen', '🎨', ''], huesat: ['Hue/Saturasi', '🌈', 'Ctrl+U'], levels: ['Levels', '📊', 'Ctrl+L'], adjust: ['Kecerahan & Balik', '☀', ''] };
   const BRUSH = ['quicksel', 'selbrush', 'spotheal', 'remove', 'healbrush'];
   const O = { mode: 'new', tol: 32, contig: true, brush: 40, healSrc: null, setSrc: false, fuzz: 60, cr: [], crMinus: [], crInv: false, crPick: 'add' };
   let sel = null, selCanvas = null, ST = null, poly = null, grad = null, patchOff = null, cursor = null;
@@ -1869,6 +1958,111 @@ const PX = (() => {
   return { SEL, HEAL, ADJ, owns, down, move, up, props, afterProps, input, click, enter, reset, key, drawOverlay, hasSel, loadBase, drawTop, isBrushOrSel: t => owns(t) };
 })();
 
+/* =========================================================
+   EDIT VEKTOR (halaman PDF vektor): isi/garis, mm, ratakan, group, warna dokumen
+   ========================================================= */
+const MMF = 25.4 / 72;
+function vecOnlyRaster() {
+  menu('Alat ini untuk gambar (piksel)', [
+    { label: 'Jadikan versi gambar (raster)', sub: 'Versi vektor tetap disimpan; bisa kembali lewat pilihan versi', fn: rasterizeVersion },
+    { label: 'Batal' }]);
+}
+async function rasterizeVersion() {
+  await saveEdit(); busy('Mengubah jadi gambar…'); const b = await flatten(ED.v); const { w, h } = await imgSize(b); busy();
+  const n = ED.pg.versions.filter(v => v.name.startsWith('Gambar')).length + 1;
+  ED.pg.versions.push({ id: uid(), name: `Gambar ${n}`, blobId: await putBlob(b), w, h, edit: null });
+  ED.pg.active = ED.pg.versions.length - 1; await savePage(ED.pg); ED.thumbDirty = true; await loadVersion(); toast(`Versi "Gambar ${n}" dibuat. Alat piksel sekarang bisa dipakai.`);
+}
+const vsw = attr => `<div class="sw">${SW.map(c => `<button data-vf="${attr}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<button data-vf="${attr}" data-c="none" class="none" aria-label="Tanpa warna"></button><input type="color" data-vfin="${attr}" aria-label="Warna lain"></div>`;
+function vWalk(objs, fn) { objs.forEach(o => { fn(o); if (o.type === 'group' && o._objects) vWalk(o._objects, fn); }); }
+function vecPanel(sel) {
+  const a = ED.c.getActiveObject(); if (!a) return ''; const o = sel[0], b = a.getBoundingRect(true, true), mm = v => Math.round(v * MMF * 100) / 100;
+  const f = vHex(o.type === 'group' ? (o._objects.find(x => vIsCol(x.fill)) || {}).fill : o.fill), st = vHex(o.type === 'group' ? (o._objects.find(x => vIsCol(x.stroke)) || {}).stroke : o.stroke);
+  return `<hr><h4>Vektor</h4>
+    <div class="row"><span class="lbl">Isi</span><span class="hint">${f || 'tanpa isi'}</span></div>${vsw('fill')}
+    <div class="row"><span class="lbl">Garis</span><span class="hint">${st || 'tanpa garis'}</span></div>${vsw('stroke')}
+    <div class="row"><span class="lbl">Tebal garis</span><input type="number" data-vp="strokeWidth" min="0" step="0.25" value="${Math.round((o.strokeWidth || 0) * 100) / 100}" style="width:90px"> pt</div>
+    <div class="grid2"><label>X <input type="number" data-vt="x" step="0.1" value="${mm(b.left)}"></label><label>Y <input type="number" data-vt="y" step="0.1" value="${mm(b.top)}"></label><label>L <input type="number" data-vt="w" step="0.1" value="${mm(b.width)}"></label><label>T <input type="number" data-vt="h" step="0.1" value="${mm(b.height)}"></label></div>
+    <label class="chk"><input type="checkbox" data-vt="ratio" ${LS.get('vk-ratio', true) ? 'checked' : ''}> Rasio tetap (mm)</label>
+    <div class="row icons"><button class="btn" data-val="l" title="Rata kiri">⇤</button><button class="btn" data-val="ch" title="Tengah">↔</button><button class="btn" data-val="r" title="Rata kanan">⇥</button><button class="btn" data-val="t" title="Rata atas">⤒</button><button class="btn" data-val="cv" title="Tengah vertikal">↕</button><button class="btn" data-val="b" title="Rata bawah">⤓</button>${sel.length > 2 ? '<button class="btn" data-val="dh" title="Jarak sama">⋯</button><button class="btn" data-val="dv" title="Jarak sama">⋮</button>' : ''}</div>
+    <div class="row">${sel.length > 1 ? '<button class="btn" data-va="group">Group (Ctrl+G)</button>' : ''}${o.type === 'group' && sel.length === 1 ? '<button class="btn" data-va="ungroup">Ungroup</button>' : ''}<button class="btn" data-va="samefill">Pilih isi sama</button><button class="btn" data-va="samestroke">Pilih garis sama</button></div>`;
+}
+function vApply(objs, k, val) { objs.forEach(o => { if (o.type === 'group' && o._objects) { vApply(o._objects, k, val); o.dirty = true; return; } if (k === 'stroke' && val && !o.strokeWidth) o.set('strokeWidth', 1); o.set(k, val); o.dirty = true; }); }
+function vSelectBy(k, h) {
+  const out = ED.c.getObjects().filter(o => { let hit = false; vWalk([o], x => { if (vHex(x[k]) === h && (k === 'fill' || x.strokeWidth)) hit = true; }); return hit && o.selectable && o.visible !== false; });
+  ED.c.discardActiveObject(); if (out.length) ED.c.setActiveObject(out.length > 1 ? new fabric.ActiveSelection(out, { canvas: ED.c }) : out[0]); ED.c.requestRenderAll(); renderProps(); toast(`${out.length} objek dipilih`);
+}
+function vAlign(k) {
+  const c = ED.c, a = c.getActiveObject(); if (!a) return; const objs = a.type === 'activeSelection' ? a.getObjects() : [a]; const page = objs.length < 2;
+  let R; if (page) R = { l: 0, t: 0, r: ED.v.w, b: ED.v.h }; else { const bs = objs.map(o => o.getBoundingRect(true, true)); R = { l: Math.min(...bs.map(x => x.left)), t: Math.min(...bs.map(x => x.top)), r: Math.max(...bs.map(x => x.left + x.width)), b: Math.max(...bs.map(x => x.top + x.height)) }; }
+  if (a.type === 'activeSelection') c.discardActiveObject();
+  const L = objs.map(o => ({ o, b: o.getBoundingRect(true, true) }));
+  if (k === 'dh' || k === 'dv') { const H = k === 'dh'; L.sort((p, q) => H ? p.b.left - q.b.left : p.b.top - q.b.top); const tot = L.reduce((t, x) => t + (H ? x.b.width : x.b.height), 0), gap = ((H ? R.r - R.l : R.b - R.t) - tot) / Math.max(1, L.length - 1); let pos = H ? R.l : R.t; L.forEach(x => { if (H) x.o.left += pos - x.b.left; else x.o.top += pos - x.b.top; pos += (H ? x.b.width : x.b.height) + gap; x.o.setCoords(); }); }
+  else L.forEach(({ o, b }) => { if (k === 'l') o.left += R.l - b.left; if (k === 'r') o.left += R.r - (b.left + b.width); if (k === 'ch') o.left += (R.l + R.r) / 2 - (b.left + b.width / 2); if (k === 't') o.top += R.t - b.top; if (k === 'b') o.top += R.b - (b.top + b.height); if (k === 'cv') o.top += (R.t + R.b) / 2 - (b.top + b.height / 2); o.setCoords(); });
+  if (objs.length > 1) c.setActiveObject(new fabric.ActiveSelection(objs, { canvas: c }));
+  c.requestRenderAll(); commit(); renderProps(); if (page) toast('Diratakan terhadap halaman');
+}
+function vGroup() { const a = ED.c.getActiveObject(); if (!a || a.type !== 'activeSelection') { toast('Pilih 2 objek atau lebih'); return; } const g = a.toGroup(); g.nm = 'Group'; ED.c.requestRenderAll(); commit(); renderProps(); }
+function vUngroup() { const a = ED.c.getActiveObject(); if (!a || a.type !== 'group') { toast('Pilih sebuah group'); return; } a.toActiveSelection(); ED.c.requestRenderAll(); commit(); renderProps(); }
+function vecClick(e) {
+  const c = ED.c, t = e.target;
+  const f = t.closest('[data-vf]'); if (f) { const v = f.dataset.c === 'none' ? null : f.dataset.c; vApply(c.getActiveObjects(), f.dataset.vf, v); c.requestRenderAll(); commit(); renderProps(); return true; }
+  const al = t.closest('[data-val]'); if (al) { vAlign(al.dataset.val); return true; }
+  const va = t.closest('[data-va]'); if (va) { const k = va.dataset.va, o = c.getActiveObjects()[0];
+    if (k === 'group') vGroup(); if (k === 'ungroup') vUngroup();
+    if (k === 'samefill') { const h = o && vHex(o.fill); h ? vSelectBy('fill', h) : toast('Objek ini tanpa isi'); }
+    if (k === 'samestroke') { const h = o && vHex(o.stroke); h ? vSelectBy('stroke', h) : toast('Objek ini tanpa garis'); }
+    return true; }
+  const dc = t.closest('[data-dc]'); if (dc && dc.dataset.dc === 'sel') { vSelectAny(dc.dataset.h); return true; }
+  return false;
+}
+function vSelectAny(h) {
+  const out = ED.c.getObjects().filter(o => { let hit = false; vWalk([o], x => { if (vHex(x.fill) === h || (vHex(x.stroke) === h && x.strokeWidth)) hit = true; }); return hit && o.selectable && o.visible !== false; });
+  setTool('select'); ED.c.discardActiveObject(); if (out.length) ED.c.setActiveObject(out.length > 1 ? new fabric.ActiveSelection(out, { canvas: ED.c }) : out[0]); ED.c.requestRenderAll(); renderProps(); toast(`${out.length} objek berwarna ${h}`);
+}
+function vecInput(e) {
+  const c = ED.c, t = e.target, fin = e.type === 'change';
+  if (t.dataset.vfin) { if (fin) { vApply(c.getActiveObjects(), t.dataset.vfin, t.value); c.requestRenderAll(); commit(); renderProps(); } return true; }
+  if (t.dataset.vp) { const v = parseFloat(t.value); if (isNaN(v)) return true; vApply(c.getActiveObjects(), t.dataset.vp, v); c.requestRenderAll(); if (fin) commit(); return true; }
+  if (t.dataset.vt) { const k = t.dataset.vt; if (k === 'ratio') { LS.set('vk-ratio', t.checked); return true; } if (!fin) return true;
+    const a = c.getActiveObject(), v = parseFloat(t.value); if (!a || isNaN(v)) return true; const b = a.getBoundingRect(true, true), pt = v / MMF;
+    if (k === 'x') a.left += pt - b.left; if (k === 'y') a.top += pt - b.top;
+    if (k === 'w' || k === 'h') { const lock = LS.get('vk-ratio', true), fct = k === 'w' ? pt / b.width : pt / b.height; if (!isFinite(fct) || fct <= 0) return true; if (k === 'w' || lock) a.scaleX *= fct; if (k === 'h' || lock) a.scaleY *= fct; const nb = a.getBoundingRect(true, true); a.left += b.left - nb.left; a.top += b.top - nb.top; }
+    a.setCoords(); c.requestRenderAll(); commit(); renderProps(); return true; }
+  if (t.dataset.dc === 're') { if (fin) docRecolor(t.dataset.h, t.value.toLowerCase(), !!($('#rcAll') || {}).checked); return true; }
+  if (t.id === 'rcAll') { LS.set('vk-rcall', t.checked); return true; }
+  return false;
+}
+function docColors() {
+  const m = new Map(); vWalk(ED.c.getObjects(), o => { if (o.type === 'group' || o.ghost) return; [['fill', o.fill], ['stroke', o.stroke]].forEach(([k, v]) => { const h = vHex(v); if (!h || (k === 'stroke' && !o.strokeWidth)) return; const e = m.get(h) || { hex: h, fill: 0, stroke: 0 }; e[k]++; m.set(h, e); }); });
+  return [...m.values()].sort((a, b) => (b.fill + b.stroke) - (a.fill + a.stroke));
+}
+function docColorsHTML() {
+  const cols = docColors();
+  return `<h4>Warna dokumen (${cols.length})</h4><p class="hint">▣ memilih semua objek berwarna itu. "Ganti" mengubah warna itu sekaligus, cocok untuk membuat varian warna seragam.</p><label class="chk"><input type="checkbox" id="rcAll" ${LS.get('vk-rcall', false) ? 'checked' : ''}> Berlaku di semua halaman projek</label>` +
+    (cols.length ? cols.map(c => `<div class="doccol"><i style="background:${c.hex}"></i><b>${c.hex}</b><small>${c.fill ? c.fill + ' isi' : ''}${c.fill && c.stroke ? ' · ' : ''}${c.stroke ? c.stroke + ' garis' : ''}</small><button class="btn" data-dc="sel" data-h="${c.hex}">▣</button><label class="btn">Ganti<input type="color" data-dc="re" data-h="${c.hex}" value="${c.hex}" hidden></label></div>`).join('') : '<p class="hint">Belum ada objek berwarna di halaman ini.</p>');
+}
+function recolorJSON(objs, from, to) { let n = 0; (objs || []).forEach(o => { if (vHex(o.fill) === from) { o.fill = to; n++; } if (vHex(o.stroke) === from) { o.stroke = to; n++; } if (o.objects) n += recolorJSON(o.objects, from, to); }); return n; }
+async function docRecolor(from, to, all) {
+  const c = ED.c; vWalk(c.getObjects(), x => { if (vHex(x.fill) === from) x.set('fill', to); if (vHex(x.stroke) === from) x.set('stroke', to); x.dirty = true; }); c.requestRenderAll(); commit();
+  let pages = 0;
+  if (all && STATE.proj) { await saveEdit(); for (const pg of await getPages(STATE.proj)) { if (pg.id === ED.pg.id) continue; const v = curV(pg); if (!v.edit || !v.edit.objects) continue; if (recolorJSON(v.edit.objects, from, to)) { pages++; await savePage(pg); await refreshThumb(pg); } } }
+  toast(`Warna ${from} → ${to}${pages ? ` (juga di ${pages} halaman lain)` : ''}`); renderProps();
+}
+let VCLIP = null;
+function vecKey(e) {
+  const c = ED.c, k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, a = c.getActiveObject();
+  if (ctrl && k === 'g') { e.shiftKey ? vUngroup() : vGroup(); return true; }
+  if (ctrl && k === 'a') { c.discardActiveObject(); const objs = c.getObjects().filter(o => o.selectable && !o.ghost && o.visible !== false); if (objs.length) c.setActiveObject(objs.length > 1 ? new fabric.ActiveSelection(objs, { canvas: c }) : objs[0]); c.requestRenderAll(); renderProps(); return true; }
+  if (ctrl && k === 'c' && a) { Promise.all(c.getActiveObjects().map(o => new Promise(r => o.clone(x => r(x), PROPS)))).then(l => { VCLIP = l; toast(`${l.length} objek disalin`); }); return true; }
+  if (ctrl && k === 'v' && VCLIP) { Promise.all(VCLIP.map(o => new Promise(r => o.clone(x => r(x), PROPS)))).then(l => { c.discardActiveObject(); ED.loading = true; l.forEach(o => { o.set({ left: o.left + 10, top: o.top + 10 }); c.add(o); o.setCoords(); }); ED.loading = false; commit(); c.setActiveObject(l.length > 1 ? new fabric.ActiveSelection(l, { canvas: c }) : l[0]); c.requestRenderAll(); }); return true; }
+  if (!ctrl && a && k.startsWith('arrow')) { const st = e.shiftKey ? 10 : 1; a.set({ left: a.left + (k === 'arrowleft' ? -st : k === 'arrowright' ? st : 0), top: a.top + (k === 'arrowup' ? -st : k === 'arrowdown' ? st : 0) }); a.setCoords(); c.requestRenderAll(); commit(); return true; }
+  if (ctrl && (k === ']' || e.code === 'BracketRight') && a) { c.getActiveObjects().forEach(o => e.shiftKey ? c.bringToFront(o) : c.bringForward(o)); commit(); return true; }
+  if (ctrl && (k === '[' || e.code === 'BracketLeft') && a) { c.getActiveObjects().forEach(o => e.shiftKey ? c.sendToBack(o) : c.sendBackwards(o)); commit(); return true; }
+  if (k === 'escape') { c.discardActiveObject(); c.requestRenderAll(); return true; }
+  return false;
+}
+
 /* pinch-zoom dua jari */
 function bindStage() {
   const st = $('#stage');
@@ -1936,7 +2130,7 @@ function bindUI() {
     if ($('#editor').hidden || !ED.c || e.target.closest('input,textarea,select')) return;
     const a = ED.c.getActiveObject(); if (a && a.isEditing) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) spacePan(true); return; }
-    if (PX.key(e)) { e.preventDefault(); return; }
+    if (ED.isVec ? vecKey(e) : PX.key(e)) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && a) { e.preventDefault(); ED.c.getActiveObjects().forEach(x => ED.c.remove(x)); ED.c.discardActiveObject(); ED.c.requestRenderAll(); }

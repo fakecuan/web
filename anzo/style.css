@@ -194,3 +194,16 @@ form.f{display:grid;gap:10px}
   .gd .gd-tools{grid-template-columns:auto minmax(0,1fr);align-items:center}
   .gd .crumbs,.gd .gd-acct{grid-column:1/-1}
 }
+
+/* edit vektor */
+.props .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+.props .grid2 label{display:flex;align-items:center;gap:6px;color:#b8bbc1;font-size:13px}
+.props .grid2 input,.props input[type=number]{width:100%;padding:6px 8px;font-size:15px;background:#1d1f22;color:#fff;border:1px solid #45484e;border-radius:8px}
+.props hr{border:0;border-top:1px solid #3a3d42;margin:10px 0}
+.props .icons .btn{min-width:42px;padding:6px 8px}
+.props .sw .none{background:linear-gradient(135deg,#fff 45%,#d71920 45%,#d71920 55%,#fff 55%)!important}
+.doccol{display:flex;align-items:center;gap:8px;padding:4px;border-radius:8px;background:#1d1f22;margin:4px 0}
+.doccol i{width:28px;height:28px;border-radius:6px;border:1px solid #555;flex:none}
+.doccol b{flex:1;font:600 13px ui-monospace,monospace}
+.doccol small{color:#9a9da3}
+.doccol .btn{min-height:34px;padding:4px 10px}

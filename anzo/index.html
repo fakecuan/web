@@ -7,7 +7,7 @@
 <title>ANZO Studio Revisi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&family=Inter:wght@400;600;700&family=Montserrat:wght@400;700;800&family=Poppins:wght@400;600;700&family=Oswald:wght@400;600&family=Bebas+Neue&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&family=Inter:wght@400;600;700&family=Montserrat:wght@400;700;800&family=Poppins:wght@400;600;700&family=Oswald:wght@400;600&family=Bebas+Neue&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&family=Arimo:ital,wght@0,400;0,700;1,400;1,700&family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Tinos:ital,wght@0,400;0,700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -40,7 +40,6 @@
       <button class="btn pri big" id="openPdfBtn">＋ Buka PDF</button>
       <button class="btn" id="openDriveBtn">☁ Google Drive</button>
       <button class="btn" id="newBlankBtn">Projek dari gambar</button>
-      <a class="btn dk" href="vektor.html" id="vektorBtn">✏ ANZO Vektor (edit PDF Illustrator)</a>
     </div>
     <p class="note">Setiap file PDF jadi satu projek, semua halamannya ikut masuk. <b>Simpan</b> akan menimpa file PDF tersebut (kalau browser mengizinkan), atau mengunduh PDF baru dengan nama yang sama.</p>
     <div id="projList" class="proj-list"></div>
@@ -134,6 +133,8 @@
 <script src="lib/fabric.min.js"></script>
 <script src="lib/pdf-lib.min.js"></script>
 <script src="lib/pdf.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/svg2pdf.umd.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
