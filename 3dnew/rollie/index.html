@@ -202,7 +202,7 @@ async function boot() {
   const [wasm, m, bin] = await Promise.all([
     Module().then((w) => { w.setup(); return w; }),
     fetch("skate-v3.json").then((r) => r.json()),
-    fetch("skate-mesh-v3.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
+    fetch("skate-mesh-v4.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
   ]);
   meta = m; core = makeCore(wasm, meta, bin); W = wasm;
   const add = (key, mat) => { const r = core.rawMesh(key); root.add(new THREE.Mesh(geo(r.v, r.f), mat)); };
