@@ -9,7 +9,13 @@ const H = '<?xml version="1.0" encoding="UTF-8"?>';
 
 function settings(colors) {
   const d = JSON.parse(JSON.stringify(B3_TPL)), K = colors.length;
-  for (const k in d) { const v = d[k]; if (Array.isArray(v) && v.length === 3) d[k] = Array.from({ length: K }, (_, i) => v[Math.min(i, 2)]); }
+  // Template berasal dari proyek 3 filamen: sesuaikan semua daftar per-filamen ke K filamen
+  for (const k in d) {
+    const v = d[k]; if (!Array.isArray(v)) continue;
+    if ((k === 'inherits_group' || k === 'different_settings_to_system') && v.length === 5) d[k] = [v[0], ...Array.from({ length: K }, (_, i) => v[1 + Math.min(i, 2)]), v[4]];
+    else if (v.length === 3) d[k] = Array.from({ length: K }, (_, i) => v[Math.min(i, 2)]);
+    else if (k.startsWith('filament_') && v.length > 3 && v.length % 3 === 0) { const m = v.length / 3; d[k] = Array.from({ length: K }, (_, i) => v.slice(Math.min(i, 2) * m, Math.min(i, 2) * m + m)).flat(); }
+  }
   d.filament_colour = colors.slice();
   d.filament_map = Array(K).fill('1');
   d.flush_volumes_matrix = Array.from({ length: K * K }, (_, i) => (i % K === ((i / K) | 0)) ? '0' : '280');
