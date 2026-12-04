@@ -355,7 +355,7 @@ const rollieInfo=o=>{const t=String(o.size_details||'');const nm=(t.match(/Nama 
   return {nama:nm.trim().slice(0,6).toUpperCase(),warna:w.trim(),kaki:k?(k.toLowerCase()==='kiri'?['L']:['R']):['R','L'],qty:qtyOf(o),parts:rollieParts(o)}};
 let rollieFrameP=null;
 function rollieEngine(){if(rollieFrameP)return rollieFrameP;
-  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261203b';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
+  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261204a';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
     let n=0;const t=setInterval(()=>{n++;try{const rc=f.contentWindow.rollieCharm;if(rc&&rc.ready&&rc.ready()){clearInterval(t);ok(rc)}}catch(e){}if(n>240){clearInterval(t);rollieFrameP=null;f.remove();no(new Error('model Rollie gagal dimuat'))}},500)});
   return rollieFrameP}
 function openRolliePlate(){
@@ -453,7 +453,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>keys.includes(dlKey(o));const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.03-4';
+<script>const APP_VER='2026.12.04-1';
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';
