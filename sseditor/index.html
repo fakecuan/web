@@ -320,7 +320,7 @@ body.fsmode #fsw{padding-left:0!important}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-11-30 r79</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-04 r81</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -712,6 +712,7 @@ function cloGfxRefs(pac){const out=[];const go=(m,gfx)=>{if(!m||!m.e)return;for(
 function writeZprj(st,panels,design,gfxOps){BAKEPOS={};BAKESTYLE={};
   const GREF0=cloGfxRefs(st.pac),GHAVE0=new Set(GREF0.filter(n=>st.zf[n]));
   const pac=clone(st.pac);let nextId=maxId(pac)+1;const nid=()=>nextId++;
+  const OLDSKN=[];{const glx=pac.get('mapPatternEditor').get('listMVGraphic');if(glx)glx.all().forEach(g=>{if(!isSKN(g.get('mapElement').get('qsName')))return;const ol=g.get('listOverlayFabricShape2D');if(ol)ol.all().forEach(x=>OLDSKN.push(x.get('mapElement').get('uiID')))})}
   const pl=pac.get('mapPatternEditor').get('mapPatternList').get('listPattern');
   const fabs=pac.get('listFabric');
   const cwRoot=pac.get('mapColorWay'),nc=cwRoot&&cwRoot.get('mapNewColorway'),cw=nc&&nc.get('listColorway').at(0);
@@ -744,7 +745,8 @@ function writeZprj(st,panels,design,gfxOps){BAKEPOS={};BAKESTYLE={};
     if(chipA){const l=chipA.get('listFabricToStyleChip');if(l&&l.length){const x=clone(l.at(0));x.set('uiStyleID',fid);x.set('uiStyleChipID',chipId);l.push(x)}}
     newFiles[pn.file]=pn.data});
   if(gfxOps)applyGfxOps(pac,gfxOps);
-  if(gMode&&gfxOps)purgeSKN(pac,gfxOps.filter(o=>!o.visible).map(o=>o.uid));
+  /* r81: semua grafik SKN lama (dari simpanan sebelumnya, dicatat sebelum grafik baru ditambah) dibuang, kecuali yang masih dipakai apa adanya */
+  if(gMode){const keep={};(gfxOps||[]).forEach(o=>{if(o.visible)keep[o.uid]=1});purgeSKN(pac,OLDSKN.filter(u=>!keep[u]))}
   // rebuild zpac
   const zf={...st.zf};
   if(gMode||canBakeGraphics(pac)){const ref=referencedFiles(pac);Object.keys(zf).forEach(n=>{if(/^SKN_.*\.(png|jpe?g)$/i.test(n)&&!ref[n]&&!newFiles[n])delete zf[n]})}try{stripFabricTex(pac,zf)}catch(e){console.warn('strip tekstur',e)}try{dedupeFiles(pac,zf)}catch(e){console.warn('dedupe',e)}zf[st.pn]=serMap(pac);Object.assign(zf,newFiles);if(design)design.pacSig=sig(zf[st.pn]);
@@ -1369,25 +1371,25 @@ async function panelPieces(p,SH){const live=liveSplit(p),pt=ZP.patterns[p.d.zp],
   if(!darkBase&&(pt.fabColor==null||String(p.base).toLowerCase()!==String(pt.fabColor).toLowerCase())){const col=String(p.base).toLowerCase();
     const sp=await sharedPiece(SH,'col:'+col,()=>{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.fillStyle=p.base;x.fillRect(0,0,16,16);return pngOf(c)},'SKN Warna '+col);
     out.push({...sp,w:W,h:H,Mo:cropMo(pt,W,H,1,0,0,W,H),name:'Warna dasar'})}
-  /* r76: semua lapisan satu bagian digabung jadi SATU gambar (komposit seluruh bagian) */
-  if(baked.length){const art=await panelArtwork(p);if(art)out.push({...art,name:'Gambar 1'})}
-  for(const[L,i]of []){if(!ready(L))continue;
+  /* r81: setiap gambar/logo/teks kembali jadi grafik CLO sendiri (bisa diubah terpisah di CLO PC); dobel sudah diatasi di r77 */
+  for(const[L,i]of baked){if(!ready(L))continue;
     /* gambar biasa (tidak diulang): pakai gambar aslinya + posisi/putar/balik lewat matriks grafik */
     if(L.t!='txt'&&!L.rep&&L.img){const im=L.img,IW=im.naturalWidth||im.width,IH=im.naturalHeight||im.height;if(!IW||!IH)continue;
       const Lf=fullLayerMat(L,W,H,IW,IH),w=IW*Math.hypot(Lf[0],Lf[1]),h=IH*Math.hypot(Lf[2],Lf[3]),Q=[IW/w,0,0,-IH/h,IW/2,IH/2],M=mm(minv(patG0(pt,W,H)),mm(Lf,Q));
       const key=imgKey(L),en=(typeof LIB!='undefined'&&L.lk)?LIB.findIndex(x=>x.k==L.lk):-1;
-      const sp=await sharedPiece(SH,key,()=>{let s=Math.min(1,2048/Math.max(IW,IH));const mx=typeof optMaxPx=='function'?optMaxPx(key,Math.max(w,h)):0;if(mx)s=Math.min(s,mx/Math.max(IW,IH));
+      const sp=await sharedPiece(SH,key,()=>{let s=Math.min(1,8192/Math.max(IW,IH));const mx=typeof optMaxPx=='function'?optMaxPx(key,Math.max(w,h)):0;if(mx)s=Math.min(s,mx/Math.max(IW,IH));
         if(s>=1&&typeof optSrcJpeg=='function'){const jb=optSrcJpeg(L.src);if(jb)return{data:jb,ext:'jpg'}}
         const c=document.createElement('canvas');c.width=Math.max(1,Math.round(IW*s));c.height=Math.max(1,Math.round(IH*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return typeof encOpt=='function'?encOpt(c):pngOf(c)},'SKN '+(en>=0?'Library '+(en+1):(L.name||'Gambar')));
       out.push({...sp,w,h,Mo:[M[0],M[1],0,M[2],M[3],0,M[4],M[5],1],name:L.name||('Gambar '+(i+1))});continue}
     /* cari batas isi lapisan (resolusi rendah) */
-    const s0=Math.min(1.5,600/Math.max(W,H)),a=document.createElement('canvas');a.width=Math.ceil(W*s0);a.height=Math.ceil(H*s0);const ax=a.getContext('2d',{willReadFrequently:true});drawLayer(ax,L,a.width,a.height);
+    /* r81: area dicari sampai 30 mm di luar pola (motif ulang/teks tidak terpotong saat offset pola) */
+    const BL=30,s0=Math.min(1.5,600/Math.max(W+2*BL,H+2*BL)),a=document.createElement('canvas');a.width=Math.ceil((W+2*BL)*s0);a.height=Math.ceil((H+2*BL)*s0);const ax=a.getContext('2d',{willReadFrequently:true});ax.translate(BL*s0,BL*s0);drawLayer(ax,L,W*s0,H*s0,BL*s0);ax.setTransform(1,0,0,1,0,0);
     const d=ax.getImageData(0,0,a.width,a.height).data;let x0=a.width,y0=a.height,x1=-1,y1=-1;for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++)if(d[(y*a.width+x)*4+3]>2){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
     if(x1<0)continue;x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);x1=Math.min(a.width,x1+2);y1=Math.min(a.height,y1+2);
-    const mx0=x0/s0,my0=y0/s0,mw=(x1-x0)/s0,mh=(y1-y0)/s0;
+    const mx0=x0/s0-BL,my0=y0/s0-BL,mw=(x1-x0)/s0,mh=(y1-y0)/s0;
     /* gambar ulang hanya area itu dengan resolusi tinggi */
     const ppm=Math.min(10,2048/Math.max(mw,mh),(typeof OPT!='undefined'&&OPT.dpi)?OPT.dpi/25.4:99),cw=Math.max(2,Math.round(mw*ppm)),ch=Math.max(2,Math.round(mh*ppm));const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');
-    x.translate(-mx0*ppm,-my0*ppm);drawLayer(x,L,W*ppm,H*ppm);
+    x.translate(-mx0*ppm,-my0*ppm);drawLayer(x,L,W*ppm,H*ppm,BL*ppm);
     const nm=L.t=='txt'?'Teks '+String(L.txt||'').slice(0,20):(L.name||('Gambar '+(i+1)));
     const enc=typeof encOpt=='function'?await encOpt(c):{data:await pngOf(c),ext:'png'};out.push({data:enc.data||enc,ext:enc.ext||'png',w:cw/ppm,h:ch/ppm,Mo:cropMo(pt,W,H,ppm,mx0*ppm,my0*ppm,cw,ch),name:nm,key:null});await tick()}
   const n=out.length;out.forEach((o,k)=>o.z=+(0.01+0.08*(n>1?k/(n-1):0)).toFixed(4));return out}
