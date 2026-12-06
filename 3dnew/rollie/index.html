@@ -305,27 +305,6 @@ const partHex = (id, parts) => {
   const q = PALETTE.find((p) => p[0].toLowerCase() === String(v).trim().toLowerCase());
   return q ? q[1] : sel[id];
 };
-// Velg dicetak terpisah dari ban dengan brim cincin luar (celah 0,15 mm, lebar 5 mm, tebal 0,4 mm)
-// supaya menempel di bed dan brim mudah diputar lepas tanpa mencongkel sela jari-jari velg.
-let velgBrimMesh = null;
-function velgWithBrim(core) {
-  if (velgBrimMesh) return velgBrimMesh;
-  const r = core.rawMesh("Velg"); const v = r.v, f = r.f;
-  let R = 0; for (let i = 0; i < v.length; i += 3) R = Math.max(R, Math.hypot(v[i], v[i + 1]));
-  const N = 128, r0 = R + 0.15, r1 = r0 + 5, H = 0.4, nv = v.length / 3;
-  const bv = [], bf = [];
-  for (let i = 0; i < N; i++) { const a = 2 * Math.PI * i / N, c = Math.cos(a), s = Math.sin(a); bv.push(r0 * c, r0 * s, 0, r1 * c, r1 * s, 0, r0 * c, r0 * s, H, r1 * c, r1 * s, H); }
-  for (let i = 0; i < N; i++) {
-    const a = nv + i * 4, b = nv + ((i + 1) % N) * 4; // 0 dalam-bawah, 1 luar-bawah, 2 dalam-atas, 3 luar-atas
-    bf.push(a, b + 1, a + 1, a, b, b + 1); // bawah
-    bf.push(a + 2, a + 3, b + 3, a + 2, b + 3, b + 2); // atas
-    bf.push(a + 1, b + 1, b + 3, a + 1, b + 3, a + 3); // luar
-    bf.push(a, a + 2, b + 2, a, b + 2, b); // dalam
-  }
-  const V = new Float32Array(v.length + bv.length); V.set(v); V.set(bv, v.length);
-  const F = new Uint32Array(f.length + bf.length); F.set(f); F.set(bf, f.length);
-  return (velgBrimMesh = { v: V, f: F });
-}
 async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE, parts = null } = {}) {
   if (!core) throw new Error("Model belum siap");
   const nm = String(nama || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6);
@@ -348,7 +327,7 @@ async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE, parts 
   }
   items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
   for (let i = 0; i < 4; i++) {
-    items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: velgWithBrim(core), x: 20 + i * 31, y: 55 });
+    items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 55 });
     items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
   }
   const blob = await core.build3MF(items);
@@ -407,7 +386,7 @@ async function buildPartsSet(ice = false, parts = null) {
   } else {
     items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
     for (let i = 0; i < 4; i++) {
-      items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: velgWithBrim(core), x: 20 + i * 31, y: 55 });
+      items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 55 });
       items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
     }
   }
