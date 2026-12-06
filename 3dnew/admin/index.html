@@ -39,7 +39,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 </style>
 </head>
 <body>
-<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.06-2</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
+<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.06-3</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
 <section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
@@ -422,11 +422,22 @@ function openMergePending(pred,title){
     b.disabled=false}}
 
 /* ---------- unduh Rollie pending: semua sepatu + 1 set frame/roda/baut ---------- */
-function openRolliePending(pred,title){
+// Rollie Charm dipecah per warna sepatu: pesanan berisi beberapa warna muncul di tiap kelompok warnanya.
+// o.rc_done menyimpan warna yang sudah diunduh (+ '__set' bila set part pesanan itu sudah ikut dicetak).
+const rcNorm=w=>String(w||'').trim().toLowerCase()||'merah';
+const rcCap=w=>w.charAt(0).toUpperCase()+w.slice(1);
+const rcDone=o=>Array.isArray(o.rc_done)?o.rc_done:[];
+const rcCols=o=>[...new Set(rollieShoes(o).map(s=>rcNorm(s.warna)))];
+const rcTodo=o=>{const d=rcDone(o);return rcCols(o).filter(w=>!d.includes(w))};
+const dlKeys=o=>{if(!isCharm(o))return [dlKey(o)];const k=prodName(o.product),t=rcTodo(o);return (t.length?t:rcCols(o)).map(w=>k+' · '+rcCap(w))};
+function openRolliePending(pred,title,colSet){
   if(typeof pred!=='function')pred=o=>/ROLLIE/i.test(o.product||'');
   const isIce=o=>/ROLLIE[_ -]?ICE/i.test(o.product||'');
   const L=orders.filter(o=>o.status==='Pending'&&pred(o));
-  const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rq="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+(isIce(o)?'Ice':'Charm')+'</span><br><span class="sub">'+rollieDesc(r)+'</span></span></label>'};
+  const part=o=>colSet&&isCharm(o)?rcTodo(o).filter(w=>colSet.has(w)):null;
+  const shoesOf=o=>{const r=rollieInfo(o),c=part(o);return c?r.list.filter(s=>c.includes(rcNorm(s.warna))):r.list};
+  const splitNote=o=>{const c=part(o);if(!c)return '';const rest=rcTodo(o).filter(w=>!c.includes(w));if(!rest.length&&!rcDone(o).length)return '';return '<br><span class="sub">Diunduh sekarang: <b>'+esc(c.map(rcCap).join(', '))+'</b> ('+shoesOf(o).length+' sepatu)'+(rest.length?' · menyusul: '+esc(rest.map(rcCap).join(', ')):' · warna terakhir')+(rcDone(o).includes('__set')?' · set part sudah dicetak':'')+'</span>'};
+  const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rq="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+(isIce(o)?'Ice':'Charm')+'</span><br><span class="sub">'+rollieDesc(r)+'</span>'+splitNote(o)+'</span></label>'};
   $('dialog').innerHTML='<h2 style="margin:0 0 4px">⬇️ Pending · '+esc(title||'Rollie')+'</h2><div class="sub">Satu file 3MF: <b>semua sepatu</b> pesanan Pending (nama &amp; warna masing-masing) disusun di plate sepatu, lalu <b>satu set saja</b> '+(L.some(isIce)&&!L.some(o=>!isIce(o))?'frame es + blade':'frame kanan-kiri, 4 roda, 4 velg, dan 4 baut')+' di plate sendiri.</div>'
    +'<div style="margin:14px 0">'+(L.length?L.map(row).join(''):'<div class="empty">Tidak ada pesanan Rollie berstatus Pending.</div>')+'</div>'
    +'<p class="sub" id="rqMsg"></p><div class="row" style="justify-content:flex-end"><button id="rqCancel" class="btn light">Tutup</button><button id="rqGo" class="btn acc"'+(L.length?'':' disabled')+'>Unduh 3MF</button></div>';
@@ -434,25 +445,30 @@ function openRolliePending(pred,title){
   $('rqCancel').onclick=()=>$('modal').classList.add('hidden');
   $('rqGo').onclick=async()=>{const ids=[...$('dialog').querySelectorAll('[data-rq]:checked')].map(x=>x.dataset.rq);if(!ids.length){$('rqMsg').textContent='Pilih minimal satu pesanan.';return}
     const sel=ids.map(id=>orders.find(x=>x.id===id)).filter(Boolean);const list=[];
-    sel.forEach(o=>rollieInfo(o).list.forEach(s=>list.push({nama:s.nama,warna:s.warna,kaki:s.kaki,label:'#'+o.order_number+s.tag})));
+    sel.forEach(o=>shoesOf(o).forEach(s=>list.push({nama:s.nama,warna:s.warna,kaki:s.kaki,label:'#'+o.order_number+s.tag})));
     const b=$('rqGo');b.disabled=true;$('rqMsg').textContent='Memuat model Rollie… (bisa 10–30 detik)';
     try{const rc=await rollieEngine();$('rqMsg').textContent='Menyusun '+list.length+' sepatu…';await new Promise(r=>setTimeout(r,30));
       const shoes=await rc.buildShoePlate(list);const src=shoes.map((f,i)=>({blob:f.blob,plateName:'Sepatu'+(shoes.length>1?' '+(i+1):'')+' ('+f.count+')'}));
-      const combos=new Map();sel.filter(o=>!isIce(o)).forEach(o=>{const p=rollieParts(o),k=p.wheel+'|'+p.velg+'|'+p.frame;if(!combos.has(k))combos.set(k,p)});
+      const combos=new Map();sel.filter(o=>!isIce(o)&&!rcDone(o).includes('__set')).forEach(o=>{const p=rollieParts(o),k=p.wheel+'|'+p.velg+'|'+p.frame;if(!combos.has(k))combos.set(k,p)});
       for(const p of combos.values()){const s=await rc.buildPartsSet(false,p);if(s.frames<2)throw new Error('Frame Rollie hanya '+s.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:s.blob,plateName:'Set frame ('+p.frame.toLowerCase()+'), roda ('+p.wheel.toLowerCase()+'), velg ('+p.velg.toLowerCase()+'), baut'})}
       if(sel.some(isIce)){const s=await rc.buildPartsSet(true);src.push({blob:s.blob,plateName:'Set frame es & blade'})}
       const r=await merge3mf(src,(i,n)=>{$('rqMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=sel.map(o=>o.order_number).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
-      const pre=title?String(title).toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,''):sel.every(isIce)?'ROLLIE-ICE':sel.some(isIce)?'ROLLIE':'ROLLIE-CHARM';const m=await saveFile(r.blob,pre+'_PENDING_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+list.length+'-sepatu.3mf');const nP=await markProduksi(sel.map(o=>o.id));
-      $('rqMsg').textContent='Selesai: '+list.length+' sepatu + set part, '+r.plates+' plate. '+m+(nP?' 🏭 '+nP+' pesanan diubah ke Produksi.':'')+(r.skipped.length?' ⚠️ Dilewati: '+r.skipped.join('; '):'')}
+      const pre=title?String(title).toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,''):sel.every(isIce)?'ROLLIE-ICE':sel.some(isIce)?'ROLLIE':'ROLLIE-CHARM';const m=await saveFile(r.blob,pre+'_PENDING_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+list.length+'-sepatu.3mf');const full=[],partial=[];
+      for(const o of sel){const c=part(o);if(!c){full.push(o.id);continue}
+        const nd=[...new Set([...rcDone(o),...c,'__set'])];if(!rcCols(o).some(w=>!nd.includes(w))){full.push(o.id);continue}
+        const data={...o,rc_done:nd};delete data.id;delete data.created_at;delete data.order_number;delete data.images;delete data.status;
+        try{await store.save(o.id,o.status,data);o.rc_done=nd;partial.push(o.order_number)}catch(e){}}
+      const nP=await markProduksi(full);
+      $('rqMsg').textContent='Selesai: '+list.length+' sepatu + set part, '+r.plates+' plate. '+m+(nP?' 🏭 '+nP+' pesanan diubah ke Produksi.':'')+(partial.length?' ⏳ #'+partial.join(', #')+' masih ada warna lain, tetap Pending.':'')+(r.skipped.length?' ⚠️ Dilewati: '+r.skipped.join('; '):'')}
     catch(err){$('rqMsg').textContent='Gagal: '+(err.message||err)}b.disabled=false}}
 const isCharm=o=>/ROLLIE/i.test(o.product||'')&&!/ROLLIE[_ -]?ICE/i.test(o.product||'');
 const baseColor=o=>{const t=String(o.size_details||'');for(const re of [/^\s*Base\s*:\s*([^\n]+)/im,/^\s*Body\s*:\s*([^\n]+)/im,/^\s*Warna dasar\s*:\s*([^\n]+)/im,/^\s*Warna\s*:\s*([^\n]+)/im]){const m=t.match(re);if(m){const v=m[1].replace(/\(.*?\)|#[0-9a-f]{3,8}/gi,'').trim();if(v)return v.charAt(0).toUpperCase()+v.slice(1)}}return ''};
-const dlKey=o=>{const k=prodName(o.product);if(/ROLLIE[_ -]?ICE/i.test(o.product||'')||(!isCharm(o)&&/ROLLIE/i.test(o.product||'')))return k;if(!isCharm(o)){const b=baseColor(o);return b?k+' · '+b:k}const ws=[...new Set(rollieShoes(o).map(s=>String(s.warna||'').trim().toLowerCase()))];if(ws.length>1)return k+' · Campur';const w=ws[0]||'';return k+' · '+(w?w.charAt(0).toUpperCase()+w.slice(1):'Merah')};
+const dlKey=o=>{const k=prodName(o.product);if(/ROLLIE[_ -]?ICE/i.test(o.product||'')||(!isCharm(o)&&/ROLLIE/i.test(o.product||'')))return k;if(!isCharm(o)){const b=baseColor(o);return b?k+' · '+b:k}return dlKeys(o)[0]};
 const isRollieKey=k=>/ROLLIE/i.test(k);
 function dlChecked(){return [...$('dlList').querySelectorAll('input:checked')].map(x=>x.value)}
 function fillDlProd(){const box=$('dlList');if(!box)return;const prev=new Set(dlChecked()),m=new Map();
-  orders.forEach(o=>{const k=dlKey(o);if(!m.has(k))m.set(k,0);if(o.status==='Pending')m.set(k,m.get(k)+1)});
+  orders.forEach(o=>dlKeys(o).forEach(k=>{if(!m.has(k))m.set(k,0);if(o.status==='Pending')m.set(k,m.get(k)+1)}));
   const keys=[...m.keys()].filter(k=>m.get(k)>0).sort((a,b)=>a.localeCompare(b));
   box.innerHTML=keys.map(k=>'<label style="display:flex;gap:10px;align-items:center;min-height:40px;padding:4px 8px;border-radius:8px;cursor:pointer"><input type="checkbox" value="'+esc(k)+'"'+(prev.has(k)?' checked':'')+' style="width:20px;height:20px;flex:none"><span>'+esc(k)+' ('+m.get(k)+' pending)</span></label>').join('')||'<div class="sub" style="padding:8px">Tidak ada pesanan pending.</div>';
   dlUpdateSum()}
@@ -461,10 +477,10 @@ $('dlList').addEventListener('change',e=>{const c=dlChecked();
   if(c.some(isRollieKey)&&c.some(k=>!isRollieKey(k))){e.target.checked=false;toast('Rollie dan produk lain tidak bisa diunduh bersamaan. Unduh satu jenis dulu.')}
   dlUpdateSum()});
 $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.length){$('dlProd').open=true;toast('Centang produk dulu');return}
-  const pred=o=>keys.includes(dlKey(o));const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
-  $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title);else openMergePending(pred,title)});
+  const pred=o=>dlKeys(o).some(k=>keys.includes(k));const cs=keys.filter(k=>/^ROLLIE CHARM · /.test(k));const colSet=cs.length?new Set(cs.map(k=>rcNorm(k.split(' · ')[1]))):null;const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
+  $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title,colSet);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.06-2';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
+<script>const APP_VER='2026.12.06-3';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';
