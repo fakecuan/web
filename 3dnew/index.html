@@ -2648,12 +2648,12 @@ refresh();
 <script id="ds-rollie">
 (()=>{
  // Rollie Charm (roda) dan Rollie Ice (blade) memakai halaman model yang sama, beda mode
- const P={roda:{price:50000,label:"ROLLIE_CHARM",heading:"ROLLIE CHARM",hash:"#rollie-charm",src:"rollie/index.html?v=20261206a",chip:"rollieChip",fixed:"Roda putih, velg hitam, frame & baut hitam"},
-          ice:{price:50000,label:"ROLLIE_ICE",heading:"ROLLIE ICE",hash:"#rollie-ice",src:"rollie/index.html?mode=ice&v=20261206a",chip:"rollieIceChip",fixed:"Frame hitam, blade putih"}}; // price 0 = dikonfirmasi admin
+ const P={roda:{price:50000,label:"ROLLIE_CHARM",heading:"ROLLIE CHARM",hash:"#rollie-charm",src:"rollie/index.html?v=20261206b",chip:"rollieChip",fixed:"Roda putih, velg hitam, frame & baut hitam"},
+          ice:{price:50000,label:"ROLLIE_ICE",heading:"ROLLIE ICE",hash:"#rollie-ice",src:"rollie/index.html?mode=ice&v=20261206b",chip:"rollieIceChip",fixed:"Frame hitam, blade putih"}}; // price 0 = dikonfirmasi admin
  const money=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
  const wrap=document.getElementById("rollieWrap"),frame=document.getElementById("rollieFrame");
  let mode="roda";
- const tell=(type,text)=>{try{frame.contentWindow.postMessage({type,text},"*")}catch(e){}};
+ const tell=(type,text,extra)=>{try{frame.contentWindow.postMessage({type,text,...(extra||{})},"*")}catch(e){}};
  for(const k in P){const c=document.getElementById(P[k].chip);if(c&&P[k].price)c.textContent=money(P[k].price)}
  const show=(m="roda")=>{
   mode=m;const want=P[m].src;
@@ -2662,18 +2662,20 @@ refresh();
   try{history.replaceState(null,"",P[m].hash)}catch(e){}
  };
  const hide=()=>{wrap.hidden=true;document.body.classList.remove("ds-rollie-open");try{if(/^#rollie-/.test(location.hash))history.replaceState(null,"",location.pathname+location.search)}catch(e){}};
- frame.addEventListener("load",()=>{const pr=P[mode].price;tell("ds-rollie-price",pr?money(pr):"Harga dikonfirmasi admin")});
+ frame.addEventListener("load",()=>{const pr=P[mode].price;tell("ds-rollie-price",pr?money(pr):"Harga dikonfirmasi admin",{price:pr})});
  document.querySelectorAll('.ds-product-card[data-product="rollie"]').forEach(b=>b.addEventListener("click",e=>{e.preventDefault();e.stopImmediatePropagation();show("roda")},true));
  document.querySelectorAll('.ds-product-card[data-product="rollie-ice"]').forEach(b=>b.addEventListener("click",e=>{e.preventDefault();e.stopImmediatePropagation();show("ice")},true));
  const addToCart=async()=>{
   const rc=frame.contentWindow&&frame.contentWindow.rollieCharm;
   if(!rc||!(rc.ready&&rc.ready()))throw new Error("model masih dimuat, tunggu sebentar");
-  const C=P[rc.ice?"ice":"roda"],o=rc.order;
-  const lines=[`1. ${o.nama?"Nama timbul: "+o.nama:"Polos (tanpa nama)"}\n   Warna sepatu: ${o.warnaSepatu}\n   Model: ${o.kaki}\n   ${C.fixed}\n   ${C.price?"1 pcs — "+money(C.price):"Harga: konfirmasi admin"}`];
+  const C=P[rc.ice?"ice":"roda"],os=rc.orders||[rc.order],n=os.length;
+  // satu baris per sepatu (nomor, nama, warna, model); part tetap dan harga di akhir
+  const lines=os.map((o,i)=>`${i+1}. ${o.nama?"Nama timbul: "+o.nama:"Polos (tanpa nama)"}\n   Warna sepatu: ${o.warnaSepatu}\n   Model: ${o.kaki}`);
+  lines[n-1]+=`\n   ${C.fixed}${n>1?"\n   1 set part untuk "+n+" sepatu":""}\n   ${C.price?n+" pcs — "+money(C.price*n):"Harga: konfirmasi admin"}`;
   if(window.__dsCart.items.some(x=>x.sig===C.heading+"|"+lines.join("\n")))return {dup:true};
   tell("ds-rollie-status","Menyiapkan file 3MF…");
   const {blob,filename}=await rc.buildProduction();
-  return window.__dsCart.addItem({label:C.label,heading:C.heading,qty:1,lines,total:C.price,blob,fileName:filename.replace(/\.3mf$/i,"")+"_1_PCS.3mf"});
+  return window.__dsCart.addItem({label:C.label,heading:C.heading,qty:n,lines,total:C.price*n,blob,fileName:filename.replace(/\.3mf$/i,"")+"_"+n+"_PCS.3mf"});
  };
  window.addEventListener("message",async ev=>{
   const d=ev.data||{};if(d.type!=="ds-rollie"||ev.source!==frame.contentWindow)return;

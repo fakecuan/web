@@ -83,6 +83,16 @@ button:disabled{opacity:.55;cursor:wait}
 .acts button{min-height:48px;font-weight:600}
 .acts .main{margin:0}
 #ordStat{font-size:14px;min-height:1.5em;margin:8px 0 0}
+.slist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.slist li{display:flex;gap:6px;align-items:stretch}
+.srow{flex:1;display:flex;align-items:center;gap:10px;text-align:left;min-height:52px;padding:8px 12px;background:var(--bg)}
+.srow span:last-child{display:grid;line-height:1.25}
+.srow small{color:var(--mute);font-size:13px}
+.srow .dot{width:18px;height:18px;border-radius:4px;border:1px solid #8c8c8c}
+.slist li[aria-current="true"] .srow{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sdel{min-width:48px;padding:0;color:var(--mute)}
+#addName{width:100%;min-height:48px;font-weight:600;border-style:dashed}
+#sumTxt{font-size:14px;margin:8px 0 0;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -110,9 +120,16 @@ button:disabled{opacity:.55;cursor:wait}
       </div>
     </div>
     <div>
-      <h2>Nama</h2>
+      <h2 id="nameH">Nama</h2>
       <div class="field"><label for="tSide">Nama (maks. 6 huruf)</label><input id="tSide" type="text" maxlength="6" value="DIVA" autocomplete="off" placeholder="Kosongkan jika polos"><small>Timbul menyatu dengan sepatu di sisi luar bagian depan. Kosongkan untuk sepatu polos.</small></div>
       <p class="warn" id="warn" hidden></p>
+    </div>
+    <div>
+      <h2>Daftar sepatu</h2>
+      <ol class="slist" id="shoeList" aria-label="Daftar sepatu dalam pesanan ini"></ol>
+      <button type="button" id="addName">+ Tambah nama</button>
+      <p id="sumTxt" aria-live="polite"></p>
+      <p class="note">Pesan banyak sepatu sekaligus: tekan Tambah nama untuk sepatu berikutnya, lalu atur nama, warna, dan modelnya. Ketuk baris di daftar untuk mengubah sepatu itu. Semua sepatu masuk keranjang sebagai satu pesanan.</p>
     </div>
     <div class="order" id="orderBox" hidden>
       <h2>Pesan</h2>
@@ -171,7 +188,7 @@ const dl1 = new THREE.DirectionalLight(0xffffff, 0.75); dl1.position.set(80, 160
 const dl2 = new THREE.DirectionalLight(0xffffff, 0.35); dl2.position.set(-120, 60, -100); scene.add(dl2);
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; root.position.y = new URLSearchParams(location.search).get("mode") === "ice" ? 4 : 14; scene.add(root);
 const mats = {}; PARTS.forEach((p) => (mats[p.id] = new THREE.MeshStandardMaterial({ color: p.c, roughness: 0.55, metalness: 0.05 })));
-function applyColors() { PARTS.forEach((p) => mats[p.id].color.set(sel[p.id])); }
+function applyColors() { PARTS.forEach((p) => mats[p.id].color.set(sel[p.id])); if (shoes[act]) shoes[act].hex = sel.shoe; vis.forEach((v, i) => shoes[i] && v.mat.color.set(shoes[i].hex)); renderList(); }
 function geo(v, f) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(v instanceof Float32Array ? v : new Float32Array(v), 3));
@@ -195,9 +212,46 @@ async function loadFont(f) {
   return (fontCache[f] = opentype.parse(buf));
 }
 const BOX_W = 36, TEXT_H = 9, SCALE = 0.85;
-let core, meta, shoeGroup, shoeMesh, txtMesh, cur = null, W = null, iceGeo = null;
+let core, meta, W = null, iceGeo = null, skMatrix = null;
 let foot = "R";
 const shoeGeo = {};
+// Satu pesanan bisa berisi banyak sepatu; form di panel mengubah sepatu yang aktif.
+const MAXN = 20;
+const normName = (v) => String(v || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6);
+const shoes = [{ nama: "DIVA", hex: sel.shoe, foot: "R" }]; let act = 0;
+const vis = [], asm = [], asmS = [];
+let lastN = 0, unitPrice = 0;
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function makeSkate() {
+  const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 });
+  asm.forEach((a) => g.add(new THREE.Mesh(a.g, a.mat)));
+  const s = new THREE.Group(); s.matrixAutoUpdate = false; s.matrix.copy(skMatrix); g.add(s);
+  asmS.forEach((a) => s.add(new THREE.Mesh(a.g, a.mat)));
+  root.add(g); return { g, s, mat, shoe: null, txt: null, key: "", msg: "", warn: "" };
+}
+function dropVis(v) { root.remove(v.g); v.txt && v.txt.geometry.dispose(); v.mat.dispose(); }
+function syncActive() { const sh = shoes[act]; if (!sh) return; sh.nama = normName($("tSide").value); sh.hex = sel.shoe; sh.foot = foot; }
+function loadActive() { const sh = shoes[act]; $("tSide").value = sh.nama; sel.shoe = sh.hex; foot = sh.foot; $("fSel").value = foot; ddShow(); }
+function renderList() {
+  const L = $("shoeList"); if (!L) return;
+  L.innerHTML = shoes.map((s, i) => `<li${i === act ? ' aria-current="true"' : ""}><button type="button" class="srow" data-i="${i}"><span class="dot" style="background:${s.hex}"></span><span><b>${i + 1}. ${s.nama ? esc(s.nama) : "Polos"}</b><small>${esc(cname(s.hex))} · ${s.foot === "L" ? "Sepatu kiri" : "Sepatu kanan"}${i === act && shoes.length > 1 ? " · sedang diubah" : ""}</small></span></button>${shoes.length > 1 ? `<button type="button" class="sdel" data-del="${i}" aria-label="Hapus sepatu ${i + 1}">✕</button>` : ""}</li>`).join("");
+  $("nameH").textContent = shoes.length > 1 ? `Nama sepatu ${act + 1}` : "Nama";
+  $("addName").disabled = shoes.length >= MAXN;
+  const n = shoes.length;
+  $("sumTxt").textContent = `${n} sepatu dalam pesanan ini` + (unitPrice ? ` · total Rp${(unitPrice * n).toLocaleString("id-ID")}` : "") + (n >= MAXN ? ` (maks. ${MAXN})` : "");
+}
+// susun sepatu: 1–3 bertumpuk atas-bawah, lebih banyak jadi grid; sepatu kiri diputar supaya nama tetap menghadap kamera
+function layout() {
+  const n = vis.length, cols = n <= 3 ? 1 : n <= 8 ? 2 : 3, rows = Math.ceil(n / cols);
+  vis.forEach((v, i) => { const c = i % cols, r = Math.floor(i / cols), L = shoes[i].foot === "L";
+    v.g.rotation.z = L ? Math.PI : 0; v.g.position.set((L ? 88 : 0) + c * 112, 0, (rows - 1 - r) * 66); });
+}
+function fitAll() {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  const d = Math.max(s.y, s.x / (cam.aspect || 1)) / 2 / Math.tan(cam.fov * Math.PI / 360) * 1.12 + s.z / 2;
+  cam.position.set(c.x, c.y + d * 0.12, c.z + d); ctl.target.copy(c); ctl.update();
+}
 async function boot() {
   const [wasm, m, bin] = await Promise.all([
     Module().then((w) => { w.setup(); return w; }),
@@ -205,27 +259,42 @@ async function boot() {
     fetch("skate-mesh-v4.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
   ]);
   meta = m; core = makeCore(wasm, meta, bin); W = wasm;
-  const add = (key, mat) => { const r = core.rawMesh(key); root.add(new THREE.Mesh(geo(r.v, r.f), mat)); };
-  if (!ICE) { add("as_Frame", mats.frame); add("as_Poros", mats.frame); add("as_Roda", mats.wheel); add("as_Velg", mats.velg); }
-  const t = meta.shoeTf; shoeGroup = new THREE.Group();
-  const M = new THREE.Matrix4().makeTranslation(...t.post)
+  const G = (key) => { const r = core.rawMesh(key); return geo(r.v, r.f); };
+  if (!ICE) asm.push({ g: G("as_Frame"), mat: mats.frame }, { g: G("as_Poros"), mat: mats.frame }, { g: G("as_Roda"), mat: mats.wheel }, { g: G("as_Velg"), mat: mats.velg });
+  const t = meta.shoeTf;
+  skMatrix = new THREE.Matrix4().makeTranslation(...t.post)
     .multiply(new THREE.Matrix4().makeRotationY(t.angY * Math.PI / 180))
     .multiply(new THREE.Matrix4().makeTranslation(...t.pre));
-  shoeGroup.matrixAutoUpdate = false; shoeGroup.matrix.copy(M); root.add(shoeGroup);
   if (ICE) { const g = iceParts(); const fm = core.meshOf(g.frame), bm = core.meshOf(g.blade);
-    shoeGroup.add(new THREE.Mesh(geo(new Float32Array(fm.v), new Uint32Array(fm.f)), mats.frame));
-    shoeGroup.add(new THREE.Mesh(geo(new Float32Array(bm.v), new Uint32Array(bm.f)), new THREE.MeshStandardMaterial({ color: "#F2F2EF", roughness: 0.4, metalness: 0.05 }))); }
-  resize(); view(...VIEWS.iso);
+    asmS.push({ g: geo(new Float32Array(fm.v), new Uint32Array(fm.f)), mat: mats.frame }, { g: geo(new Float32Array(bm.v), new Uint32Array(bm.f)), mat: new THREE.MeshStandardMaterial({ color: "#F2F2EF", roughness: 0.4, metalness: 0.05 }) }); }
+  resize(); view(...VIEWS.iso); lastN = 1;
   await rebuild();
 }
 
 // ---------- bentuk timbul ----------
 function setWarn(s) { const w = $("warn"); w.hidden = !s; w.textContent = s || ""; }
-async function makeShape() {
-  const str = $("tSide").value.toUpperCase().replace(/\s+/g, " ").trim().slice(0, 6); if (!str) return null;
-  const font = await loadFont(FONT_FILE);
-  const t = core.textSection(font, str, BOX_W * SCALE, TEXT_H * SCALE);
-  return t && { cs: t.cs, w: t.width, h: t.height, label: `${t.width.toFixed(0)}×${t.letterH.toFixed(1)} mm` };
+async function buildShoeVis(sh, v) {
+  if (v.txt) { v.s.remove(v.txt); v.txt.geometry.dispose(); v.txt = null; }
+  if (!shoeGeo[sh.foot]) { const g = core.meshOf(core.shoeOf(sh.foot)); shoeGeo[sh.foot] = geo(new Float32Array(g.v), new Uint32Array(g.f)); }
+  if (v.shoe) v.s.remove(v.shoe);
+  v.shoe = new THREE.Mesh(shoeGeo[sh.foot], v.mat); v.s.add(v.shoe);
+  let msg = "Sepatu polos", warn = "";
+  if (sh.nama) {
+    const font = await loadFont(FONT_FILE);
+    const t = core.textSection(font, sh.nama, BOX_W * SCALE, TEXT_H * SCALE);
+    if (t) {
+      const e = core.embossShoe(t.cs, sh.foot);
+      if (e.txt) {
+        const q = core.meshOf(e.txt); v.txt = new THREE.Mesh(geo(new Float32Array(q.v), new Uint32Array(q.f)), v.mat); v.s.add(v.txt);
+        msg = `${t.width.toFixed(0)}×${t.letterH.toFixed(1)} mm · timbul 0,7 mm`;
+        const lost = core.thinLoss(t.cs, 0.2);
+        if (lost > 0.04) warn = `Sekitar ${Math.round(lost * 100)}% bentuk lebih tipis dari 0,4 mm dan mungkin tidak tercetak. Perbesar ukuran atau pilih font lebih tebal.`;
+        e.txt.delete && e.txt.delete();
+      } else msg = "Tulisan tidak mengenai badan sepatu";
+      t.cs.delete && t.cs.delete();
+    }
+  }
+  v.msg = msg; v.warn = warn;
 }
 function dropMesh(m) { if (m) { m.parent && m.parent.remove(m); m.geometry.dispose(); } }
 let busy = false, again = false;
@@ -237,33 +306,40 @@ async function rebuild() {
       again = false; $("status").textContent = "Menyusun…";
       const t0 = performance.now();
       try {
-        const shape = await makeShape();
-        if (cur) { cur.txt && cur.txt.delete(); cur = null; }
-        dropMesh(txtMesh); txtMesh = null;
-        if (!shoeGeo[foot]) { const g = core.meshOf(core.shoeOf(foot)); shoeGeo[foot] = geo(new Float32Array(g.v), new Uint32Array(g.f)); }
-        if (shoeMesh) { shoeGroup.remove(shoeMesh); }
-        shoeMesh = new THREE.Mesh(shoeGeo[foot], mats.shoe); shoeGroup.add(shoeMesh);
-        let msg = "Sepatu polos";
-        let warn = "";
-        if (shape) {
-          const e = core.embossShoe(shape.cs, foot);
-          if (e.txt) {
-            cur = e; const q = core.meshOf(e.txt); txtMesh = new THREE.Mesh(geo(new Float32Array(q.v), new Uint32Array(q.f)), mats.shoe); shoeGroup.add(txtMesh);
-            msg = `${shape.label} · timbul 0,7 mm`;
-            const lost = core.thinLoss(shape.cs, 0.2);
-            if (lost > 0.04) warn = `Sekitar ${Math.round(lost * 100)}% bentuk lebih tipis dari 0,4 mm dan mungkin tidak tercetak. Perbesar ukuran atau pilih font lebih tebal.`;
-          } else msg = "Tulisan tidak mengenai badan sepatu";
-          shape.cs.delete && shape.cs.delete();
+        syncActive();
+        while (vis.length > shoes.length) dropVis(vis.pop());
+        while (vis.length < shoes.length) vis.push(makeSkate());
+        for (let i = 0; i < shoes.length; i++) {
+          const sh = shoes[i], v = vis[i]; v.mat.color.set(sh.hex);
+          const key = sh.nama + "|" + sh.foot; if (v.key === key) continue;
+          try { await buildShoeVis(sh, v); } catch (e) { v.msg = "Tidak bisa dibuat: " + (e && e.message ? e.message : e); v.warn = ""; }
+          v.key = key;
         }
-        setWarn(warn); $("status").textContent = msg + ` (${Math.round(performance.now() - t0)} ms)`;
+        layout();
+        if (vis.length !== lastN) { lastN = vis.length; if (lastN > 1) fitAll(); else view(...VIEWS.iso); }
+        const av = vis[act] || vis[0];
+        setWarn(av.warn); $("status").textContent = (shoes.length > 1 ? `Sepatu ${act + 1}: ` : "") + av.msg + ` (${Math.round(performance.now() - t0)} ms)`;
+        renderList();
       } catch (e) { $("status").textContent = "Tidak bisa dibuat: " + (e && e.message ? e.message : e); }
     } while (again);
   } finally { busy = false; }
 }
 let tmr; const later = () => { clearTimeout(tmr); tmr = setTimeout(rebuild, 300); };
-$("tSide").addEventListener("input", later);
-function sideView() { const [p, t] = VIEWS.side; view(foot === "L" ? [p[0], p[1], -p[2]] : p, t); }
-function setFoot(f) { foot = f; sideView(); rebuild(); }
+$("tSide").addEventListener("input", () => { syncActive(); renderList(); later(); });
+function sideView() { if (shoes.length > 1) { layout(); fitAll(); return; } const [p, t] = VIEWS.side; view(p, t); }
+$("addName").addEventListener("click", () => {
+  if (shoes.length >= MAXN) return;
+  syncActive(); shoes.push({ nama: "", hex: sel.shoe, foot }); act = shoes.length - 1; loadActive(); renderList(); rebuild();
+  $("tSide").focus();
+});
+$("shoeList").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-del]");
+  if (d) { const i = +d.dataset.del; syncActive(); shoes.splice(i, 1); const v = vis.splice(i, 1)[0]; v && dropVis(v); if (act >= i && act > 0) act--; loadActive(); renderList(); rebuild(); return; }
+  const r = e.target.closest("[data-i]"); if (!r) return;
+  syncActive(); act = +r.dataset.i; loadActive(); renderList(); rebuild();
+});
+renderList();
+function setFoot(f) { foot = f; syncActive(); renderList(); sideView(); rebuild(); }
 $("fSel").addEventListener("change", (e) => setFoot(e.target.value));
 
 // ---------- 3MF produksi (tanpa tombol unduh; dipanggil sistem order) ----------
@@ -336,14 +412,27 @@ async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE, parts 
   return { blob, filename, frames };
 }
 async function buildProduction() {
-  return buildSet({ nama: $("tSide").value, warna: sel.shoe, kaki: foot });
+  syncActive();
+  if (shoes.length === 1) return buildSet({ nama: shoes[0].nama, warna: shoes[0].hex, kaki: shoes[0].foot });
+  return buildOrder(shoes.map((s) => ({ nama: s.nama, warna: s.hex, kaki: s.foot })));
+}
+// Banyak sepatu dalam satu pesanan: semua sepatu + SATU set part saja (frame, roda, velg, baut / frame es + blade).
+// list: [{nama, warna, kaki}]
+async function buildOrder(list, parts = null, ice = ICE) {
+  if (!core) throw new Error("Model belum siap");
+  if (list.length === 1) return buildSet({ ...list[0], ice, parts });
+  const items = partItems(ice, parts);
+  const sh = await shoeItems(list.map((s, i) => ({ ...s, label: String(i + 1) })));
+  let x = 6, y = 196, rowH = 0;
+  for (const it of sh) { if (x + it.w > 250) { x = 6; y += rowH + 4; rowH = 0; } items.push({ ...it, x: x - it.bx, y: y - it.by }); x += it.w + 4; rowH = Math.max(rowH, it.h); }
+  const blob = await core.build3MF(items);
+  const nm = list.map((s) => normName(s.nama) || "POLOS").join("-").replace(/[^A-Z0-9-]+/g, "-").slice(0, 40);
+  return { blob, filename: `${ice ? "ROLLIE-ICE" : "ROLLIE-CHARM"}_${list.length}-SEPATU_${nm}.3mf`, frames: items.filter((it) => /^Frame/.test(it.name)).length, count: list.length };
 }
 // Plate gabungan untuk admin: hanya sepatu, tiap sepatu dengan nama & warna masing-masing.
 // list: [{nama:"DIVA"|"" , warna:"Biru tua"|"#hex", kaki:"L"|"R", label?:"#12 Rifki"}]
 // -> [{blob, filename, count}] (lebih dari satu file bila tidak muat di satu plate 256 mm)
-async function buildShoePlate(list, opts = {}) {
-  if (!core) throw new Error("Model belum siap");
-  const PLATE = opts.plate || 256, M = 6, GAP = 4;
+async function shoeItems(list) {
   const font = await loadFont(FONT_FILE);
   const toHex = (w) => { if (/^#[0-9a-f]{6}$/i.test(w || "")) return w.toUpperCase(); const q = PALETTE.find((p) => p[0].toLowerCase() === String(w || "").trim().toLowerCase()); return q ? q[1] : "#D93636"; };
   const shapes = {}, items = [];
@@ -357,6 +446,12 @@ async function buildShoePlate(list, opts = {}) {
     const hex = toHex(it.warna);
     items.push({ name: `${it.label ? it.label + " · " : ""}${nm || "POLOS"} ${it.kaki === "L" ? "kiri" : "kanan"}`, color: hex, colorName: cname(hex), mesh, bx: x0, by: y0, w: x1 - x0, h: y1 - y0 });
   }
+  return items;
+}
+async function buildShoePlate(list, opts = {}) {
+  if (!core) throw new Error("Model belum siap");
+  const PLATE = opts.plate || 256, M = 6, GAP = 4;
+  const items = await shoeItems(list);
   // susun per warna supaya warna sama berdekatan, lalu baris demi baris
   items.sort((a, b) => a.color.localeCompare(b.color));
   const plates = []; let cur = [], x = M, y = M, rowH = 0;
@@ -374,8 +469,7 @@ async function buildShoePlate(list, opts = {}) {
   return out;
 }
 // Satu set part tanpa sepatu (untuk admin): Charm = 2 frame + 4 ban + 4 velg + 4 baut; Ice = frame + blade.
-async function buildPartsSet(ice = false, parts = null) {
-  if (!core) throw new Error("Model belum siap");
+function partItems(ice = false, parts = null) {
   const raw = (k) => { const r = core.rawMesh(k); return { v: r.v, f: r.f }; };
   const C = (id) => { const c = partHex(id, parts); return { color: c, colorName: cname(c) }; };
   const items = [];
@@ -390,11 +484,16 @@ async function buildPartsSet(ice = false, parts = null) {
       items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
     }
   }
+  return items;
+}
+async function buildPartsSet(ice = false, parts = null) {
+  if (!core) throw new Error("Model belum siap");
+  const items = partItems(ice, parts);
   const frames = items.filter((it) => /^Frame/.test(it.name)).length;
   return { blob: await core.build3MF(items), filename: ice ? "ROLLIE-ICE_SET-FRAME-BLADE.3mf" : "ROLLIE-CHARM_SET-FRAME-RODA-BAUT.3mf", frames };
 }
 // Dipakai sistem order: window.rollieCharm.buildProduction() -> { blob, filename } (3MF satu plate, kanan + kiri)
-window.rollieCharm = { buildProduction, buildSet, buildShoePlate, buildPartsSet, palette: PALETTE, ice: ICE, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
+window.rollieCharm = { buildProduction, buildSet, buildOrder, buildShoePlate, buildPartsSet, palette: PALETTE, ice: ICE, get orders() { syncActive(); return shoes.map((s) => ({ nama: s.nama, warnaSepatu: cname(s.hex), kaki: s.foot === "L" ? "Sepatu kiri" : "Sepatu kanan" })); }, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
 boot().catch((e) => { $("status").textContent = "Gagal memuat model: " + e.message; });
 // ---------- dalam katalog Divalicious: keranjang & checkout lewat halaman induk ----------
 const embedded = window.parent && window.parent !== window;
@@ -407,7 +506,7 @@ if (embedded) {
   window.addEventListener("message", (ev) => {
     const d = ev.data || {};
     if (d.type === "ds-rollie-status") $("ordStat").textContent = d.text || "";
-    if (d.type === "ds-rollie-price") $("priceTxt").textContent = d.text || "";
+    if (d.type === "ds-rollie-price") { $("priceTxt").textContent = d.text || ""; unitPrice = +d.price || 0; renderList(); }
   });
 }
 window.rollieCharm.ready = () => !!core;

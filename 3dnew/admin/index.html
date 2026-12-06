@@ -39,7 +39,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 </style>
 </head>
 <body>
-<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.03-4</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
+<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.06-2</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
 <section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
@@ -351,23 +351,30 @@ $('userTable').addEventListener('click',async e=>{const b=e.target.closest('[dat
 const RC_COLORS=['Putih','Hitam','Merah','Pink muda','Pink tua','Ungu muda','Ungu tua','Biru muda','Biru tua','Hijau muda','Hijau tua','Kuning','Coklat muda','Coklat tua'];
 const rollieParts=o=>{const t=String(o.size_details||'');const g=re=>((t.match(re)||[])[1]||'').trim();
   return {wheel:g(/Roda\s+([^,\n]+)/i)||'Putih',velg:g(/velg\s+([^,\n]+)/i)||'Hitam',frame:g(/frame\s*&\s*baut\s+([^,\n]+)/i)||'Hitam'}};
-const rollieInfo=o=>{const t=String(o.size_details||'');const nm=(t.match(/Nama timbul:\s*([^\n]+)/i)||[])[1]||'';const w=(t.match(/Warna sepatu:\s*([^\n]+)/i)||[])[1]||'Merah';const k=(t.match(/Model:\s*Sepatu\s*(kiri|kanan)/i)||[])[1];
-  return {nama:nm.trim().slice(0,6).toUpperCase(),warna:w.trim(),kaki:k?(k.toLowerCase()==='kiri'?['L']:['R']):['R','L'],qty:qtyOf(o),parts:rollieParts(o)}};
+// satu pesanan bisa berisi banyak sepatu: blok "1. Nama timbul: …", "2. …" (pesanan lama: satu blok)
+const rollieShoes=o=>{const t=String(o.size_details||'');let bl=t.split(/(?=^\s*\d+\.\s)/m).filter(b=>/^\s*\d+\.\s/.test(b)&&/Warna sepatu|Nama timbul|Polos/i.test(b));if(!bl.length)bl=[t];
+  return bl.map(b=>{const nm=(b.match(/Nama timbul:\s*([^\n]+)/i)||[])[1]||'';const w=(b.match(/Warna sepatu:\s*([^\n]+)/i)||[])[1]||'Merah';const k=(b.match(/Model:\s*Sepatu\s*(kiri|kanan)/i)||[])[1];
+    return {nama:nm.trim().slice(0,6).toUpperCase(),warna:w.trim(),kaki:k?(k.toLowerCase()==='kiri'?['L']:['R']):['R','L']}})};
+const rollieInfo=o=>{const shoes=rollieShoes(o),q=qtyOf(o),f=shoes[0],list=[];
+  for(let i=0;i<q;i++)shoes.forEach((s,j)=>s.kaki.forEach(k=>list.push({nama:s.nama,warna:s.warna,kaki:k,tag:(shoes.length>1?'-'+(j+1):'')+(q>1?' ('+(i+1)+')':'')})));
+  return {nama:f.nama,warna:f.warna,kaki:f.kaki,qty:q,parts:rollieParts(o),shoes,list}};
+const rollieDesc=r=>r.shoes.length>1?'<b>'+r.shoes.length+' sepatu</b>: '+r.shoes.map((s,i)=>(i+1)+'. '+(s.nama?'<b>'+esc(s.nama)+'</b>':'Polos')+' ('+esc(s.warna)+', '+(s.kaki.length>1?'kiri + kanan':(s.kaki[0]==='L'?'kiri':'kanan'))+')').join(', ')+(r.qty>1?' · qty '+r.qty:'')
+  :(r.nama?'Nama: <b>'+esc(r.nama)+'</b>':'Polos')+' · '+esc(r.warna)+' · '+(r.kaki.length>1?'kiri + kanan':(r.kaki[0]==='L'?'kiri':'kanan'))+(r.qty>1?' · qty '+r.qty:'');
 let rollieFrameP=null;
 function rollieEngine(){if(rollieFrameP)return rollieFrameP;
-  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261206a';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
+  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261206b';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
     let n=0;const t=setInterval(()=>{n++;try{const rc=f.contentWindow.rollieCharm;if(rc&&rc.ready&&rc.ready()){clearInterval(t);ok(rc)}}catch(e){}if(n>240){clearInterval(t);rollieFrameP=null;f.remove();no(new Error('model Rollie gagal dimuat'))}},500)});
   return rollieFrameP}
 function openRolliePlate(){
   const L=orders.filter(o=>/ROLLIE/i.test(o.product||''));
-  const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rp="'+o.id+'"'+(o.status!=='Selesai'?' checked':'')+' style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+o.status+'</span><br><span class="sub">'+(r.nama?'Nama: <b>'+esc(r.nama)+'</b>':'Polos')+' · '+esc(r.warna)+' · '+(r.kaki.length>1?'kiri + kanan':(r.kaki[0]==='L'?'kiri':'kanan'))+(r.qty>1?' · qty '+r.qty:'')+'</span></span></label>'};
+  const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rp="'+o.id+'"'+(o.status!=='Selesai'?' checked':'')+' style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+o.status+'</span><br><span class="sub">'+rollieDesc(r)+'</span></span></label>'};
   $('dialog').innerHTML='<h2 style="margin:0 0 4px">👟 Plate Rollie Charm</h2><div class="sub">Pilih pesanan yang mau dicetak. Hasilnya satu file 3MF berisi <b>sepatu saja</b>, masing-masing dengan nama dan warnanya. Frame, roda, velg, dan baut tidak ikut.</div>'
    +'<div style="margin:14px 0">'+(L.length?L.map(row).join(''):'<div class="empty">Belum ada pesanan Rollie Charm.</div>')+'</div>'
    +'<p class="sub" id="rpMsg"></p><div class="row" style="justify-content:flex-end"><button id="rpCancel" class="btn light">Tutup</button><button id="rpGo" class="btn acc"'+(L.length?'':' disabled')+'>Buat plate 3MF</button></div>';
   $('modal').classList.remove('hidden');
   $('rpCancel').onclick=()=>$('modal').classList.add('hidden');
   $('rpGo').onclick=async()=>{const ids=[...$('dialog').querySelectorAll('[data-rp]:checked')].map(x=>x.dataset.rp);if(!ids.length){$('rpMsg').textContent='Pilih minimal satu pesanan.';return}
-    const list=[];ids.forEach(id=>{const o=orders.find(x=>x.id===id),r=rollieInfo(o);for(let q=0;q<r.qty;q++)r.kaki.forEach(k=>list.push({nama:r.nama,warna:r.warna,kaki:k,label:'#'+o.order_number}))});
+    const list=[];ids.forEach(id=>{const o=orders.find(x=>x.id===id);rollieInfo(o).list.forEach(s=>list.push({nama:s.nama,warna:s.warna,kaki:s.kaki,label:'#'+o.order_number+s.tag}))});
     const b=$('rpGo');b.disabled=true;$('rpMsg').textContent='Memuat model Rollie… (bisa 10–30 detik)';
     try{const rc=await rollieEngine();$('rpMsg').textContent='Menyusun '+list.length+' sepatu…';await new Promise(r=>setTimeout(r,30));
       const files=await rc.buildShoePlate(list);const msgs=[];for(const f of files)msgs.push(await saveFile(f.blob,f.filename));
@@ -396,7 +403,11 @@ function openMergePending(pred,title){
       for(let i=0;i<ids.length;i++){const o=orders.find(x=>x.id===ids[i]);const base='#'+o.order_number+' '+(o.customer_name||'')+' - '+prodName(o.product)+(qtyOf(o)>1?' x'+qtyOf(o):'');
         if(isR(o)&&(regen||!(o.file&&o.file.chunks))){
           $('mgMsg').textContent='Membuat ulang Rollie #'+o.order_number+' ('+(i+1)+'/'+ids.length+')… model dimuat 10–30 detik pertama kali';
-          const rc=await rollieEngine(),r=rollieInfo(o);
+          const rc=await rollieEngine(),r=rollieInfo(o),ice=/ROLLIE[_ -]?ICE/i.test(o.product||'');
+          if(r.shoes.length>1){const sp=await rc.buildShoePlate(r.list.map(s=>({nama:s.nama,warna:s.warna,kaki:s.kaki,label:'#'+o.order_number+s.tag})));
+            sp.forEach((f,j)=>src.push({blob:f.blob,plateName:base+' · sepatu'+(sp.length>1?' '+(j+1):'')+' ('+f.count+')'}));
+            const ps=await rc.buildPartsSet(ice,r.parts);if(!ice&&ps.frames<2)throw new Error('Frame Rollie hanya '+ps.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');
+            src.push({blob:ps.blob,plateName:base+' · 1 set '+(ice?'frame es & blade':'frame, roda, velg, baut')});notes.push('#'+o.order_number+': '+r.list.length+' sepatu + 1 set part');continue}
           for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k,ice:/ROLLIE[_ -]?ICE/i.test(o.product||''),parts:r.parts});if(!/ROLLIE[_ -]?ICE/i.test(o.product||'')&&set.frames!==undefined&&set.frames<2)throw new Error('Frame Rollie #'+o.order_number+' hanya '+set.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
             if(saveBack&&r.kaki.length===1){try{const {id:_a,status:_b,images:_c,created_at:_d,order_number:_e,...od}=o;const fn=((String(o.file&&o.file.name||'').match(/^(.*?_)ROLLIE-(?:CHARM|ICE)/i)||[])[1]||(String(o.customer_name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')+'_'))+set.filename.replace(/\.3mf$/i,'')+'_1_PCS.3mf';
               const meta=await store.dsReplaceFile(o.id,od,o.file,new Uint8Array(await set.blob.arrayBuffer()),fn);o.file=meta;o.app='ds';saved++}catch(err){notes.push('#'+o.order_number+' gagal disimpan: '+(err.message||err))}}}
@@ -415,7 +426,7 @@ function openRolliePending(pred,title){
   if(typeof pred!=='function')pred=o=>/ROLLIE/i.test(o.product||'');
   const isIce=o=>/ROLLIE[_ -]?ICE/i.test(o.product||'');
   const L=orders.filter(o=>o.status==='Pending'&&pred(o));
-  const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rq="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+(isIce(o)?'Ice':'Charm')+'</span><br><span class="sub">'+(r.nama?'Nama: <b>'+esc(r.nama)+'</b>':'Polos')+' · '+esc(r.warna)+' · '+(r.kaki.length>1?'kiri + kanan':(r.kaki[0]==='L'?'kiri':'kanan'))+(r.qty>1?' · qty '+r.qty:'')+'</span></span></label>'};
+  const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rq="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+(isIce(o)?'Ice':'Charm')+'</span><br><span class="sub">'+rollieDesc(r)+'</span></span></label>'};
   $('dialog').innerHTML='<h2 style="margin:0 0 4px">⬇️ Pending · '+esc(title||'Rollie')+'</h2><div class="sub">Satu file 3MF: <b>semua sepatu</b> pesanan Pending (nama &amp; warna masing-masing) disusun di plate sepatu, lalu <b>satu set saja</b> '+(L.some(isIce)&&!L.some(o=>!isIce(o))?'frame es + blade':'frame kanan-kiri, 4 roda, 4 velg, dan 4 baut')+' di plate sendiri.</div>'
    +'<div style="margin:14px 0">'+(L.length?L.map(row).join(''):'<div class="empty">Tidak ada pesanan Rollie berstatus Pending.</div>')+'</div>'
    +'<p class="sub" id="rqMsg"></p><div class="row" style="justify-content:flex-end"><button id="rqCancel" class="btn light">Tutup</button><button id="rqGo" class="btn acc"'+(L.length?'':' disabled')+'>Unduh 3MF</button></div>';
@@ -423,7 +434,7 @@ function openRolliePending(pred,title){
   $('rqCancel').onclick=()=>$('modal').classList.add('hidden');
   $('rqGo').onclick=async()=>{const ids=[...$('dialog').querySelectorAll('[data-rq]:checked')].map(x=>x.dataset.rq);if(!ids.length){$('rqMsg').textContent='Pilih minimal satu pesanan.';return}
     const sel=ids.map(id=>orders.find(x=>x.id===id)).filter(Boolean);const list=[];
-    sel.forEach(o=>{const r=rollieInfo(o);for(let q=0;q<r.qty;q++)r.kaki.forEach(k=>list.push({nama:r.nama,warna:r.warna,kaki:k,label:'#'+o.order_number+(r.qty>1?' ('+(q+1)+')':'')}))});
+    sel.forEach(o=>rollieInfo(o).list.forEach(s=>list.push({nama:s.nama,warna:s.warna,kaki:s.kaki,label:'#'+o.order_number+s.tag})));
     const b=$('rqGo');b.disabled=true;$('rqMsg').textContent='Memuat model Rollie… (bisa 10–30 detik)';
     try{const rc=await rollieEngine();$('rqMsg').textContent='Menyusun '+list.length+' sepatu…';await new Promise(r=>setTimeout(r,30));
       const shoes=await rc.buildShoePlate(list);const src=shoes.map((f,i)=>({blob:f.blob,plateName:'Sepatu'+(shoes.length>1?' '+(i+1):'')+' ('+f.count+')'}));
@@ -437,7 +448,7 @@ function openRolliePending(pred,title){
     catch(err){$('rqMsg').textContent='Gagal: '+(err.message||err)}b.disabled=false}}
 const isCharm=o=>/ROLLIE/i.test(o.product||'')&&!/ROLLIE[_ -]?ICE/i.test(o.product||'');
 const baseColor=o=>{const t=String(o.size_details||'');for(const re of [/^\s*Base\s*:\s*([^\n]+)/im,/^\s*Body\s*:\s*([^\n]+)/im,/^\s*Warna dasar\s*:\s*([^\n]+)/im,/^\s*Warna\s*:\s*([^\n]+)/im]){const m=t.match(re);if(m){const v=m[1].replace(/\(.*?\)|#[0-9a-f]{3,8}/gi,'').trim();if(v)return v.charAt(0).toUpperCase()+v.slice(1)}}return ''};
-const dlKey=o=>{const k=prodName(o.product);if(/ROLLIE[_ -]?ICE/i.test(o.product||'')||(!isCharm(o)&&/ROLLIE/i.test(o.product||'')))return k;if(!isCharm(o)){const b=baseColor(o);return b?k+' · '+b:k}const w=String(rollieInfo(o).warna||'').trim();return k+' · '+(w?w.charAt(0).toUpperCase()+w.slice(1):'Merah')};
+const dlKey=o=>{const k=prodName(o.product);if(/ROLLIE[_ -]?ICE/i.test(o.product||'')||(!isCharm(o)&&/ROLLIE/i.test(o.product||'')))return k;if(!isCharm(o)){const b=baseColor(o);return b?k+' · '+b:k}const ws=[...new Set(rollieShoes(o).map(s=>String(s.warna||'').trim().toLowerCase()))];if(ws.length>1)return k+' · Campur';const w=ws[0]||'';return k+' · '+(w?w.charAt(0).toUpperCase()+w.slice(1):'Merah')};
 const isRollieKey=k=>/ROLLIE/i.test(k);
 function dlChecked(){return [...$('dlList').querySelectorAll('input:checked')].map(x=>x.value)}
 function fillDlProd(){const box=$('dlList');if(!box)return;const prev=new Set(dlChecked()),m=new Map();
@@ -453,7 +464,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>keys.includes(dlKey(o));const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.06-1';
+<script>const APP_VER='2026.12.06-2';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';
