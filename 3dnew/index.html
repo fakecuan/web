@@ -93,6 +93,19 @@ button,.btn{font:inherit;cursor:pointer}
 
 <style>
 .multi-name-orders{display:flex;flex-direction:column;gap:14px}
+.bc-f{display:block}
+.bc-dot{width:18px;height:18px;border-radius:4px;border:1px solid #8c8c8c;flex:none}
+.bc-lab{display:block;font-size:13px;color:var(--mute);margin:0 0 6px}
+main .panel .bc-text{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;text-transform:uppercase}
+.bc-list{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.bc-list li{display:flex;gap:6px;align-items:stretch}
+.bc-row{flex:1;display:flex;align-items:center;gap:10px;text-align:left;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.bc-row span:last-child{display:grid;line-height:1.25}
+.bc-row small{color:var(--mute);font-size:13px}
+.bc-list li[aria-current="true"] .bc-row{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.bc-del{min-width:48px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--mute)}
+.bc-add{width:100%;min-height:48px;font-weight:600;border:1px dashed var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.bc-add:disabled{opacity:.5}
 .multi-order{border:1px solid var(--line,#444);border-radius:14px;padding:14px;display:grid;gap:10px}
 .multi-order-head{display:grid;grid-template-columns:1fr minmax(100px,150px) 42px;gap:8px;align-items:center}
 .multi-order input,.multi-order select{box-sizing:border-box;width:100%;min-width:0;border:1px solid #777;border-radius:10px;padding:12px 10px;font:inherit;background:var(--panel,#20242d);color:inherit}
@@ -648,10 +661,20 @@ body.ds-pen-holder-open #penHolderEditor{
   </div>
   <div id="p6" hidden>
    <section>
-    <h2>Daftar pesanan Bag Charm</h2>
-    <div id="bagOrders" class="multi-name-orders"></div>
-    <button type="button" class="chip" id="bagAdd">＋ Tambah Pesanan</button>
-    <p class="help">Ketik nama (huruf A–Z dan angka), pilih satu warna untuk semua huruf. Tebal huruf selang-seling 10 mm dan 6 mm, lebar maksimal 123 mm. Semua pesanan tampil dalam satu preview 3D dan satu file 3MF.</p>
+    <div class="bc-two">
+     <div><h2>Warna</h2><div class="bc-f"><select id="bcColor" aria-label="Warna Bag Charm"></select></div></div>
+    </div>
+    <h2 id="bcNameH" style="margin-top:16px">Nama</h2>
+    <label class="bc-lab" for="bcText">Nama (huruf A–Z dan angka 0–9, maks. 12)</label>
+    <input type="text" id="bcText" class="bc-text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ketik nama">
+    <p class="help" id="bcInfo"></p>
+   </section>
+   <section>
+    <h2>Daftar Bag Charm</h2>
+    <ol class="bc-list" id="bagOrders" aria-label="Daftar Bag Charm dalam pesanan ini"></ol>
+    <button type="button" class="bc-add" id="bagAdd">+ Tambah nama</button>
+    <p class="help" id="bcSum" aria-live="polite"></p>
+    <p class="help">Pesan banyak sekaligus: tekan Tambah nama untuk Bag Charm berikutnya, lalu atur nama dan warnanya. Ketuk baris di daftar untuk mengubahnya. Tebal huruf selang-seling 10 mm dan 6 mm, lebar maksimal 123 mm. Semua masuk keranjang sebagai satu pesanan.</p>
    </section>
   </div>
   <div id="p8" hidden>
@@ -2941,24 +2964,25 @@ window.addEventListener('message',ev=>{
  const list=$("bagOrders"),GY=38;
  const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
  const colSel=v=>`<select data-bc-color aria-label="Warna">${MULTI_COLORS.map(([n,c])=>`<option value="${c}" ${c.toLowerCase()===String(v).toLowerCase()?"selected":""}>${n}</option>`).join("")}</select>`;
+ let bcAct=0,bcMax=20;
+ $("bcColor").innerHTML=MULTI_COLORS.map(([n,c])=>`<option value="${c}">${n}</option>`).join("");
+ function bcLoad(){const o=bcOrders[bcAct];$("bcText").value=o.text||"";const sel=$("bcColor"),m=MULTI_COLORS.find(([,c])=>c.toLowerCase()===String(o.color).toLowerCase()),v=m?m[1]:sel.value;if(sel.value!==v){sel.value=v;sel.dispatchEvent(new Event("change",{bubbles:true}))}}
  function bcRender(){
-  list.innerHTML=bcOrders.map((o,i)=>`<div class="clover-order-card" data-bc-row="${i}">
-   <div class="clover-order-top">
-    <input type="text" class="bc-in" data-bc-text maxlength="${BC.MAXN}" value="${esc(o.text)}" placeholder="Nama ${i+1}" aria-label="Nama Bag Charm ${i+1}" autocomplete="off" autocapitalize="characters" spellcheck="false">
-    <button type="button" class="multi-remove" data-bc-remove="${i}" ${bcOrders.length===1?"disabled":""} aria-label="Hapus pesanan ${i+1}">×</button>
-   </div>
-   <div class="clover-colors"><label>WARNA ${colSel(o.color)}</label></div>
-   <p class="help bc-info" data-bc-info></p>
-  </div>`).join("");
+  if(bcAct>=bcOrders.length)bcAct=bcOrders.length-1;if(bcAct<0)bcAct=0;
+  const n=bcOrders.length;
+  list.innerHTML=bcOrders.map((o,i)=>{const nm=bcShown(o);return `<li${i===bcAct?' aria-current="true"':""}><button type="button" class="bc-row" data-bc-row="${i}"><span class="bc-dot" style="background:${esc(o.color)}"></span><span><b>${i+1}. ${nm?esc(nm):"(belum diisi)"}</b><small>${esc(colorLabel(o.color))}${nm?" · "+rp(bcPrice(nm)):""}${i===bcAct&&n>1?" · sedang diubah":""}</small></span></button>${n>1?`<button type="button" class="bc-del" data-bc-remove="${i}" aria-label="Hapus Bag Charm ${i+1}">✕</button>`:""}</li>`}).join("");
+  $("bcNameH").textContent=n>1?`Nama Bag Charm ${bcAct+1}`:"Nama";
+  $("bagAdd").disabled=n>=bcMax;
+  const tot=bcOrders.reduce((a,o)=>{const nm=bcShown(o);return a+(nm?bcPrice(nm):0)},0);
+  $("bcSum").textContent=`${n} Bag Charm dalam pesanan ini · total ${"Rp"+tot.toLocaleString("id-ID")}`+(n>=bcMax?` (maks. ${bcMax})`:"");
+  if(document.activeElement!==$("bcText"))bcLoad();
   bcInfo();
  }
  function bcInfo(){
-  list.querySelectorAll("[data-bc-row]").forEach(card=>{
-   const o=bcOrders[+card.dataset.bcRow],nm=o&&bcShown(o),el=card.querySelector("[data-bc-info]");if(!el)return;
-   if(!nm){el.textContent="Ketik nama (huruf A–Z dan angka 0–9, maksimal "+BC.MAXN+").";return}
-   const r=bcFit(nm);
-   el.textContent="Lebar ±"+r.width.toFixed(1)+" mm · tinggi huruf ±"+(BCF.cap*r.s).toFixed(1)+" mm · tebal selang-seling 10 mm / 6 mm · harga "+rp(bcPrice(nm));
-  });
+  const o=bcOrders[bcAct],nm=o&&bcShown(o),el=$("bcInfo");if(!el)return;
+  if(!nm){el.textContent="Ketik nama (huruf A–Z dan angka 0–9, maksimal "+BC.MAXN+").";return}
+  const r=bcFit(nm);
+  el.textContent="Lebar ±"+r.width.toFixed(1)+" mm · tinggi huruf ±"+(BCF.cap*r.s).toFixed(1)+" mm · tebal selang-seling 10 mm / 6 mm · harga "+rp(bcPrice(nm));
  }
  function bcSummary(){
   if(active!==P6)return;
@@ -2983,22 +3007,19 @@ window.addEventListener('message',ev=>{
   if(active===P6){controls.target.set(0,0,0);fit()}
   bcInfo();bcSummary();
  }
- list.addEventListener("input",e=>{
-  if(!e.target.hasAttribute("data-bc-text"))return;
-  const card=e.target.closest("[data-bc-row]"),o=card&&bcOrders[+card.dataset.bcRow];if(!o)return;
+ $("bcText").addEventListener("input",e=>{
+  const o=bcOrders[bcAct];if(!o)return;
   const v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,BC.MAXN);
-  if(v!==e.target.value)e.target.value=v;o.text=v;bcPreview();
+  if(v!==e.target.value)e.target.value=v;o.text=v;bcRender();bcPreview();
  });
- list.addEventListener("change",e=>{
-  if(!e.target.hasAttribute("data-bc-color"))return;
-  const card=e.target.closest("[data-bc-row]"),o=card&&bcOrders[+card.dataset.bcRow];if(!o)return;
-  o.color=e.target.value;bcPreview();
- });
+ $("bcColor").addEventListener("change",e=>{const o=bcOrders[bcAct];if(!o||String(o.color).toLowerCase()===e.target.value.toLowerCase())return;o.color=e.target.value;bcRender();bcPreview()});
  list.addEventListener("click",e=>{
-  const b=e.target.closest("[data-bc-remove]");if(!b||bcOrders.length===1)return;
-  bcOrders.splice(+b.dataset.bcRemove,1);bcRender();bcPreview();
+  const d=e.target.closest("[data-bc-remove]");
+  if(d){if(bcOrders.length===1)return;const i=+d.dataset.bcRemove;bcOrders.splice(i,1);if(bcAct>=i&&bcAct>0)bcAct--;bcLoad();bcRender();bcPreview();return}
+  const r=e.target.closest("[data-bc-row]");if(!r)return;
+  bcAct=+r.dataset.bcRow;bcLoad();bcRender();
  });
- $("bagAdd").onclick=()=>{bcOrders.push({...BC_DEFAULT,text:""});bcRender();bcPreview();list.querySelector(`[data-bc-row="${bcOrders.length-1}"] input`)?.focus()};
+ $("bagAdd").onclick=()=>{if(bcOrders.length>=bcMax)return;const c=bcOrders[bcAct]?bcOrders[bcAct].color:BC_DEFAULT.color;bcOrders.push({...BC_DEFAULT,text:"",color:c});bcAct=bcOrders.length-1;bcLoad();bcRender();bcPreview();$("bcText").focus()};
  /* ---------- Unduh 3MF ---------- */
  async function bcExport(){
   const groups=[],n=bcOrders.length;
@@ -3056,9 +3077,9 @@ window.addEventListener('message',ev=>{
  };
  $("rst").onclick=()=>{
   if(active!==P6)return rst0&&rst0();
-  bcOrders=[{...BC_DEFAULT}];bcRender();bcPreview();
+  bcOrders=[{...BC_DEFAULT}];bcAct=0;bcLoad();bcRender();bcPreview();
  };
- window.__dsBag={lib:{BCF,layout,letterGeo},bcPrice,P6,bcExport,bcShown,bcFit,orders:()=>bcOrders,setOrders:v=>{bcOrders=v.map(o=>({...BC_DEFAULT,...o}));bcRender();bcPreview()}};
+ window.__dsBag={lib:{BCF,layout,letterGeo},bcPrice,P6,bcExport,bcShown,bcFit,orders:()=>bcOrders,setOrders:v=>{bcOrders=v.map(o=>({...BC_DEFAULT,...o}));bcAct=0;bcLoad();bcRender();bcPreview()}};
  bcRender();
 })();
 </script>
