@@ -337,7 +337,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-07 r85</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-07 r86</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -379,10 +379,10 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <div class="nsopt"><button class="pri" id="twnf">Gambar tidak dibalik<br><small style="font-weight:400;color:#fff;opacity:.95;display:block">Untuk logo &amp; tulisan, tetap terbaca</small></button><button id="twfl">Gambar ikut dicerminkan<br><small style="font-weight:400;color:#666;display:block">Untuk motif simetris kiri-kanan</small></button></div>
   <div class="mact"><button data-x>Batal</button></div></div></div><div class="modal" id="mpdf" hidden><div class="mbox pdfbox"><b id="pdft">PDF</b><small id="pdfh"></small><div id="pdfg"></div>
   <div class="mact"><button data-x>Batal</button><button id="pdfall">Pilih semua</button><button class="pri" id="pdfok" disabled>Masukkan</button></div></div></div>
-<input type="file" id="libfile" accept="image/*,application/pdf,.pdf" multiple hidden><div id="pe" hidden><div class="pebar"><button id="peclose">&larr; Kembali</button><button id="peopen">Buka .zprj</button><button id="pesave" class="pri">Simpan .zprj</button><span class="sep"></span>
+<input type="file" id="libfile" accept="image/*,application/pdf,.pdf" multiple hidden><div id="pe" hidden><div class="pebar"><button id="peclose">&larr; Kembali</button><button id="peopen">Buka .zprj</button><button id="pesave" class="pri">Simpan .zprj</button><span class="sep"></span><button id="peprep" class="pri" style="background:#1f7a4d;border-color:#1f7a4d">Siapkan untuk print</button><span class="sep"></span>
 <label>Offset <input type="text" id="peoff" value="10" inputmode="decimal"> mm</label><button id="pedoff">Offset Pattern Outline</button><button id="pestr">Delete All Curve Points</button><span class="sep"></span>
 <label><input type="checkbox" id="pemulti"> Pilih banyak</label><button id="peselnone">Batal pilih</button><button id="peundo">Undo</button><button id="pefit">Pas layar</button></div>
-<canvas id="pecv"></canvas><div id="peinfo">Buka file .zprj untuk mulai</div></div>
+<canvas id="pecv"></canvas><div id="peinfo">Buka file .zprj untuk mulai</div><div style="padding:3px 10px 6px;font-size:11px;color:#7a828e;background:#fff">Mouse: klik garis/pola untuk memilih, seret kotak untuk memilih banyak garis, tombol tengah atau Spasi+seret untuk menggeser, scroll untuk zoom, klik kanan untuk menu.</div></div>
 <div id="pemenu" hidden><button data-pa="off">Offset Pattern Outline</button><button data-pa="str">Delete All Curve Points</button><div class="hr"></div><button data-pa="undo">Undo</button></div>
 <div id="toast"></div>
 
@@ -1341,14 +1341,22 @@ async function tandaRun(f){busy('Membaca '+f.name+'…');await tick();
 
 /* ---------- Edit pola (Tahap 1): buka .zprj, pilih garis, Offset Pattern Outline per garis, Delete All Curve Points, simpan kembali .zprj ----------
    Semua proses di perangkat. Bentuk 3D tidak dihitung ulang (untuk persiapan print). */
-const PE={st:null,name:'',pats:[],sel:new Set(),view:{s:1,x:0,y:0},undo:[],dirty:false};
+const PE={st:null,name:'',pats:[],sel:new Set(),view:{s:1,x:0,y:0},undo:[],dirty:false,img:{},gfx:[],box:null};
 const peKey=(pi,li)=>pi+':'+li;
 function peM(M,p){return[M[0]*p[0]+M[3]*p[1]+M[6],M[1]*p[0]+M[4]*p[1]+M[7]]}
 function peLoad(st){PE.st=st;const pl=st.pac.get('mapPatternEditor').get('mapPatternList').get('listPattern').all();
   PE.pats=pl.map((p,i)=>{const sh=p.get('mapShape2D');const pts=sh.get('listPoint').all().map(q=>q.get('v2Position').slice());
     const lines=sh.get('listLine').all().map(L=>({a:L.get('uiStartPointIndex'),b:L.get('uiEndPointIndex'),cp:L.has('listPoint')?L.get('listPoint').all().map(q=>q.get('v2Position').slice()):[]}));
-    return{i,name:(st.patterns[i]&&st.patterns[i].name)||('Pola '+(i+1)),M:sh.get('mapTransformer2D').get('m3Matrix'),pts,lines,orig:JSON.stringify({pts,lines}),ch:false}});
-  PE.sel.clear();PE.undo=[];PE.dirty=false;peFit()}
+    return{i,fab:(st.patterns[i]&&st.patterns[i].fabColor)||null,name:(st.patterns[i]&&st.patterns[i].name)||('Pola '+(i+1)),M:sh.get('mapTransformer2D').get('m3Matrix'),pts,lines,orig:JSON.stringify({pts,lines}),ch:false}});
+  PE.sel.clear();PE.undo=[];PE.dirty=false;peGfx();peFit()}
+/* motif: grafik CLO (listMVGraphic) → gambar per pola, ditampilkan sebagai bayangan */
+function peGfx(){const st=PE.st,pe=st.pac.get('mapPatternEditor'),gl=pe.get('listMVGraphic'),gs=st.pac.get('listGraphicStyle');PE.gfx=[];if(!gl||!gs)return;
+  gl.all().forEach(g=>{let file=null;try{CLO.walk(gs.at(g.get('uiGraphicStyleIndex')|0),m=>{if(file||!m.has('listTexture'))return;m.get('listTexture').all().forEach(t=>{if(file||t.get('enType')!==0)return;const n=[t.get('qsUniqueFileName'),t.get('qsFileName')].map(v=>String(v||'').replace(/^.*[\\/]/,'')).find(v=>v&&st.zf[v]);if(n)file=n})})}catch(e){}
+    if(!file)return;const ol=g.get('listOverlayFabricShape2D');if(!ol)return;const gv=g.get('mapElement').get('bVisible')!==0;
+    ol.all().forEach(o=>{const el=o.get('mapElement');if(!gv||el.get('bVisible')===0)return;const sh=o.get('mapShape2D'),pts=sh.get('listPoint').all().map(q=>q.get('v2Position')),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
+      PE.gfx.push({pi:o.get('uiParentPatternSelfIndex')|0,Mo:sh.get('mapTransformer2D').get('m3Matrix'),x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys),z:o.get('fZOffsetV6')||0,file})})});
+  PE.gfx.sort((a,b)=>a.z-b.z);
+  [...new Set(PE.gfx.map(g=>g.file))].forEach(f=>{if(PE.img[f])return;const b=st.zf[f],im=new Image();im.onload=()=>peDraw();im.src=URL.createObjectURL(new Blob([b],{type:/\.jpe?g$/i.test(f)?'image/jpeg':'image/png'}));PE.img[f]=im})}
 /* contoh titik garis (lokal) */
 function peSeg(P,L,n){const A=P.pts[L.a],B=P.pts[L.b],out=[];n=n||(L.cp.length?16:1);
   for(let k=0;k<=n;k++){const t=k/n,u=1-t;if(L.cp.length==2){const c1=L.cp[0],c2=L.cp[1];out.push([u*u*u*A[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*B[0],u*u*u*A[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*B[1]])}
@@ -1361,10 +1369,18 @@ const peScr=p=>{const c=$('#pecv'),v=PE.view;return[c.clientWidth/2+(p[0]-v.x)*v
 const peWorld=(X,Y)=>{const c=$('#pecv'),v=PE.view;return[(X-c.clientWidth/2)/v.s+v.x,-(Y-c.clientHeight/2)/v.s+v.y]};
 function peDraw(){const c=$('#pecv');if(!c)return;const dpr=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(c.width!=W*dpr||c.height!=H*dpr){c.width=W*dpr;c.height=H*dpr}
   const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#c8c8c8';x.fillRect(0,0,W,H);
-  PE.pats.forEach(P=>{const o=peOutline(P).map(q=>peScr(peM(P.M,q)));x.beginPath();o.forEach((q,k)=>k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fillStyle=P.ch?'#2c3a4a':'#1b1b1f';x.fill();
+  const v=PE.view;
+  PE.pats.forEach(P=>{const o=peOutline(P).map(q=>peScr(peM(P.M,q)));x.beginPath();o.forEach((q,k)=>k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fillStyle=P.fab||'#1b1b1f';x.fill();
+    x.save();x.clip();PE.gfx.forEach(g=>{if(g.pi!==P.i)return;const im=PE.img[g.file];if(!im||!im.complete||!im.naturalWidth)return;
+      /* lokal grafik → lokal pola (Mo) → lembar (M) → layar */
+      const M=P.M,Mo=g.Mo,A=[M[0]*Mo[0]+M[3]*Mo[1],M[1]*Mo[0]+M[4]*Mo[1],M[0]*Mo[3]+M[3]*Mo[4],M[1]*Mo[3]+M[4]*Mo[4],M[0]*Mo[6]+M[3]*Mo[7]+M[6],M[1]*Mo[6]+M[4]*Mo[7]+M[7]];
+      const c=x.canvas,cx=c.clientWidth/2,cy=c.clientHeight/2;x.save();x.setTransform(dpr,0,0,dpr,0,0);x.transform(v.s,0,0,-v.s,cx-v.x*v.s,cy+v.y*v.s);x.transform(A[0],A[1],A[2],A[3],A[4],A[5]);
+      x.translate(0,g.y1+g.y0);x.scale(1,-1);x.drawImage(im,g.x0,g.y0,g.x1-g.x0,g.y1-g.y0);x.restore()});
+    if(P.ch){x.fillStyle='#ffffff18';x.fillRect(0,0,W,H)}x.restore();
     P.lines.forEach((L,li)=>{const s=peSeg(P,L).map(q=>peScr(peM(P.M,q)));const on=PE.sel.has(peKey(P.i,li));x.beginPath();s.forEach((q,k)=>k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));
       x.strokeStyle=on?'#ffd400':'#7fb2e5';x.lineWidth=on?3:1.4;x.stroke()});
     if(PE.view.s>0.6){x.fillStyle='#fff';P.pts.forEach(q=>{const s=peScr(peM(P.M,q));x.fillRect(s[0]-1.5,s[1]-1.5,3,3)})}});
+  if(PE.box){const[a0,b0,a1,b1]=PE.box;x.strokeStyle='#ff7a1a';x.setLineDash([5,4]);x.lineWidth=1.5;x.strokeRect(Math.min(a0,a1),Math.min(b0,b1),Math.abs(a1-a0),Math.abs(b1-b0));x.setLineDash([]);x.fillStyle='#ff7a1a22';x.fillRect(Math.min(a0,a1),Math.min(b0,b1),Math.abs(a1-a0),Math.abs(b1-b0))}
   const n=PE.sel.size;$('#peinfo').textContent=PE.st?(PE.name+' · '+PE.pats.length+' pola'+(n?' · '+n+' garis dipilih':'')+(PE.dirty?' · belum disimpan':'')):'Buka file .zprj untuk mulai'}
 function peHit(X,Y){let best=null,bd=9;PE.pats.forEach(P=>P.lines.forEach((L,li)=>{const s=peSeg(P,L).map(q=>peScr(peM(P.M,q)));for(let k=0;k+1<s.length;k++){const[a,b]=[s[k],s[k+1]],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((X-a[0])*dx+(Y-a[1])*dy)/l2)),d=Math.hypot(a[0]+t*dx-X,a[1]+t*dy-Y);if(d<bd){bd=d;best={P,li}}}}));
   if(best)return best;/* klik di dalam pola → seluruh garis pola itu */
@@ -1407,7 +1423,7 @@ function peApply(){const st=PE.st,pl=st.pac.get('mapPatternEditor').get('mapPatt
       const w=Math.max(0,1-Math.sqrt(bd)/FA);if(!w)continue;const dx=(newS[bk][0]-oldS[bk][0])*w,dy=(newS[bk][1]-oldS[bk][1])*w;tex[j]+=dx;tex[j+1]+=dy;rest[j]+=a*dx+c*dy;rest[j+1]+=b*dx+d*dy}
     me.set('baTex',new Uint8Array(tex.buffer));me.set('baRest',new Uint8Array(rest.buffer))})}
 async function peSave(){if(!PE.st)return;if(!PE.dirty){toast('Belum ada perubahan');return}busy('Menyimpan pola…');await tick();
-  try{peApply();const out=CLO.writeZprj(PE.st,[],null,null,{keepOld:true,pacLevel:6});const blob=new Blob([out],{type:'application/octet-stream'});const name=PE.name.replace(/\.zprj$/i,'')+'_EDIT.zprj';busy(null);
+  try{peApply();const out=CLO.writeZprj(PE.st,[],null,null,{keepOld:true,pacLevel:6});const blob=new Blob([out],{type:'application/octet-stream'});const name=PE.name.replace(/\.zprj$/i,'').replace(/_POLA$/,'')+'_POLA.zprj';busy(null);
     let saved=false;if(typeof window.showSaveFilePicker=='function'){try{const h=await showSaveFilePicker({suggestedName:name,types:[{description:'File CLO 3D',accept:{'application/octet-stream':['.zprj']}}]});const w=await h.createWritable();await w.write(blob);await w.close();saved=true}catch(e){if(e&&e.name==='AbortError'){toast('Simpan dibatalkan');return}}}
     if(!saved){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}
     /* buka ulang dari hasil simpan supaya edit berikutnya berangkat dari file baru */
@@ -1416,10 +1432,16 @@ async function peSave(){if(!PE.st)return;if(!PE.dirty){toast('Belum ada perubaha
 async function peOpenFile(f){busy('Membuka '+f.name+'…');await tick();try{const st=CLO.readZprj(new Uint8Array(await f.arrayBuffer()));PE.name=f.name;peLoad(st)}catch(e){toast('File tidak bisa dibuka: '+((e&&e.message)||e))}finally{busy(null)}}
 function peOpen(){document.body.classList.add('pemode');$('#pe').hidden=false;setTimeout(()=>{peFit();peDraw()},30)}
 function peClose(){if(PE.dirty&&!confirm('Perubahan pola belum disimpan. Tutup?'))return;document.body.classList.remove('pemode');$('#pe').hidden=true}
-{const c=$('#pecv');let drag=null,moved=false;
-  c.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:PE.view.x,vy:PE.view.y};moved=false;c.setPointerCapture(e.pointerId)});
-  c.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(moved){PE.view.x=drag.vx-dx/PE.view.s;PE.view.y=drag.vy+dy/PE.view.s;peDraw()}});
-  c.addEventListener('pointerup',e=>{const was=drag;drag=null;if(!was||moved||!PE.st)return;const r=c.getBoundingClientRect(),h=peHit(e.clientX-r.left,e.clientY-r.top),add=e.shiftKey||e.ctrlKey||e.metaKey||$('#pemulti').checked;
+{const c=$('#pecv');let drag=null,moved=false,space=false;
+  document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('#pe').hidden){space=true;c.style.cursor='grab'}});document.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;c.style.cursor=''}});
+  c.addEventListener('pointerdown',e=>{if(e.button===2)return;const r=c.getBoundingClientRect(),pan=e.pointerType!=='mouse'||e.button===1||space;
+    drag={pan,x:e.clientX,y:e.clientY,sx:e.clientX-r.left,sy:e.clientY-r.top,vx:PE.view.x,vy:PE.view.y};moved=false;c.setPointerCapture(e.pointerId);if(e.button===1)e.preventDefault()});
+  c.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(!moved)return;
+    if(drag.pan){PE.view.x=drag.vx-dx/PE.view.s;PE.view.y=drag.vy+dy/PE.view.s}else{const r=c.getBoundingClientRect();PE.box=[drag.sx,drag.sy,e.clientX-r.left,e.clientY-r.top]}peDraw()});
+  c.addEventListener('pointerup',e=>{const was=drag;drag=null;if(!was||!PE.st)return;const add=e.shiftKey||e.ctrlKey||e.metaKey||$('#pemulti').checked;
+    if(moved&&!was.pan&&PE.box){/* seleksi kotak: garis yang seluruhnya di dalam kotak */const[x0,y0,x1,y1]=PE.box,bx0=Math.min(x0,x1),bx1=Math.max(x0,x1),by0=Math.min(y0,y1),by1=Math.max(y0,y1);PE.box=null;if(!add)PE.sel.clear();
+      PE.pats.forEach(P=>P.lines.forEach((L,li)=>{if(peSeg(P,L).every(q=>{const s=peScr(peM(P.M,q));return s[0]>=bx0&&s[0]<=bx1&&s[1]>=by0&&s[1]<=by1}))PE.sel.add(peKey(P.i,li))}));peDraw();return}
+    PE.box=null;if(moved)return;const r=c.getBoundingClientRect(),h=peHit(e.clientX-r.left,e.clientY-r.top);
     if(!add)PE.sel.clear();if(h){const keys=h.li<0?h.P.lines.map((_,li)=>peKey(h.P.i,li)):[peKey(h.P.i,h.li)];const all=keys.every(k=>PE.sel.has(k));keys.forEach(k=>all&&add?PE.sel.delete(k):PE.sel.add(k))}peDraw()});
   c.addEventListener('wheel',e=>{e.preventDefault();const r=c.getBoundingClientRect(),w=peWorld(e.clientX-r.left,e.clientY-r.top),k=Math.exp(-e.deltaY*0.0015);PE.view.s*=k;PE.view.x=w[0]-(w[0]-PE.view.x)/k;PE.view.y=w[1]-(w[1]-PE.view.y)/k;peDraw()},{passive:false});
   c.addEventListener('contextmenu',e=>{e.preventDefault();if(!PE.st)return;const m=$('#pemenu');m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';m.hidden=false});
@@ -1431,6 +1453,80 @@ function peClose(){if(PE.dirty&&!confirm('Perubahan pola belum disimpan. Tutup?'
   $('#pemenu').addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(!b)return;$('#pemenu').hidden=true;const a=b.dataset.pa;if(a=='off')peDoOffset();else if(a=='str')peDoStraight();else if(a=='undo')peUndo()});
   document.addEventListener('keydown',e=>{if($('#pe').hidden)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();peUndo()}else if(e.key=='Escape'){PE.sel.clear();peDraw()}});
   const b=$('#bpe');if(b)b.onclick=peOpen}
+/* ---------- Split badan depan (zipper) + Siapkan untuk print ---------- */
+function peMaxId(pac){let m=0;CLO.walk(pac,x=>{for(const e of x.e){if(e.t===5&&/^ui(ID|StyleID|StyleChipID|ItemID|SelfID)$/.test(e.k)){const v=x.get(e.k);if(v>m&&v<0x7fffffff)m=v}}});return m}
+function peUuid(){return'{'+'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=='x'?r:(r&3|8)).toString(16)})+'}'}
+function peReId(node,idm,nid){CLO.walk(node,x=>{for(const e of x.e){if(e.t===5&&/^ui(ID|StyleID|StyleChipID|ItemID|SelfID)$/.test(e.k)){const v=x.get(e.k);if(v>0&&v<0x7fffffff){if(!idm[v])idm[v]=nid();x.set(e.k,idm[v])}}else if((e.k==='qsUuid'||e.k==='qsUuidUTF8')&&e.t===15){const v=x.get(e.k);if(v)x.set(e.k,peUuid())}}})}
+const peF32=r=>new Float32Array(r.buffer.slice(r.byteOffset,r.byteOffset+r.byteLength)),peU32=r=>new Uint32Array(r.buffer.slice(r.byteOffset,r.byteOffset+r.byteLength)),peB=a=>new Uint8Array(a.buffer.slice(0));
+function peSplitFront(fi){const st=PE.st,pac=st.pac,pe=pac.get('mapPatternEditor'),mpl=pe.get('mapPatternList'),plist=mpl.get('listPattern'),p=plist.at(fi);
+  const P0=p.get('mapShape2D').get('listPoint').all().map(q=>q.get('v2Position')),xs=P0.map(q=>q[0]),cx=(Math.min(...xs)+Math.max(...xs))/2;
+  const ax=P0.map((q,i)=>Math.abs(q[0]-cx)<0.6?i:-1).filter(i=>i>=0);if(ax.length<2)return null;
+  const iT=ax.reduce((a,b)=>P0[b][1]>P0[a][1]?b:a),iB=ax.reduce((a,b)=>P0[b][1]<P0[a][1]?b:a);
+  const L0=p.get('mapShape2D').get('listLine').all().map(L=>[L.get('uiStartPointIndex'),L.get('uiEndPointIndex')]);
+  /* urutan garis mulai dari titik atas */
+  const arc=(from,to)=>{const out=[];let v=from,g=0;while(v!==to&&g++<L0.length){const li=L0.findIndex(l=>l[0]===v);if(li<0)return null;out.push(li);v=L0[li][1]}return v===to?out:null};
+  const a1=arc(iT,iB),a2=arc(iB,iT);if(!a1||!a2)return null;
+  const side=lis=>{let s=0;lis.forEach(li=>{s+=P0[L0[li][1]][0]-cx});return s};const left=side(a1)<side(a2)?a1:a2,right=left===a1?a2:a1;
+  let nextId=peMaxId(pac)+1;const nid=()=>nextId++;
+  const p2=CLO.clone(p);const idm={};peReId(p2,idm,nid);let gid=0;plist.all().forEach(q=>{const g=q.get('uiPatternGID');if(g>gid)gid=g});if(p2.has('uiPatternGID'))p2.set('uiPatternGID',++gid);
+  /* ubah satu pola menjadi separuh: titik busur + garis tengah lurus; jaring dipotong menurut titik berat segitiga */
+  const half=(pp,lis,isLeft)=>{const sh=pp.get('mapShape2D'),lp=sh.get('listPoint'),ll=sh.get('listLine'),pts=lp.all(),lines=ll.all();
+    const vs=[L0[lis[0]][0],...lis.map(li=>L0[li][1])],vm={};vs.forEach((v,k)=>vm[v]=k);
+    const nP=vs.map(v=>pts[v]);const nL=lis.map(li=>{const L=lines[li];L.set('uiStartPointIndex',vm[L0[li][0]]);L.set('uiEndPointIndex',vm[L0[li][1]]);return L});
+    const tpl=lines.find((L,li)=>!lis.includes(li))||lines[0],cl=CLO.clone(tpl);peReId(cl,{},nid);cl.set('uiStartPointIndex',vs.length-1);cl.set('uiEndPointIndex',0);
+    if(cl.has('listPoint')){const x=cl.get('listPoint');x.all();x.items=[];x.dirty=true}nL.push(cl);
+    nL.forEach(L=>{if(L.has('listMeshPoint')){const x=L.get('listMeshPoint');x.all();x.items=[];x.dirty=true}});
+    const a=new CLO.CList(22,nP,null);a.dirty=true;sh.set('listPoint',a);const b=new CLO.CList(22,nL,null);b.dirty=true;sh.set('listLine',b);
+    const me=pp.get('mapFabricShape2D').get('mapMesh2D'),tex=peF32(me.raw('baTex')),rest=peF32(me.raw('baRest')),tri=peU32(me.raw('baTri')),p3=peF32(pp.raw('baPosition3D'));
+    const keep=[],map=new Map();for(let t=0;t<tri.length;t+=3){const c=(tex[2*tri[t]]+tex[2*tri[t+1]]+tex[2*tri[t+2]])/3;if((c<cx)===isLeft)keep.push(tri[t],tri[t+1],tri[t+2])}
+    keep.forEach(v=>{if(!map.has(v))map.set(v,map.size)});const n=map.size,T2=new Float32Array(2*n),R2=new Float32Array(2*n),Q3=new Float32Array(3*n);
+    map.forEach((k,v)=>{T2[2*k]=tex[2*v];T2[2*k+1]=tex[2*v+1];R2[2*k]=rest[2*v];R2[2*k+1]=rest[2*v+1];Q3[3*k]=p3[3*v];Q3[3*k+1]=p3[3*v+1];Q3[3*k+2]=p3[3*v+2]});
+    const TR=new Uint32Array(keep.map(v=>map.get(v)));me.set('baTex',peB(T2));me.set('baRest',peB(R2));me.set('baTri',peB(TR));if(me.has('baBaseTri'))me.set('baBaseTri',peB(TR));pp.set('baPosition3D',peB(Q3));
+    ['uiVertexCount2D','uiBaseVertexCount'].forEach(k=>me.has(k)&&me.set(k,n));['uiTriangleCount','uiBaseTriangleCount'].forEach(k=>me.has(k)&&me.set(k,TR.length/3));
+    const mpl2=me.get('listMeshPointList');if(mpl2&&mpl2.length){mpl2.all();mpl2.items=[];mpl2.dirty=true}
+    return nL.length-1};
+  const cL=half(p,left,true),cR=half(p2,right,false);
+  /* geser separuh kanan sedikit di lembar */
+  const t2=p2.get('mapShape2D').get('mapTransformer2D'),M2=t2.get('m3Matrix').slice();M2[6]+=45*Math.sign(M2[0]||1);t2.set('m3Matrix',M2);
+  /* jahitan yang menyentuh pola ini dibuang (nomor garis berubah) */
+  const dropSeams=grp=>{const l=grp&&grp.get('listSeamLinePairGroup');if(!l)return;const keep=l.all().filter(g=>{let hit=false;CLO.walk(g,x=>{if(x.has('uiSelfIndex')&&x.has('uiStartIndex')&&(x.get('uiSelfIndex')|0)===fi)hit=true});return!hit});const n=new CLO.CList(l.et||22,keep,null);n.dirty=true;grp.set('listSeamLinePairGroup',n)};
+  dropSeams(pe.get('mapSeamLinePairGroup'));dropSeams(pe.get('mapSeamLinePairGroupWithHalfSymmetry'));
+  plist.push(p2);const ni=plist.length-1;
+  try{const old=mpl.raw('arrSymmetricIndex');if(old){const nb=new Uint8Array(old.length+4);nb.set(old);new DataView(nb.buffer).setUint32(0,plist.length,true);nb.fill(255,old.length);mpl.set('arrSymmetricIndex',nb)}}catch(e){console.warn('asi',e)}
+  try{const li=mpl.get('listInstance');if(li&&li.length)li.push(CLO.clone(li.at(Math.min(fi,li.length-1))))}catch(e){console.warn('inst',e)}
+  if(pe.has('uiMaxGID')&&pe.get('uiMaxGID')<gid)pe.set('uiMaxGID',gid);
+  /* warna kain & serat untuk pola baru */
+  const cws=pac.get('mapColorWay')&&pac.get('mapColorWay').get('mapNewColorway')&&pac.get('mapColorWay').get('mapNewColorway').get('listColorway');
+  const hasOld=m=>{let h=false;CLO.walk(m,x=>{for(const e of x.e)if(e.t===5&&idm[x.get(e.k)])h=true});return h},remap=m=>CLO.walk(m,x=>{for(const e of x.e)if(e.t===5&&idm[x.get(e.k)])x.set(e.k,idm[x.get(e.k)])});
+  if(cws)cws.all().forEach(cw=>{const as=cw.get('mapAssign');if(!as)return;['listPatternToFabric','listFabricShape2DToGrainLineInfo'].forEach(k=>{const l=as.get(k);if(!l)return;l.all().filter(hasOld).forEach(x=>{const y=CLO.clone(x);remap(y);l.push(y)})})});
+  /* motif: grafik pola depan disalin untuk separuh kanan */
+  const gl=pe.get('listMVGraphic');if(gl){const add=[];gl.all().forEach(g=>{const ol=g.get('listOverlayFabricShape2D');if(!ol||!ol.all().some(o=>(o.get('uiParentPatternSelfIndex')|0)===fi))return;
+    const gm={},g2=CLO.clone(g);peReId(g2,gm,nid);g2.get('listOverlayFabricShape2D').all().forEach(o=>o.set('uiParentPatternSelfIndex',ni));add.push(g2);
+    const oldId=g.get('mapElement').get('uiID'),newId=g2.get('mapElement').get('uiID');if(cws)cws.all().forEach(cw=>{const l=cw.get('mapAssign')&&cw.get('mapAssign').get('listGraphicToStyle');if(!l)return;l.all().filter(x=>x.get('uiItemID')===oldId).forEach(x=>{const y=CLO.clone(x);y.set('uiItemID',newId);l.push(y)})})});add.forEach(g=>gl.push(g))}
+  Object.keys(st.zf).forEach(n=>{if(/\.pos$/i.test(n))delete st.zf[n]});try{const o=JSON.parse(new TextDecoder().decode(st.zf['clofiles.json']));Object.keys(o).forEach(n=>{if(/\.pos$/i.test(n))delete o[n]});st.zf['clofiles.json']=new TextEncoder().encode(JSON.stringify(o,null,1))}catch(e){}
+  st.patterns.push({...st.patterns[fi]});return{l:[fi,cL],r:[ni,cR]}}
+function peSheetPts(P){return P.pts.map(q=>peM(P.M,q))}
+function pePrep(){if(!PE.st){toast('Buka file .zprj dulu');return}
+  if(!confirm('Siapkan untuk print:\n• Badan depan dipotong dua di tengah (zipper)\n• Kampuh 1 cm semua garis\n• Tepi zipper 1,2 cm\n• Ujung kerah 1,5 cm\n• Garis samping atas celana 1,5 cm\n\nLanjut?'))return;
+  busy('Menyiapkan pola untuk print…');
+  try{if(PE.dirty){peApply();PE.dirty=false}
+    const centers=[];let nsplit=0;const zip=[];
+    for(let i=0;i<PE.pats.length;i++){if(!/Body_Front/i.test(PE.pats[i].name))continue;const P=PE.pats[i],xs=P.pts.map(q=>q[0]),cx=(Math.min(...xs)+Math.max(...xs))/2;
+      if(!(P.pts.some(q=>q[0]<cx-5)&&P.pts.some(q=>q[0]>cx+5)))continue;/* sudah separuh */
+      const r=peSplitFront(i);if(r){nsplit++;zip.push(r.l,r.r)}}
+    const keepName=PE.name;peLoad(PE.st);PE.name=keepName;
+    const legs=PE.pats.filter(P=>/Leg_Outside_1/i.test(P.name)),legC=legs.length?legs.reduce((s,P)=>{const a=peSheetPts(P).map(q=>q[0]);return s+(Math.min(...a)+Math.max(...a))/2},0)/legs.length:0;
+    let nsp=0;
+    PE.pats.forEach(P=>{const dm={};P.lines.forEach((_,li)=>dm[li]=10);
+      zip.forEach(([pi,li])=>{if(pi===P.i){dm[li]=12;nsp++}});
+      if(/Neck_Collar/i.test(P.name)){const xs=P.pts.map(q=>q[0]),x0=Math.min(...xs),x1=Math.max(...xs);P.lines.forEach((L,li)=>{const A=P.pts[L.a],B=P.pts[L.b];if(Math.hypot(B[0]-A[0],B[1]-A[1])<35&&((Math.abs(A[0]-x0)<2&&Math.abs(B[0]-x0)<2)||(Math.abs(A[0]-x1)<2&&Math.abs(B[0]-x1)<2))){dm[li]=15;nsp++}})}
+      if(/Leg_Outside_1/i.test(P.name)){const S=peSheetPts(P),sx=S.map(q=>q[0]),mid=(Math.min(...sx)+Math.max(...sx))/2,out=legs.length>1?(mid<legC?-1:1):-1;
+        const ext=out<0?Math.min(...sx):Math.max(...sx);let E=-1,by=-1e18;S.forEach((q,k)=>{if(Math.abs(q[0]-ext)<2&&q[1]>by){by=q[1];E=k}});
+        let best=-1,bh=-1e18;P.lines.forEach((L,li)=>{if(L.a!==E&&L.b!==E)return;const o=L.a===E?L.b:L.a;if(S[o][1]>bh){bh=S[o][1];best=li}});if(best>=0){dm[best]=15;nsp++}}
+      peOffset(P,dm)});
+    PE.dirty=true;PE.sel.clear();peDraw();toast('Siap print: '+nsplit+' badan depan dipotong, kampuh 1 cm + '+nsp+' garis khusus. Cek lalu Simpan.')}
+  catch(e){console.error(e);toast('Gagal menyiapkan: '+((e&&e.message)||e))}finally{busy(null)}}
+{const b=$('#peprep');if(b)b.onclick=pePrep}
 
 /* ---------- file CLO (.zprj): buka & simpan ---------- */
 const busy=(t,pct)=>{const b=$('#busy');if(t){$('#busyt').textContent=t;b.hidden=false;const bar=$('#busyp');if(pct==null){bar.hidden=true}else{bar.hidden=false;bar.firstElementChild.style.width=Math.max(2,Math.min(100,pct))+'%';$('#busypc').textContent=Math.round(pct)+'%'}}else b.hidden=true};
