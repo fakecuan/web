@@ -226,6 +226,7 @@ body.pemode>*:not(#pe):not(#busy):not(#toast):not(script):not(style):not(input){
 body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
 #pe .pebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;background:#fff;border-bottom:1px solid #d9dde3}
 #pe .pebar button{border:1px solid #cfd5dd;background:#fff;border-radius:9px;padding:7px 11px;font:600 13px system-ui,sans-serif;cursor:pointer}
+#pe .pebar button.on{background:#ff2d55;border-color:#ff2d55;color:#fff}
 #pe .pebar button.pri{background:#ff7a1a;border-color:#ff7a1a;color:#fff}
 #pe .pebar input[type=text]{width:58px;padding:6px 7px;border:1px solid #cfd5dd;border-radius:8px;font:600 13px system-ui,sans-serif;text-align:right}
 #pe .pebar .sep{width:1px;height:24px;background:#d9dde3;margin:0 3px}
@@ -337,7 +338,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-07 r86</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-07 r87</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -381,7 +382,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <div class="mact"><button data-x>Batal</button><button id="pdfall">Pilih semua</button><button class="pri" id="pdfok" disabled>Masukkan</button></div></div></div>
 <input type="file" id="libfile" accept="image/*,application/pdf,.pdf" multiple hidden><div id="pe" hidden><div class="pebar"><button id="peclose">&larr; Kembali</button><button id="peopen">Buka .zprj</button><button id="pesave" class="pri">Simpan .zprj</button><span class="sep"></span><button id="peprep" class="pri" style="background:#1f7a4d;border-color:#1f7a4d">Siapkan untuk print</button><span class="sep"></span>
 <label>Offset <input type="text" id="peoff" value="10" inputmode="decimal"> mm</label><button id="pedoff">Offset Pattern Outline</button><button id="pestr">Delete All Curve Points</button><span class="sep"></span>
-<label><input type="checkbox" id="pemulti"> Pilih banyak</label><button id="peselnone">Batal pilih</button><button id="peundo">Undo</button><button id="pefit">Pas layar</button></div>
+<label><input type="checkbox" id="pemulti"> Pilih banyak</label><button id="peselnone">Batal pilih</button><button id="peundo">Undo</button><button id="perul">📏 Penggaris</button><button id="pefit">Pas layar</button></div>
 <canvas id="pecv"></canvas><div id="peinfo">Buka file .zprj untuk mulai</div><div style="padding:3px 10px 6px;font-size:11px;color:#7a828e;background:#fff">Mouse: klik garis/pola untuk memilih, seret kotak untuk memilih banyak garis, tombol tengah atau Spasi+seret untuk menggeser, scroll untuk zoom, klik kanan untuk menu.</div></div>
 <div id="pemenu" hidden><button data-pa="off">Offset Pattern Outline</button><button data-pa="str">Delete All Curve Points</button><div class="hr"></div><button data-pa="undo">Undo</button></div>
 <div id="toast"></div>
@@ -1379,17 +1380,20 @@ function peDraw(){const c=$('#pecv');if(!c)return;const dpr=window.devicePixelRa
     if(P.ch){x.fillStyle='#ffffff18';x.fillRect(0,0,W,H)}x.restore();
     P.lines.forEach((L,li)=>{const s=peSeg(P,L).map(q=>peScr(peM(P.M,q)));const on=PE.sel.has(peKey(P.i,li));x.beginPath();s.forEach((q,k)=>k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));
       x.strokeStyle=on?'#ffd400':'#7fb2e5';x.lineWidth=on?3:1.4;x.stroke()});
+    if(P.seam){const sp=peOutline({pts:P.seam.pts,lines:P.seam.lines}).map(q=>peScr(peM(P.M,q)));x.beginPath();sp.forEach((q,k)=>k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.setLineDash([6,4]);x.strokeStyle='#ffffffcc';x.lineWidth=1.2;x.stroke();x.setLineDash([3,4]);x.strokeStyle='#5b4bd6';x.stroke();x.setLineDash([])}
     if(PE.view.s>0.6){x.fillStyle='#fff';P.pts.forEach(q=>{const s=peScr(peM(P.M,q));x.fillRect(s[0]-1.5,s[1]-1.5,3,3)})}});
   if(PE.box){const[a0,b0,a1,b1]=PE.box;x.strokeStyle='#ff7a1a';x.setLineDash([5,4]);x.lineWidth=1.5;x.strokeRect(Math.min(a0,a1),Math.min(b0,b1),Math.abs(a1-a0),Math.abs(b1-b0));x.setLineDash([]);x.fillStyle='#ff7a1a22';x.fillRect(Math.min(a0,a1),Math.min(b0,b1),Math.abs(a1-a0),Math.abs(b1-b0))}
-  const n=PE.sel.size;$('#peinfo').textContent=PE.st?(PE.name+' · '+PE.pats.length+' pola'+(n?' · '+n+' garis dipilih':'')+(PE.dirty?' · belum disimpan':'')):'Buka file .zprj untuk mulai'}
+  if(PE.rul&&PE.rul.b){const a=peScr(PE.rul.a),b=peScr(PE.rul.b);x.strokeStyle='#ff2d55';x.lineWidth=2;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();[a,b].forEach(q=>{x.fillStyle='#ff2d55';x.beginPath();x.arc(q[0],q[1],4,0,7);x.fill()});
+    const d=Math.hypot(PE.rul.b[0]-PE.rul.a[0],PE.rul.b[1]-PE.rul.a[1])/(PE.rul.k||1),t=(d/10).toFixed(2)+' cm ('+d.toFixed(1)+' mm)';x.font='600 13px system-ui';const tw=x.measureText(t).width;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2-12;x.fillStyle='#ff2d55';x.fillRect(mx-tw/2-6,my-11,tw+12,20);x.fillStyle='#fff';x.fillText(t,mx-tw/2,my+4)}
+  const n=PE.sel.size;$('#peinfo').textContent=PE.st?(PE.name+' · '+PE.pats.length+' pola'+(n?' · '+n+' garis dipilih'+(n==1?(()=>{const[pi,li]=[...PE.sel][0].split(':').map(Number),P=PE.pats[pi],sg=peSeg(P,P.lines[li],32);let L=0;for(let k=1;k<sg.length;k++)L+=Math.hypot(sg[k][0]-sg[k-1][0],sg[k][1]-sg[k-1][1]);return' (panjang '+(L/10).toFixed(2)+' cm)'})():''):'')+(PE.dirty?' · belum disimpan':'')):'Buka file .zprj untuk mulai'}
 function peHit(X,Y){let best=null,bd=9;PE.pats.forEach(P=>P.lines.forEach((L,li)=>{const s=peSeg(P,L).map(q=>peScr(peM(P.M,q)));for(let k=0;k+1<s.length;k++){const[a,b]=[s[k],s[k+1]],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((X-a[0])*dx+(Y-a[1])*dy)/l2)),d=Math.hypot(a[0]+t*dx-X,a[1]+t*dy-Y);if(d<bd){bd=d;best={P,li}}}}));
   if(best)return best;/* klik di dalam pola → seluruh garis pola itu */
   const w=peWorld(X,Y);for(const P of PE.pats){const o=peOutline(P).map(q=>peM(P.M,q));let c=false;for(let i=0,j=o.length-1;i<o.length;j=i++){const[xi,yi]=o[i],[xj,yj]=o[j];if((yi>w[1])!=(yj>w[1])&&w[0]<(xj-xi)*(w[1]-yi)/(yj-yi)+xi)c=!c}if(c)return{P,li:-1}}return null}
-function pePush(){PE.undo.push(JSON.stringify(PE.pats.map(P=>({pts:P.pts,lines:P.lines,ch:P.ch}))));if(PE.undo.length>40)PE.undo.shift()}
+function pePush(){PE.undo.push(JSON.stringify(PE.pats.map(P=>({pts:P.pts,lines:P.lines,ch:P.ch,seam:P.seam||null}))));if(PE.undo.length>40)PE.undo.shift()}
 function peUndo(){const s=PE.undo.pop();if(!s){toast('Tidak ada yang bisa dibatalkan');return}JSON.parse(s).forEach((o,i)=>{Object.assign(PE.pats[i],o)});PE.dirty=PE.pats.some(P=>P.ch);peDraw()}
 function peSelLines(){const m={};PE.sel.forEach(k=>{const[pi,li]=k.split(':').map(Number);(m[pi]=m[pi]||[]).push(li)});return m}
 /* Offset Pattern Outline per garis: tiap garis terpilih bergeser keluar d mm; titik sudut = perpotongan garis yang sudah digeser */
-function peOffset(P,dmap){const n=P.pts.length;const area=(()=>{const o=peOutline(P,8);let a=0;for(let i=0,j=o.length-1;i<o.length;j=i++)a+=(o[j][0]-o[i][0])*(o[j][1]+o[i][1]);return a})();const sg=area>0?1:-1;
+function peOffset(P,dmap){if(!P.seam)P.seam={pts:P.pts.map(q=>q.slice()),lines:P.lines.map(L=>({...L,cp:L.cp.map(c=>c.slice())}))};const n=P.pts.length;const area=(()=>{const o=peOutline(P,8);let a=0;for(let i=0,j=o.length-1;i<o.length;j=i++)a+=(o[j][0]-o[i][0])*(o[j][1]+o[i][1]);return a})();const sg=area>0?1:-1;
   const tan=(L,end)=>{const A=P.pts[L.a],B=P.pts[L.b];let v;if(L.cp.length){v=end?[B[0]-L.cp[L.cp.length-1][0],B[1]-L.cp[L.cp.length-1][1]]:[L.cp[0][0]-A[0],L.cp[0][1]-A[1]]}else v=[B[0]-A[0],B[1]-A[1]];
     const l=Math.hypot(v[0],v[1]);if(l<1e-9)v=[B[0]-A[0],B[1]-A[1]];const l2=Math.hypot(v[0],v[1])||1;return[v[0]/l2,v[1]/l2]};
   const nrm=t=>[t[1]*sg,-t[0]*sg];/* normal keluar */
@@ -1427,18 +1431,22 @@ async function peSave(){if(!PE.st)return;if(!PE.dirty){toast('Belum ada perubaha
     let saved=false;if(typeof window.showSaveFilePicker=='function'){try{const h=await showSaveFilePicker({suggestedName:name,types:[{description:'File CLO 3D',accept:{'application/octet-stream':['.zprj']}}]});const w=await h.createWritable();await w.write(blob);await w.close();saved=true}catch(e){if(e&&e.name==='AbortError'){toast('Simpan dibatalkan');return}}}
     if(!saved){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}
     /* buka ulang dari hasil simpan supaya edit berikutnya berangkat dari file baru */
-    peLoad(CLO.readZprj(out));PE.name=name;peDraw();toast('Tersimpan: '+name)}
+    const seams=PE.pats.map(P=>P.seam||null);peLoad(CLO.readZprj(out));PE.pats.forEach((P,i)=>{if(seams[i])P.seam=seams[i]});PE.name=name;peDraw();toast('Tersimpan: '+name)}
   catch(e){console.error(e);toast('Gagal menyimpan: '+((e&&e.message)||e))}finally{busy(null)}}
 async function peOpenFile(f){busy('Membuka '+f.name+'…');await tick();try{const st=CLO.readZprj(new Uint8Array(await f.arrayBuffer()));PE.name=f.name;peLoad(st)}catch(e){toast('File tidak bisa dibuka: '+((e&&e.message)||e))}finally{busy(null)}}
 function peOpen(){document.body.classList.add('pemode');$('#pe').hidden=false;setTimeout(()=>{peFit();peDraw()},30)}
 function peClose(){if(PE.dirty&&!confirm('Perubahan pola belum disimpan. Tutup?'))return;document.body.classList.remove('pemode');$('#pe').hidden=true}
 {const c=$('#pecv');let drag=null,moved=false,space=false;
   document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('#pe').hidden){space=true;c.style.cursor='grab'}});document.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;c.style.cursor=''}});
-  c.addEventListener('pointerdown',e=>{if(e.button===2)return;const r=c.getBoundingClientRect(),pan=e.pointerType!=='mouse'||e.button===1||space;
+  const snap=(X,Y)=>{let best=null,bd=10;PE.pats.forEach(P=>P.pts.forEach(q=>{const s=peScr(peM(P.M,q)),d=Math.hypot(s[0]-X,s[1]-Y);if(d<bd){bd=d;best={w:peM(P.M,q),k:Math.hypot(P.M[0],P.M[1])||1}}}));if(best)return best;
+    let k=1;const w=peWorld(X,Y);for(const P of PE.pats){const o=peOutline(P).map(q=>peM(P.M,q));let cc=false;for(let i=0,j=o.length-1;i<o.length;j=i++){const[xi,yi]=o[i],[xj,yj]=o[j];if((yi>w[1])!=(yj>w[1])&&w[0]<(xj-xi)*(w[1]-yi)/(yj-yi)+xi)cc=!cc}if(cc){k=Math.hypot(P.M[0],P.M[1])||1;break}}return{w,k}};
+  c.addEventListener('pointerdown',e=>{if(e.button===2)return;const r=c.getBoundingClientRect();
+    if($('#perul').classList.contains('on')&&e.button===0&&!space){const s0=snap(e.clientX-r.left,e.clientY-r.top);PE.rul={a:s0.w,b:s0.w,k:s0.k,drag:true};c.setPointerCapture(e.pointerId);peDraw();return}
+    const pan=e.pointerType!=='mouse'||e.button===1||space;
     drag={pan,x:e.clientX,y:e.clientY,sx:e.clientX-r.left,sy:e.clientY-r.top,vx:PE.view.x,vy:PE.view.y};moved=false;c.setPointerCapture(e.pointerId);if(e.button===1)e.preventDefault()});
-  c.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(!moved)return;
+  c.addEventListener('pointermove',e=>{if(PE.rul&&PE.rul.drag){const r=c.getBoundingClientRect();PE.rul.b=snap(e.clientX-r.left,e.clientY-r.top).w;peDraw();return}if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(!moved)return;
     if(drag.pan){PE.view.x=drag.vx-dx/PE.view.s;PE.view.y=drag.vy+dy/PE.view.s}else{const r=c.getBoundingClientRect();PE.box=[drag.sx,drag.sy,e.clientX-r.left,e.clientY-r.top]}peDraw()});
-  c.addEventListener('pointerup',e=>{const was=drag;drag=null;if(!was||!PE.st)return;const add=e.shiftKey||e.ctrlKey||e.metaKey||$('#pemulti').checked;
+  c.addEventListener('pointerup',e=>{if(PE.rul&&PE.rul.drag){PE.rul.drag=false;peDraw();return}const was=drag;drag=null;if(!was||!PE.st)return;const add=e.shiftKey||e.ctrlKey||e.metaKey||$('#pemulti').checked;
     if(moved&&!was.pan&&PE.box){/* seleksi kotak: garis yang seluruhnya di dalam kotak */const[x0,y0,x1,y1]=PE.box,bx0=Math.min(x0,x1),bx1=Math.max(x0,x1),by0=Math.min(y0,y1),by1=Math.max(y0,y1);PE.box=null;if(!add)PE.sel.clear();
       PE.pats.forEach(P=>P.lines.forEach((L,li)=>{if(peSeg(P,L).every(q=>{const s=peScr(peM(P.M,q));return s[0]>=bx0&&s[0]<=bx1&&s[1]>=by0&&s[1]<=by1}))PE.sel.add(peKey(P.i,li))}));peDraw();return}
     PE.box=null;if(moved)return;const r=c.getBoundingClientRect(),h=peHit(e.clientX-r.left,e.clientY-r.top);
@@ -1526,7 +1534,7 @@ function pePrep(){if(!PE.st){toast('Buka file .zprj dulu');return}
       peOffset(P,dm)});
     PE.dirty=true;PE.sel.clear();peDraw();toast('Siap print: '+nsplit+' badan depan dipotong, kampuh 1 cm + '+nsp+' garis khusus. Cek lalu Simpan.')}
   catch(e){console.error(e);toast('Gagal menyiapkan: '+((e&&e.message)||e))}finally{busy(null)}}
-{const b=$('#peprep');if(b)b.onclick=pePrep}
+{const b=$('#peprep');if(b)b.onclick=pePrep;const r=$('#perul');if(r)r.onclick=()=>{r.classList.toggle('on');if(!r.classList.contains('on'))PE.rul=null;$('#pecv').style.cursor=r.classList.contains('on')?'crosshair':'';peDraw();toast(r.classList.contains('on')?'Penggaris: seret dari titik ke titik untuk mengukur (menempel ke titik pola)':'Penggaris mati')}}
 
 /* ---------- file CLO (.zprj): buka & simpan ---------- */
 const busy=(t,pct)=>{const b=$('#busy');if(t){$('#busyt').textContent=t;b.hidden=false;const bar=$('#busyp');if(pct==null){bar.hidden=true}else{bar.hidden=false;bar.firstElementChild.style.width=Math.max(2,Math.min(100,pct))+'%';$('#busypc').textContent=Math.round(pct)+'%'}}else b.hidden=true};
