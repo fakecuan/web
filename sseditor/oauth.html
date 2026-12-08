@@ -11,6 +11,11 @@ a{display:inline-block;margin-top:14px;padding:13px 24px;border-radius:24px;back
   if(p.get('error'))document.getElementById('t').textContent='Login dibatalkan / gagal: '+p.get('error');
   else if(p.get('access_token'))document.getElementById('t').textContent='Berhasil masuk ✓';
   var st=p.get('state')||'';
+  if(st==='sse-web'){ /* sseditor Edit pola di browser */
+    var q2=p.toString();
+    try{if(window.opener&&window.opener.__sseAuth){window.opener.__sseAuth(q2);window.close();return}}catch(e){}
+    location.replace('./#gdauth&'+q2);return;
+  }
   if(st==='anzo-web'){ /* ANZO Studio Revisi di browser */
     var q=p.toString();
     try{if(window.opener&&window.opener.__anzoAuth){window.opener.__anzoAuth(q);window.close();return}}catch(e){}
