@@ -1,0 +1,2 @@
+x4v3.bin: bobot model realesr-general-x4v3 dari Real-ESRGAN (Xintao Wang dkk.), dikonversi ke float16.
+Sumber: https://github.com/xinntao/Real-ESRGAN — lisensi BSD 3-Clause.
