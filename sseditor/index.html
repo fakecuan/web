@@ -350,7 +350,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-09 r115</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-09 r117</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -1522,14 +1522,14 @@ function pe3dOpen(skipAsk){const gs=PE.groups.map((gr,g)=>g).filter(g=>PE.pats.s
   if(!gs.length&&!miss.length){toast('Tambah file .zprj dulu');return}
   if(miss.length&&!skipAsk){pe3dAsk(miss);return}
   let m=$('#pe3d');if(!m){m=document.createElement('div');m.id='pe3d';
-    m.innerHTML='<div class="p3h"><b>Preview 3D</b><select id="p3v"><option value="f">Depan</option><option value="b">Belakang</option><option value="fb">Depan + belakang</option></select><label><input type="checkbox" id="p3n" checked> Nama</label><span id="p3i"></span><button id="p3add" hidden>+ Lengkapi 3D</button><button id="p3dl">Unduh PNG</button><button id="p3x">Tutup</button></div><div id="p3c"></div>';
-    const st=document.createElement('style');st.textContent='#pe3d{position:fixed;inset:0;z-index:600;background:#e9eaee;display:flex;flex-direction:column}#pe3d .p3h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#fff;border-bottom:1px solid #d9dde3;font:14px system-ui,sans-serif}#pe3d .p3h b{font-size:16px;margin-right:6px}#pe3d button,#pe3d select{border:1px solid #cfd5dd;background:#fff;border-radius:8px;padding:7px 11px;font:600 13px system-ui,sans-serif}#pe3d #p3dl{background:#e8661c;border-color:#e8661c;color:#fff}#p3i{flex:1;color:#6a717c;font-size:12px}#p3c{flex:1;position:relative;overflow:hidden}#p3c canvas{display:block;width:100%;height:100%}#p3c .p3l{position:absolute;transform:translateX(-50%);font:600 13px system-ui,sans-serif;color:#30343b;white-space:nowrap;pointer-events:none;text-align:center}';
+    m.innerHTML='<div class="p3h"><b>Preview 3D</b><select id="p3v"><option value="f">Depan</option><option value="b">Belakang</option><option value="fb">Depan + belakang</option></select><select id="p3a" title="Susunan"><option value="auto">Pas layar</option><option value="p">HP potret</option><option value="l">HP lanskap</option><option value="row">1 baris</option></select><label><input type="checkbox" id="p3n" checked> Nama</label><span id="p3i"></span><button id="p3add" hidden>+ Lengkapi 3D</button><button id="p3cp">Salin PNG</button><button id="p3dl">Unduh PNG</button><button id="p3x">Tutup</button></div><div id="p3c"></div>';
+    const st=document.createElement('style');st.textContent='#pe3d{position:fixed;inset:0;z-index:600;background:#e9eaee;display:flex;flex-direction:column}#pe3d .p3h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#fff;border-bottom:1px solid #d9dde3;font:14px system-ui,sans-serif}#pe3d .p3h b{font-size:16px;margin-right:6px}#pe3d button,#pe3d select{border:1px solid #cfd5dd;background:#fff;border-radius:8px;padding:7px 11px;font:600 13px system-ui,sans-serif}#pe3d #p3dl,#pe3d #p3cp{background:#e8661c;border-color:#e8661c;color:#fff}#pe3d #p3cp{background:#1f8a4c;border-color:#1f8a4c}@media (max-width:720px){#p3i{display:none}#pe3d .p3h b{display:none}}#p3i{flex:1;color:#6a717c;font-size:12px}#p3c{flex:1;position:relative;overflow:hidden}#p3c canvas{display:block;width:100%;height:100%}#p3f{position:absolute;overflow:hidden}#p3f.fix{background:#fff;box-shadow:0 2px 12px #0002;border-radius:6px}#p3c .p3l{position:absolute;transform:translateX(-50%);font:600 13px system-ui,sans-serif;color:#30343b;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;pointer-events:none;text-align:center}';
     document.head.appendChild(st);($('#pe')||document.body).appendChild(m);
-    $('#p3x').onclick=pe3dClose;$('#p3add').onclick=()=>{pe3dClose();pe3dAsk(pe3dMiss())};$('#p3v').onchange=()=>pe3dLayout();$('#p3n').onchange=()=>pe3dLabels();$('#p3dl').onclick=pe3dPng}
+    $('#p3x').onclick=pe3dClose;$('#p3add').onclick=()=>{pe3dClose();pe3dAsk(pe3dMiss())};$('#p3v').onchange=()=>pe3dLayout();$('#p3a').onchange=()=>pe3dLayout();$('#p3n').onchange=()=>pe3dLabels();$('#p3dl').onclick=pe3dPng;$('#p3cp').onclick=pe3dCopy;if(window.DivaNative)$('#p3cp').textContent='Kirim ke WA'}
   m.hidden=false;busy&&busy('Menyiapkan preview 3D…',1);setTimeout(()=>{try{pe3dBuild(gs)}catch(e){console.error(e);toast('Preview gagal: '+e.message)}finally{busy&&busy(null)}
     $('#p3add').hidden=!miss.length;$('#p3i').textContent=gs.length+' skinsuit'+(miss.length?' · '+miss.length+' tanpa data 3D':'')+' · seret untuk putar, cubit/scroll untuk zoom'},30)}
-function pe3dClose(){const m=$('#pe3d');if(m)m.hidden=true;if(PE3){cancelAnimationFrame(PE3.raf);PE3.ro&&PE3.ro.disconnect();PE3.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});PE3.R.dispose();PE3.R.forceContextLoss&&PE3.R.forceContextLoss();PE3.R.domElement.remove();$('#p3c').querySelectorAll('.p3l').forEach(e=>e.remove());PE3=null}}
-function pe3dBuild(gs){if(PE3)pe3dClose(),$('#pe3d').hidden=false;const box=$('#p3c'),R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;box.appendChild(R.domElement);
+function pe3dClose(){const m=$('#pe3d');if(m)m.hidden=true;if(PE3){cancelAnimationFrame(PE3.raf);PE3.ro&&PE3.ro.disconnect();PE3.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});PE3.R.dispose();PE3.R.forceContextLoss&&PE3.R.forceContextLoss();PE3.R.domElement.remove();const fr=$('#p3f');if(fr)fr.remove();PE3=null}}
+function pe3dBuild(gs){if(PE3)pe3dClose(),$('#pe3d').hidden=false;const box=$('#p3c'),R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;const fr=document.createElement('div');fr.id='p3f';box.appendChild(fr);fr.appendChild(R.domElement);
   const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.05,60);sc.add(new THREE.HemisphereLight(0xffffff,0x8a8a99,.65));[[1,2,3,.45],[-2,1,-3,.2]].forEach(a=>{const l=new THREE.DirectionalLight(0xffffff,a[3]);l.position.set(a[0],a[1],a[2]);cam.add(l)});sc.add(cam);
   const root=new THREE.Group();sc.add(root);const n=gs.reduce((s,g)=>s+PE.pats.filter(P=>P.g===g&&!P.del).length,0),side=n<=40?1024:n<=100?768:512,suits=[];
   gs.forEach(g=>{const src=pe3dSrc(g),G=new THREE.Group(),mks=[...new Set(src.pats.filter(P=>P.mk).map(P=>P.mk))];
@@ -1540,7 +1540,7 @@ function pe3dBuild(gs){if(PE3)pe3dClose(),$('#pe3d').hidden=false;const box=$('#
       const tx=new THREE.CanvasTexture(cv);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=4;G.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tx,roughness:.85,metalness:0,side:THREE.DoubleSide})))});
     if(!G.children.length)return;const bb=new THREE.Box3().setFromObject(G),c=bb.getCenter(new THREE.Vector3());G.children.forEach(o=>o.geometry.translate(-c.x,-bb.min.y,-c.z));
     const w=bb.getSize(new THREE.Vector3());suits.push({g,G,w:w.x,h:w.y,name:PE.groups[g].name})});
-  PE3={R,sc,cam,root,suits,box,raf:0,yaw:0,pitch:0,zoom:1,labels:[]};
+  PE3={R,sc,cam,root,suits,box:fr,raf:0,yaw:0,pitch:0,zoom:1,labels:[]};
   /* putar/zoom sederhana (seret, scroll, cubit) */const el=R.domElement;let drag=null,pin=null;el.style.touchAction='none';
   el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw:PE3.yaw,pitch:PE3.pitch}});
   el.addEventListener('pointermove',e=>{if(!drag||pin)return;PE3.yaw=drag.yaw+(e.clientX-drag.x)*.008;PE3.pitch=Math.max(-.6,Math.min(.6,drag.pitch+(e.clientY-drag.y)*.005))});
@@ -1548,26 +1548,48 @@ function pe3dBuild(gs){if(PE3)pe3dClose(),$('#pe3d').hidden=false;const box=$('#
   el.addEventListener('touchstart',e=>{if(e.touches.length==2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pin={d,z:PE3.zoom}}},{passive:true});
   el.addEventListener('touchmove',e=>{if(pin&&e.touches.length==2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);PE3.zoom=Math.max(.4,Math.min(4,pin.z*d/pin.d))}},{passive:true});
   el.addEventListener('touchend',e=>{if(e.touches.length<2)pin=null},{passive:true});
-  PE3.ro=new ResizeObserver(()=>pe3dSize());PE3.ro.observe(box);pe3dLayout();
+  PE3.ro=new ResizeObserver(()=>pe3dLayout());PE3.ro.observe(box);pe3dLayout();
   const loop=()=>{PE3.raf=requestAnimationFrame(loop);pe3dCam();R.render(sc,cam);pe3dLabelPos()};loop()}
-function pe3dLayout(){if(!PE3)return;const v=$('#p3v').value,R=PE3.root;R.children.slice().forEach(o=>R.remove(o));PE3.items=[];let x=0;const gap=.12;
-  PE3.suits.forEach(s=>{const views=v=='fb'?['f','b']:[v];views.forEach((vw,j)=>{const o=j==0?s.G:s.G.clone();o.rotation.y=vw=='b'?Math.PI:0;o.position.set(x+s.w/2,0,0);R.add(o);PE3.items.push({o,s,vw,x:x+s.w/2});x+=s.w+(j==0&&views.length>1?gap*.4:gap)})});
-  PE3.W=x-gap;PE3.H=Math.max(...PE3.suits.map(s=>s.h));R.position.x=-PE3.W/2;PE3.yaw=0;PE3.pitch=0;PE3.zoom=1;pe3dSize();pe3dLabels()}
-function pe3dSize(){if(!PE3)return;const b=PE3.box,w=b.clientWidth,h=b.clientHeight;PE3.R.setSize(w,h,false);PE3.cam.aspect=w/h;PE3.cam.updateProjectionMatrix()}
-function pe3dCam(){const P=PE3,fov=P.cam.fov*Math.PI/180,hh=P.H*1.18,ww=P.W*1.08,d=Math.max(hh/2/Math.tan(fov/2),ww/2/Math.tan(fov/2)/P.cam.aspect)/P.zoom,cy=P.H*.5;
+function pe3dAsp(){const a=$('#p3a')?$('#p3a').value:'auto',c=$('#p3c');return a=='p'?9/16:a=='l'?16/9:c.clientWidth/Math.max(1,c.clientHeight)}
+function pe3dLayout(){if(!PE3)return;const v=$('#p3v').value,R=PE3.root,mode=$('#p3a')?$('#p3a').value:'auto';R.children.slice().forEach(o=>R.remove(o));PE3.items=[];PE3.units=[];
+  const gapIn=.03,gap=.14,views=v=='fb'?['f','b']:[v],MH=Math.max(...PE3.suits.map(s=>s.h)),cellH=MH*1.3;
+  const units=PE3.suits.map(s=>({s,w:s.w*views.length+(views.length-1)*gapIn}));const cellW=Math.max(...units.map(u=>u.w))+gap,n=units.length,asp=pe3dAsp();
+  /* jumlah kolom yang membuat skinsuit paling besar di bingkai */
+  let cols=n;if(mode!='row'){let best=0;for(let c=1;c<=n;c++){const r=Math.ceil(n/c),W=c*cellW,H=r*cellH,sc=Math.min(asp/W,1/H);if(sc>best+1e-9){best=sc;cols=c}}}
+  const rows=Math.ceil(n/cols);
+  units.forEach((u,i)=>{const r=Math.floor(i/cols),c=i%cols,inRow=Math.min(cols,n-r*cols),ox=(cols-inRow)*cellW/2,cx=ox+c*cellW+cellW/2,y=-r*cellH;let x=cx-u.w/2;
+    views.forEach((vw,j)=>{const o=j==0?u.s.G:u.s.G.clone();o.rotation.y=vw=='b'?Math.PI:0;o.position.set(x+u.s.w/2,y,0);R.add(o);PE3.items.push({o,s:u.s,vw});x+=u.s.w+gapIn});
+    PE3.units.push({s:u.s,cx,y,cw:cellW})});
+  PE3.W=cols*cellW;PE3.H=rows*cellH;PE3.top=MH*1.04;PE3.cy=PE3.top-PE3.H/2;R.position.x=-PE3.W/2;PE3.yaw=0;PE3.pitch=0;PE3.zoom=1;pe3dSize();pe3dLabels()}
+function pe3dSize(){if(!PE3)return;const c=$('#p3c'),f=PE3.box,cw=c.clientWidth,ch=c.clientHeight,a=$('#p3a')?$('#p3a').value:'auto';let w=cw,h=ch;
+  if(a=='p'||a=='l'){const A=a=='p'?9/16:16/9;if(cw/ch>A){h=ch-16;w=h*A}else{w=cw-16;h=w/A}}
+  f.style.width=w+'px';f.style.height=h+'px';f.style.left=(cw-w)/2+'px';f.style.top=(ch-h)/2+'px';f.classList.toggle('fix',a=='p'||a=='l');
+  PE3.R.setSize(w,h,false);PE3.cam.aspect=w/h;PE3.cam.updateProjectionMatrix()}
+function pe3dCam(){const P=PE3,fov=P.cam.fov*Math.PI/180,t=Math.tan(fov/2),d=Math.max(P.H*1.04/2/t,P.W*1.04/2/t/P.cam.aspect)/P.zoom,cy=P.cy;
   P.cam.position.set(Math.sin(P.yaw)*Math.cos(P.pitch)*d,cy+Math.sin(P.pitch)*d,Math.cos(P.yaw)*Math.cos(P.pitch)*d);P.cam.lookAt(0,cy,0);P.cam.near=d/100;P.cam.far=d*10;P.cam.updateProjectionMatrix()}
-function pe3dLabels(){if(!PE3)return;const b=PE3.box;b.querySelectorAll('.p3l').forEach(e=>e.remove());PE3.labels=[];if(!$('#p3n').checked)return;const v=$('#p3v').value;
-  PE3.items.forEach(it=>{if(v=='fb'&&it.vw=='b')return;const e=document.createElement('div');e.className='p3l';e.textContent=PE.groups[it.s.g].num+'. '+it.s.name;b.appendChild(e);PE3.labels.push({e,it})})}
-function pe3dLabelPos(){const P=PE3,b=P.box,w=b.clientWidth,h=b.clientHeight;P.labels.forEach(({e,it})=>{const x=v=>{const p=new THREE.Vector3(it.x-P.W/2+(v||0),-.04,0).project(P.cam);return[(p.x+1)/2*w,(1-p.y)/2*h]};
-  const fb=$('#p3v').value=='fb',[X,Y]=x(fb?it.s.w/2+.024:0);e.style.left=X+'px';e.style.top=Y+'px'})}
-async function pe3dPng(){if(!PE3)return;const P=PE3,b=P.box,sw=b.clientWidth,sh=b.clientHeight,S=Math.max(1,Math.min(4,3000/Math.max(sw,sh)));
+function pe3dLabels(){if(!PE3)return;const b=PE3.box;b.querySelectorAll('.p3l').forEach(e=>e.remove());PE3.labels=[];if(!$('#p3n').checked)return;
+  PE3.units.forEach(u=>{const e=document.createElement('div');e.className='p3l';e.textContent=PE.groups[u.s.g].num+'. '+u.s.name;b.appendChild(e);PE3.labels.push({e,u})})}
+function pe3dLabelPos(){const P=PE3,b=P.box,w=b.clientWidth,h=b.clientHeight,pr=(x,y)=>{const p=new THREE.Vector3(x-P.W/2,y,0).project(P.cam);return[(p.x+1)/2*w,(1-p.y)/2*h]};
+  P.labels.forEach(({e,u})=>{const[X,Y]=pr(u.cx,u.y-.03),[X2]=pr(u.cx+u.cw/2*.96,u.y-.03),fs=Math.max(9,Math.min(14,(X2-X)/7));e.style.left=X+'px';e.style.top=Y+'px';e.style.maxWidth=Math.max(40,(X2-X)*2)+'px';e.style.fontSize=fs+'px'})}
+async function pe3dBlob(){const P=PE3,b=P.box,a=$('#p3a').value,sw=b.clientWidth,sh=b.clientHeight,S=a=='p'||a=='l'?3840/Math.max(sw,sh):Math.max(1,Math.min(4,3000/Math.max(sw,sh)));
   P.R.setPixelRatio(S);P.R.setSize(sw,sh,false);pe3dCam();P.R.render(P.sc,P.cam);const src=P.R.domElement,c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');
-  x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0);const k=c.width/sw;x.fillStyle='#30343b';x.textAlign='center';x.font='600 '+Math.round(13*k)+'px system-ui,sans-serif';
-  P.labels.forEach(({e})=>{x.fillText(e.textContent,parseFloat(e.style.left)*k,parseFloat(e.style.top)*k+13*k)});
+  x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0);const k=c.width/sw;x.fillStyle='#30343b';x.textAlign='center';x.textBaseline='top';
+  P.labels.forEach(({e})=>{const fs=parseFloat(e.style.fontSize)||13,mw=parseFloat(e.style.maxWidth)*k;x.font='600 '+Math.round(fs*k)+'px system-ui,sans-serif';
+    const words=e.textContent.split(' ');let line='',ly=parseFloat(e.style.top)*k;const lh=fs*k*1.25;const lines=[];words.forEach(wd=>{const t=line?line+' '+wd:wd;if(x.measureText(t).width>mw&&line){lines.push(line);line=wd}else line=t});lines.push(line);
+    if(lines.length>2){lines.length=2;while(lines[1].length&&x.measureText(lines[1]+'…').width>mw)lines[1]=lines[1].slice(0,-1);lines[1]+='…'}lines.forEach((l,i)=>x.fillText(l,parseFloat(e.style.left)*k,ly+i*lh))});
   P.R.setPixelRatio(Math.min(devicePixelRatio,2));pe3dSize();
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const name='PREVIEW_'+(PE.groups.length==1?PE.groups[0].name:new Date().toISOString().slice(0,10))+'.png';
-  if(typeof saveFile=='function'){try{await saveFile(name,blob);return}catch(e){}}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},8000)}
-
+  return new Promise(r=>c.toBlob(r,'image/png'))}
+const pe3dName=()=>'PREVIEW_'+(PE.groups.length==1?PE.groups[0].name:new Date().toISOString().slice(0,10))+'.png';
+async function pe3dPng(){if(!PE3)return;const blob=await pe3dBlob(),name=pe3dName();
+  if(typeof saveFile=='function'){try{await saveFile(name,blob);return}catch(e){}}const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},8000)}
+/* salin gambar ke papan klip (tempel di WA); kalau tidak bisa (APK/browser lama) buka menu bagikan */
+async function pe3dCopy(){if(!PE3)return;const btn=$('#p3cp'),t0=btn.textContent;btn.textContent='Menyiapkan…';btn.disabled=true;
+  try{const blob=await pe3dBlob();
+    if(!window.DivaNative&&navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Gambar disalin. Buka WhatsApp lalu tempel (paste).');return}catch(e){console.warn('clip',e)}}
+    const file=new File([blob],pe3dName(),{type:'image/png'});
+    if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){try{await navigator.share({files:[file],title:'Kirim preview'});return}catch(e){if(e&&e.name=='AbortError')return}}
+    toast('Browser ini tidak bisa menyalin gambar. Pakai Unduh PNG lalu kirim filenya.')}
+  catch(e){toast('Gagal: '+e.message)}finally{btn.textContent=t0;btn.disabled=false}}
 /* ---------- lengkapi data 3D untuk susunan lama: pilih .zprj aslinya, dicocokkan ke skinsuit berdasarkan nama pola ---------- */
 function pe3dMiss(){return PE.groups.map((gr,g)=>g).filter(g=>{const ps=PE.pats.filter(P=>P.g===g&&!P.del);return ps.length&&!ps.some(P=>P.mk&&PE.mesh[P.mk.split(':')[0]])})}
 async function pe3dAttach(files){const miss=pe3dMiss();let ok=0;const bad=[];
