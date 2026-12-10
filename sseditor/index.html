@@ -352,7 +352,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-10 r122</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-10 r123</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -1760,12 +1760,14 @@ function peMarksCompute(gs){/* dihitung sekali saat Siapkan untuk print (posisi 
   gs.forEach(g=>{const L=peLive().filter(P=>P.g===g&&P.prep);if(!L.length)return;
     const st={patterns:L.map(P=>{const path=[];P.lines.forEach((Ln,k)=>{const A=peM(P.M,P.pts[Ln.a]),B=peM(P.M,P.pts[Ln.b]);if(k==0)path.push(['M',A]);if(Ln.cp.length==2)path.push(['C',peM(P.M,Ln.cp[0]),peM(P.M,Ln.cp[1]),B]);else if(Ln.cp.length==1){const Q=peM(P.M,Ln.cp[0]);path.push(['C',[A[0]+2/3*(Q[0]-A[0]),A[1]+2/3*(Q[1]-A[1])],[B[0]+2/3*(Q[0]-B[0]),B[1]+2/3*(Q[1]-B[1])],B])}else path.push(['L',B])});
       let side=0;if(!P.zipSide&&/Body_Front/i.test(P.name)&&!P.lis)P.zipSide=peZipGuess(P);if(P.zipSide){/* badan depan: tanda di sisi samping (bawah ketiak), lawan dari tepi zipper */const v=[P.M[0]*P.zipSide,P.M[1]*P.zipSide];side=v[0]>0?-1:1}return{name:P.name,Mp:P.M,path,side}})};
-    L.forEach(P=>P.tm=[]);let r;try{r=tandaPlace(st)}catch(e){console.warn('tanda',e);return}r.marks.forEach(m=>{const P=L[m.pattern];P.tm.push({Mo:m.Mo,w:m.w,h:m.h,flip:m.flip})})});PE_MK=null}
-function peMarks(){if(!(PE.vmode==='nest')){const need=new Set();peLive().forEach(P=>{if(P.prep&&!P.tm)need.add(P.g)});if(need.size)peMarksCompute([...need])}
+    L.forEach(P=>P.tm=[]);let r;try{r=tandaPlace(st)}catch(e){console.warn('tanda',e);return}r.marks.forEach(m=>{const P=L[m.pattern];P.tm.push({Mo:m.Mo,w:m.w,h:m.h,flip:m.flip})});
+     L.forEach(P=>{if(P.tm.length<=2)return;let bi=0,bj=1,bd=-1;for(let i=0;i<P.tm.length;i++)for(let j=i+1;j<P.tm.length;j++){const a=P.tm[i].Mo,b=P.tm[j].Mo,d=Math.hypot(a[6]-b[6],a[7]-b[7]);if(d>bd){bd=d;bi=i;bj=j}}P.tm=[P.tm[bi],P.tm[bj]]})});PE_MK=null}
+function peTm2(P){if(!P.tm||P.tm.length<=2)return;let bi=0,bj=1,bd=-1;for(let i=0;i<P.tm.length;i++)for(let j=i+1;j<P.tm.length;j++){const a=P.tm[i].Mo,b=P.tm[j].Mo,d=Math.hypot(a[6]-b[6],a[7]-b[7]);if(d>bd){bd=d;bi=i;bj=j}}P.tm=[P.tm[bi],P.tm[bj]]}
+function peMarks(){peLive().forEach(peTm2);if(!(PE.vmode==='nest')){const need=new Set();peLive().forEach(P=>{if(P.prep&&!P.tm)need.add(P.g)});if(need.size)peMarksCompute([...need])}
   const key=JSON.stringify(peLive().map(P=>[P.i,P.g,P.tm?P.tm.length:0]))+JSON.stringify(PE.groups.map(g=>g.num));if(PE_MK&&PE_MKK===key)return PE_MK;const out=[];
-  peLive().forEach(P=>{if(!P.tm)return;const gr=PE.groups[P.g],num=gr.num;P.tm.forEach(m=>{const key='T'+num+'_'+Math.round(m.w*10)+'_'+m.flip;
-      if(!PE.imgs[key]){PE.imgs[key]={im:new Image(),bytes:null,mime:'image/png'};tandaStrip(num,m.w,m.flip).then(b=>{PE.imgs[key].bytes=b;PE.imgs[key].im.onload=()=>peDraw();PE.imgs[key].im.src=URL.createObjectURL(new Blob([b],{type:'image/png'}))})}
-      out.push({pi:P.i,Mo:m.Mo,x0:-m.w/2,x1:m.w/2,y0:-m.h/2,y1:m.h/2,key})})});PE_MK=out;PE_MKK=key;return out}
+  peLive().forEach(P=>{if(!P.tm)return;const gr=PE.groups[P.g],num=gr.num;P.tm.forEach(m=>{/* angka maksimal 2 buah per tanda */const ww=Math.min(m.w,2*m.h),key='T'+num+'_'+Math.round(ww*10)+'_'+m.flip;
+      if(!PE.imgs[key]){PE.imgs[key]={im:new Image(),bytes:null,mime:'image/png'};tandaStrip(num,ww,m.flip).then(b=>{PE.imgs[key].bytes=b;PE.imgs[key].im.onload=()=>peDraw();PE.imgs[key].im.src=URL.createObjectURL(new Blob([b],{type:'image/png'}))})}
+      out.push({pi:P.i,Mo:m.Mo,x0:-ww/2,x1:ww/2,y0:-m.h/2,y1:m.h/2,key})})});PE_MK=out;PE_MKK=key;return out}
 /* ---- PDF ---- */
 async function peImgPdf(key){const I=PE.imgs[key];if(I.pdf)return I.pdf;const im=I.im;if(!im.complete||!im.naturalWidth)await new Promise(r=>{const t=setTimeout(r,8000);im.addEventListener('load',()=>{clearTimeout(t);r()},{once:true})});const w=im.naturalWidth,h=im.naturalHeight;
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,w,h).data,rgb=new Uint8Array(w*h*3),a=new Uint8Array(w*h);let alpha=false;
@@ -2134,7 +2136,7 @@ async function peLogoAuto(gs){let n=0;for(const g of gs){if(!peLogoOf(g)&&peBack
 /* ---- label ukuran: satu saja (yang bawah), isi mengikuti nama skinsuit ---- */
 function peSizeOf(name){const t=String(name||'').split(/[\s_\-.()]+/).filter(Boolean);let sz=null;t.forEach(w=>{if(/^(1[0-2]S|[1-9]S|XS|S|M|L|XL|XXL|2XL|3XL)$/i.test(w))sz=w.toUpperCase()});return{sz,ls:t.some(w=>/^LS$/i.test(w))}}
 function peGfxSheet(P,G){const A=peMul(P.M,G.Mo),a=peM(A,[G.x0,G.y0]),b=peM(A,[G.x1,G.y0]),c=peM(A,[G.x0,G.y1]),m=peM(A,[(G.x0+G.x1)/2,(G.y0+G.y1)/2]);const w=Math.hypot(b[0]-a[0],b[1]-a[1]),h=Math.hypot(c[0]-a[0],c[1]-a[1]);return{w,h,m,ex:[(b[0]-a[0])/(w||1),(b[1]-a[1])/(w||1)],ey:[(c[0]-a[0])/(h||1),(c[1]-a[1])/(h||1)]}}
-function peFixTags(P){if(!(/Neck_Collar|Leg_Outside_2/i.test(P.name)||P.lis))return 0;const tg=PE.gfx.filter(G=>G.pi===P.i&&!G.logo&&!G.user&&!G.stag).map(G=>({G,...peGfxSheet(P,G)})).filter(t=>t.G.tag||(t.h>=3.5&&t.h<=9.5&&t.w>=3.5&&t.w<=22));if(!tg.length)return 0;
+function peFixTags(P){if(/Neck_Collar|Collar|Kerah/i.test(P.name)&&typeof peStagOf=='function'&&peStagOf(P.g))return peCollarClean(P);if(!(/Neck_Collar|Leg_Outside_2/i.test(P.name)||P.lis))return 0;const tg=PE.gfx.filter(G=>G.pi===P.i&&!G.logo&&!G.user&&!G.stag).map(G=>({G,...peGfxSheet(P,G)})).filter(t=>t.G.tag||(t.h>=3.5&&t.h<=9.5&&t.w>=3.5&&t.w<=22));if(!tg.length)return 0;
   const ymin=Math.min(...tg.map(t=>t.m[1])),keep=tg.filter(t=>t.m[1]-ymin<5),drop=new Set(tg.filter(t=>!keep.includes(t)).map(t=>t.G));PE.gfx=PE.gfx.filter(G=>!drop.has(G));
   const{sz,ls}=peSizeOf(PE.groups[P.g]&&PE.groups[P.g].name),labs=[sz,ls?'LS':null].filter(l=>l&&typeof TAGS!=='undefined'&&TAGS[l]);
   if(labs.length){keep.sort((a,b)=>(a.m[0]-b.m[0])*keep[0].ex[0]+(a.m[1]-b.m[1])*keep[0].ex[1]);const k0=keep[0],cx=keep.reduce((s,t)=>s+t.m[0],0)/keep.length,cy=keep.reduce((s,t)=>s+t.m[1],0)/keep.length,H=6,gap=1.5,ws=labs.map(l=>TAGS[l][0]*H/TAGS[l][1]),tot=ws.reduce((a,b)=>a+b,0)+gap*(labs.length-1),z=k0.G.z;
@@ -2174,13 +2176,15 @@ async function peStagKey(txt,col){const key='stag_'+txt.replace(/\s/g,'_')+'_'+c
   const em=PE_STAG_PX*1024/576,c=document.createElement('canvas'),x=c.getContext('2d');x.font=em+'px DivaNameTag';const w=Math.ceil(x.measureText(txt).width-em*64/1024);
   c.width=Math.max(8,w);c.height=PE_STAG_PX;x.font=em+'px DivaNameTag';x.fillStyle=col;x.textBaseline='alphabetic';x.fillText(txt,0,PE_STAG_PX);
   const b=await new Promise(r=>c.toBlob(r,'image/png'));peImgReg(key,new Uint8Array(await b.arrayBuffer()),'image/png');return key}
+/* buang label ukuran lain (bawaan CLO / versi lama) di kerah: gambar kecil selain label ukuran baru */
+function peCollarClean(P){const drop=PE.gfx.filter(X=>X.pi===P.i&&!X.stag&&!X.logo&&!X.user).filter(X=>{if(X.tag)return true;const s=peGfxSheet(P,X);return s.h<=20&&s.w<=90});if(drop.length){const d=new Set(drop);PE.gfx=PE.gfx.filter(X=>!d.has(X))}return drop.length}
 function peCollarPat(g){return peLive().find(P=>P.g===g&&!P.lis&&/Neck_Collar|Collar|Kerah/i.test(P.name))||null}
 function peStagOf(g){return PE.gfx.find(G=>G.stag&&PE.pats[G.pi]&&PE.pats[G.pi].g===g&&!PE.pats[G.pi].del)||null}
 async function peStagSet(g,o){o=o||{};let G=peStagOf(g);const P=G?PE.pats[G.pi]:peCollarPat(g);if(!P)return null;
   const txt=o.txt!=null?o.txt:(G?G.st:peStagText(PE.groups[g]&&PE.groups[g].name));if(!txt)return null;
   let col=o.color||(G&&G.sc);if(!col)col=await peStagAutoCol(P);
   const h=o.h||(G&&G.sh)||15,key=await peStagKey(txt,col),I=PE.imgs[key];await peImgReady(I.im);const w=h*I.im.naturalWidth/I.im.naturalHeight;
-  if(!G){/* label lama dari CLO di kerah dibuang supaya tidak dobel */const tg=PE.gfx.filter(X=>X.pi===P.i&&!X.logo&&!X.user&&!X.stag).filter(X=>{if(X.tag)return true;const s=peGfxSheet(P,X);return s.h>=3.5&&s.h<=9.5&&s.w>=3.5&&s.w<=22});PE.gfx=PE.gfx.filter(X=>!tg.includes(X));
+  if(!G){/* label lama dari CLO di kerah dibuang supaya tidak dobel */peLive().filter(Q=>Q.g===g&&/Neck_Collar|Collar|Kerah/i.test(Q.name)).forEach(peCollarClean);
     const b=peSheetBox(P),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;G={pi:P.i,key,x0:0,x1:w,y0:0,y1:h,z:1e6+1,stag:1,st:txt,sc:col,sh:h,Mo:peGfxUpright(P,cx,cy,w,h)};PE.gfx.push(G);PE.gfx.sort((a,b)=>a.z-b.z);return G}
   /* ganti teks/warna/tinggi: pusat dan sudut tetap (semua salinan label skinsuit ini) */
   PE.gfx.filter(X=>X.stag&&PE.pats[X.pi]&&PE.pats[X.pi].g===g).forEach(X=>{const Px=PE.pats[X.pi],s=peGfxSheet(Px,X),ang=Math.atan2(s.ex[1],s.ex[0]),c=Math.cos(ang),sn=Math.sin(ang),fl=(s.ex[0]*s.ey[1]-s.ex[1]*s.ey[0])<0?-1:1;
@@ -2193,7 +2197,7 @@ async function peStagAutoCol(P){let r=0,gg=0,bb=0,n=0;const fab=(P.fab||'#000000
   const L=(0.2126*r+0.7152*gg+0.0722*bb)/n/255;return L<0.5?'#ffffff':'#000000'}
 /* setelah Siapkan untuk print: kerah di-unfold sehingga label ikut tercermin → simpan satu saja (yang tidak tercermin) */
 function peStagDedupe(){const by={};PE.gfx.filter(G=>G.stag&&PE.pats[G.pi]&&!PE.pats[G.pi].del).forEach(G=>{const g=PE.pats[G.pi].g;(by[g]=by[g]||[]).push(G)});let n=0;
-  Object.values(by).forEach(L=>{if(L.length<2)return;const sc=G=>{const s=peGfxSheet(PE.pats[G.pi],G);return(s.ex[0]*s.ey[1]-s.ex[1]*s.ey[0])>0?1:0};L.sort((a,b)=>sc(b)-sc(a));const drop=new Set(L.slice(1));PE.gfx=PE.gfx.filter(G=>!drop.has(G));n+=drop.size});return n}
+  peLive().filter(P=>/Neck_Collar|Collar|Kerah/i.test(P.name)&&peStagOf(P.g)).forEach(P=>{n+=peCollarClean(P)});Object.values(by).forEach(L=>{if(L.length<2)return;const sc=G=>{const s=peGfxSheet(PE.pats[G.pi],G);return(s.ex[0]*s.ey[1]-s.ex[1]*s.ey[0])>0?1:0};L.sort((a,b)=>sc(b)-sc(a));const drop=new Set(L.slice(1));PE.gfx=PE.gfx.filter(G=>!drop.has(G));n+=drop.size});return n}
 {const _p=pePrep;pePrep=function(){const r=_p.apply(this,arguments);try{if(peStagDedupe())peDraw()}catch(e){console.warn(e)}return r}}
 async function peStagAuto(gs){let n=0;for(const g of gs){if(!peStagOf(g)&&peCollarPat(g)){try{if(await peStagSet(g,{}))n++}catch(e){console.warn('stag',e)}}}if(n){PE.dirty=true;peDraw()}return n}
 /* baris kontrol label ukuran (muncul saat label dipilih di Atur motif) */
