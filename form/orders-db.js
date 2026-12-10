@@ -175,6 +175,15 @@ export async function unlock(password,username='admin'){
       return e;
     },
     async dlHistFile(e){return this.dsFile(e.id,e.file)},
+    // Ganti file sebuah riwayat (mis. diperbarui ke model terbaru); potongan lama dihapus.
+    async dlHistReplace(id,bytes,extra={}){
+      await ready();const ref=doc(db,'dvaMeta','dlHistory'),s=await getDoc(ref);const list=s.exists()?(s.data().list||[]):[];const e=list.find(x=>x.id===id);if(!e)throw new Error('Riwayat tidak ditemukan');
+      const key='dlh_'+id+'_'+Date.now().toString(36),chunks=Math.ceil(bytes.length/CHUNK);
+      for(let i=0;i<chunks;i++)await setDoc(doc(db,IMAGES,key+'_f'+i),{full:bytesToB64(bytes.subarray(i*CHUNK,(i+1)*CHUNK))});
+      const old=e.file;Object.assign(e,extra,{file:{...old,size:bytes.length,chunks,key}});await setDoc(ref,{list});
+      for(let i=0;i<(old?.chunks||0);i++){try{await deleteDoc(doc(db,IMAGES,old.key+'_f'+i))}catch{}}
+      return list;
+    },
     async dlHistRemove(id){
       await ready();const ref=doc(db,'dvaMeta','dlHistory'),s=await getDoc(ref);const list=s.exists()?(s.data().list||[]):[];const e=list.find(x=>x.id===id);
       await setDoc(ref,{list:list.filter(x=>x.id!==id)});
