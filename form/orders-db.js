@@ -163,6 +163,24 @@ export async function unlock(password,username='admin'){
       for(let i=0;i<file.chunks;i++){const s=await getDoc(doc(db,IMAGES,(file.key||id)+'_f'+i));if(!s.exists())throw new Error('Potongan file '+(i+1)+' hilang');parts.push(unb64(s.data().full))}
       return new Blob(parts,{type:'application/vnd.ms-package.3dmanufacturing-3dmodel+zip'});
     },
+    // Riwayat Unduh Pending: daftar di dvaMeta/dlHistory, file 3MF dipotong di dvaOrderImages (dlh_<id>_f<i>).
+    async dlHistList(){await ready();const s=await getDoc(doc(db,'dvaMeta','dlHistory'));return s.exists()?(s.data().list||[]):[]},
+    async dlHistAdd(entry,bytes,max=60){
+      await ready();const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),key='dlh_'+id,chunks=Math.ceil(bytes.length/CHUNK);
+      for(let i=0;i<chunks;i++)await setDoc(doc(db,IMAGES,key+'_f'+i),{full:bytesToB64(bytes.subarray(i*CHUNK,(i+1)*CHUNK))});
+      const ref=doc(db,'dvaMeta','dlHistory'),s=await getDoc(ref);let list=s.exists()?(s.data().list||[]):[];
+      const e={...entry,id,file:{name:entry.name||'pending.3mf',size:bytes.length,chunks,key}};
+      list=[e,...list];const old=list.slice(max);list=list.slice(0,max);await setDoc(ref,{list});
+      for(const d of old)for(let i=0;i<(d.file?.chunks||0);i++){try{await deleteDoc(doc(db,IMAGES,d.file.key+'_f'+i))}catch{}}
+      return e;
+    },
+    async dlHistFile(e){return this.dsFile(e.id,e.file)},
+    async dlHistRemove(id){
+      await ready();const ref=doc(db,'dvaMeta','dlHistory'),s=await getDoc(ref);const list=s.exists()?(s.data().list||[]):[];const e=list.find(x=>x.id===id);
+      await setDoc(ref,{list:list.filter(x=>x.id!==id)});
+      for(let i=0;i<(e?.file?.chunks||0);i++){try{await deleteDoc(doc(db,IMAGES,e.file.key+'_f'+i))}catch{}}
+      return list.filter(x=>x.id!==id);
+    },
     async dsReplaceFile(id,data,oldFile,fileBytes,fileName){
       await ready();
       if(!fileBytes?.length)throw new Error('File kosong');

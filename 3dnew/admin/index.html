@@ -39,7 +39,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 </style>
 </head>
 <body>
-<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.06-3</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
+<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.10-1</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
 <section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
@@ -60,6 +60,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <h2 class="sec" id="repChartTitle">Omzet</h2><div class="bars" id="repBars"></div><div class="bar-lbl" id="repBarLbl"></div>
 <h2 class="sec">Per produk</h2><div class="tbl-wrap"><table class="tbl" id="repProducts"></table></div>
 <h2 class="sec">Per status</h2><div class="tbl-wrap"><table class="tbl" id="repStatuses"></table></div>
+<h2 class="sec">Riwayat unduh pending</h2><p class="sub" style="margin:-4px 0 10px">File 3MF setiap Unduh Pending disimpan di sini (60 terakhir), jadi bisa diunduh lagi kalau print gagal atau file sudah terlanjur diubah.</p><div id="dlHist"><p class="sub">Memuat…</p></div>
 </section>
 </section>
 <section id="tab-customers" class="hidden">
@@ -89,7 +90,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <div id="modal" class="modal hidden"><div class="dialog" id="dialog"></div></div>
 <div id="toast" class="hidden"></div>
 <script type="module">
-import { unlock } from "../../form/orders-db.js?v=19";
+import { unlock } from "../../form/orders-db.js?v=21";
 import { saveFile, openPreview, openWith } from "./file-tools.js?v=8";
 import { merge3mf } from "./merge3mf.js?v=3";
 const $=id=>document.getElementById(id);
@@ -247,9 +248,31 @@ let curTab='orders';
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;curTab=b.dataset.tab;
   document.querySelectorAll('.tabs [data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
   ['orders','report','customers','users'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==curTab));
-  if(curTab==='report')renderReport();if(curTab==='customers')renderCustomers();if(curTab==='users')loadUsers()});
+  if(curTab==='report'){renderReport();if(!dlHist)loadDlHist()}if(curTab==='customers')renderCustomers();if(curTab==='users')loadUsers()});
 const prodName=p=>String(p||'-').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()).replace(/3x3/i,'3×3').replace(/2x2/i,'2×2');
 const qtyOf=o=>{const m=String(o.note||'').match(/Qty (\d+)/i)||String(o.size_details||'').match(/^QTY (\d+)/m);return m?+m[1]:1};
+// Riwayat Unduh Pending (Laporan): simpan salinan file + nomor order, bisa diunduh ulang
+let dlHist=null;
+const fmtWaktu=t=>new Date(t).toLocaleString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+async function logDl(blob,name,title,nos,extra){
+  try{const e=await store.dlHistAdd({at:Date.now(),title:String(title||'Pending'),name,orders:(nos||[]).filter(x=>x!=null).sort((a,b)=>a-b),...(extra||{})},new Uint8Array(await blob.arrayBuffer()));
+    if(dlHist)dlHist=[e,...dlHist].slice(0,60);renderDlHist();return ' 📜 Disimpan di Riwayat unduh (Laporan).'}
+  catch(err){console.warn('riwayat unduh',err);return ' ⚠️ Riwayat unduh gagal disimpan: '+(err.message||err)}}
+async function loadDlHist(){try{dlHist=await store.dlHistList()}catch(e){dlHist=[];$('dlHist').innerHTML='<p class="sub">Riwayat gagal dimuat: '+esc(e.message||e)+'</p>';return}renderDlHist()}
+function renderDlHist(){const el=$('dlHist');if(!el||!dlHist)return;
+  if(!dlHist.length){el.innerHTML='<p class="sub">Belum ada riwayat. Riwayat mulai tercatat dari Unduh Pending berikutnya.</p>';return}
+  el.innerHTML=dlHist.map(e=>'<div class="card" style="padding:12px"><div class="card-h"><h3 style="font-size:15px">'+esc(e.title||'Pending')+'</h3><span class="sub">'+esc(fmtWaktu(e.at))+'</span></div>'
+    +'<div class="sub" style="margin-top:4px;word-break:break-all">📄 '+esc(e.file?.name||e.name||'')+' · '+fmtSize(e.file?.size||0)+(e.info?' · '+esc(e.info):'')+'</div>'
+    +'<div style="margin:6px 0 8px;font-size:13px"><b>'+(e.orders||[]).length+' order:</b> '+((e.orders||[]).map(n=>'#'+n).join(', ')||'-')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-hdl="'+esc(e.id)+'">⬇ Unduh lagi</button><button class="btn light" type="button" data-hopen="'+esc(e.id)+'">↗ Buka dengan…</button><button class="btn light" type="button" data-hdel="'+esc(e.id)+'" style="margin-left:auto">🗑 Hapus</button></div></div>').join('');
+}
+$('dlHist').addEventListener('click',async ev=>{const b=ev.target.closest('[data-hdl],[data-hopen],[data-hdel]');if(!b||!dlHist)return;
+  const id=b.dataset.hdl||b.dataset.hopen||b.dataset.hdel,e=dlHist.find(x=>x.id===id);if(!e)return;
+  if(b.dataset.hdel){if(!confirm('Hapus riwayat "'+(e.file?.name||'')+'"? File cadangannya ikut terhapus.'))return;try{dlHist=await store.dlHistRemove(id);renderDlHist();toast('Riwayat dihapus')}catch(err){toast('Gagal: '+(err.message||err))}return}
+  const t=b.textContent;b.disabled=true;b.textContent='Mengambil file…';
+  try{const blob=await store.dlHistFile(e),nm=e.file?.name||'pending.3mf';if(b.dataset.hdl)toast(await saveFile(blob,nm));else{const m=await openWith(blob,nm);if(m)toast(m)}}
+  catch(err){toast('Gagal: '+(err.message||err))}finally{b.disabled=false;b.textContent=t}});
 const ymd=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const csvDl=async(rows,name)=>{const t=rows.map(r=>r.map(v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n');toast(await saveFile(new Blob(['﻿'+t],{type:'text/csv'}),name))};
 
@@ -416,8 +439,8 @@ function openMergePending(pred,title){
       const r=await merge3mf(src,(i,n)=>{$('mgMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=ids.map(id=>(orders.find(x=>x.id===id)||{}).order_number).filter(x=>x!=null).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
       const name=(title?String(title).toUpperCase().replace(/[^A-Z0-9×]+/g,'-').replace(/×/g,'x')+'_PENDING_':'PENDING_GABUNGAN_')+ymd(new Date())+'_ORDER-'+nosTxt+'_'+r.plates+'-plate.3mf';
-      const m=await saveFile(r.blob,name);const nP=await markProduksi(ids);
-      $('mgMsg').innerHTML='Selesai: '+r.plates+' plate, '+r.colors.length+' warna filamen. '+esc(m)+(nP?'<br>🏭 '+nP+' pesanan diubah ke Produksi.':'')+(saved?'<br>✅ '+saved+' file Rollie di pesanan sudah diganti ke versi terbaru.':'')+(notes.length?'<br>ℹ️ '+esc(notes.join('; ')):'')+(r.skipped.length?'<br>⚠️ Dilewati: '+esc(r.skipped.join('; ')):'');render();
+      const m=await saveFile(r.blob,name);const hm=await logDl(r.blob,name,title||'Gabungan pending',nos,{info:r.plates+' plate'});const nP=await markProduksi(ids);
+      $('mgMsg').innerHTML='Selesai: '+r.plates+' plate, '+r.colors.length+' warna filamen. '+esc(m+hm)+(nP?'<br>🏭 '+nP+' pesanan diubah ke Produksi.':'')+(saved?'<br>✅ '+saved+' file Rollie di pesanan sudah diganti ke versi terbaru.':'')+(notes.length?'<br>ℹ️ '+esc(notes.join('; ')):'')+(r.skipped.length?'<br>⚠️ Dilewati: '+esc(r.skipped.join('; ')):'');render();
     }catch(err){$('mgMsg').textContent='Gagal: '+(err.message||err)}
     b.disabled=false}}
 
@@ -454,13 +477,13 @@ function openRolliePending(pred,title,colSet){
       if(sel.some(isIce)){const s=await rc.buildPartsSet(true);src.push({blob:s.blob,plateName:'Set frame es & blade'})}
       const r=await merge3mf(src,(i,n)=>{$('rqMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=sel.map(o=>o.order_number).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
-      const pre=title?String(title).toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,''):sel.every(isIce)?'ROLLIE-ICE':sel.some(isIce)?'ROLLIE':'ROLLIE-CHARM';const m=await saveFile(r.blob,pre+'_PENDING_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+list.length+'-sepatu.3mf');const full=[],partial=[];
+      const pre=title?String(title).toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,''):sel.every(isIce)?'ROLLIE-ICE':sel.some(isIce)?'ROLLIE':'ROLLIE-CHARM';const fnm=pre+'_PENDING_'+ymd(new Date())+'_ORDER-'+nosTxt+'_'+list.length+'-sepatu.3mf';const m=await saveFile(r.blob,fnm);const hm=await logDl(r.blob,fnm,title||'Rollie pending',sel.map(o=>o.order_number),{info:list.length+' sepatu, '+r.plates+' plate'});const full=[],partial=[];
       for(const o of sel){const c=part(o);if(!c){full.push(o.id);continue}
         const nd=[...new Set([...rcDone(o),...c,'__set'])];if(!rcCols(o).some(w=>!nd.includes(w))){full.push(o.id);continue}
         const data={...o,rc_done:nd};delete data.id;delete data.created_at;delete data.order_number;delete data.images;delete data.status;
         try{await store.save(o.id,o.status,data);o.rc_done=nd;partial.push(o.order_number)}catch(e){}}
       const nP=await markProduksi(full);
-      $('rqMsg').textContent='Selesai: '+list.length+' sepatu + set part, '+r.plates+' plate. '+m+(nP?' 🏭 '+nP+' pesanan diubah ke Produksi.':'')+(partial.length?' ⏳ #'+partial.join(', #')+' masih ada warna lain, tetap Pending.':'')+(r.skipped.length?' ⚠️ Dilewati: '+r.skipped.join('; '):'')}
+      $('rqMsg').textContent='Selesai: '+list.length+' sepatu + set part, '+r.plates+' plate. '+m+hm+(nP?' 🏭 '+nP+' pesanan diubah ke Produksi.':'')+(partial.length?' ⏳ #'+partial.join(', #')+' masih ada warna lain, tetap Pending.':'')+(r.skipped.length?' ⚠️ Dilewati: '+r.skipped.join('; '):'')}
     catch(err){$('rqMsg').textContent='Gagal: '+(err.message||err)}b.disabled=false}}
 const isCharm=o=>/ROLLIE/i.test(o.product||'')&&!/ROLLIE[_ -]?ICE/i.test(o.product||'');
 const baseColor=o=>{const t=String(o.size_details||'');for(const re of [/^\s*Base\s*:\s*([^\n]+)/im,/^\s*Body\s*:\s*([^\n]+)/im,/^\s*Warna dasar\s*:\s*([^\n]+)/im,/^\s*Warna\s*:\s*([^\n]+)/im]){const m=t.match(re);if(m){const v=m[1].replace(/\(.*?\)|#[0-9a-f]{3,8}/gi,'').trim();if(v)return v.charAt(0).toUpperCase()+v.slice(1)}}return ''};
@@ -480,7 +503,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>dlKeys(o).some(k=>keys.includes(k));const cs=keys.filter(k=>/^ROLLIE CHARM · /.test(k));const colSet=cs.length?new Set(cs.map(k=>rcNorm(k.split(' · ')[1]))):null;const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title,colSet);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.06-3';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
+<script>const APP_VER='2026.12.10-1';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';
