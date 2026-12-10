@@ -352,7 +352,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-10 r127</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-10 r128</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -1568,15 +1568,16 @@ function pe3dBuild(gs){if(PE3)pe3dClose(),$('#pe3d').hidden=false;const box=$('#
   const loop=()=>{PE3.raf=requestAnimationFrame(loop);pe3dCam();R.render(sc,cam);pe3dLabelPos()};loop()}
 function pe3dAsp(){const a=$('#p3a')?$('#p3a').value:'auto',c=$('#p3c');return a=='p'?9/16:a=='l'?16/9:c.clientWidth/Math.max(1,c.clientHeight)}
 function pe3dLayout(){if(!PE3)return;const v=$('#p3v').value,R=PE3.root,mode=$('#p3a')?$('#p3a').value:'auto';R.children.slice().forEach(o=>R.remove(o));PE3.items=[];PE3.units=[];
-  const gapIn=.03,gap=.14,views=v=='fb'?['f','b']:[v],MH=Math.max(...PE3.suits.map(s=>s.h)),cellH=MH*1.3;
-  const units=PE3.suits.map(s=>({s,w:s.w*views.length+(views.length-1)*gapIn}));const cellW=Math.max(...units.map(u=>u.w))+gap,n=units.length,asp=pe3dAsp();
-  /* jumlah kolom yang membuat skinsuit paling besar di bingkai */
-  let cols=n;if(mode!='row'){let best=0;for(let c=1;c<=n;c++){const r=Math.ceil(n/c),W=c*cellW,H=r*cellH,sc=Math.min(asp/W,1/H);if(sc>best+1e-9){best=sc;cols=c}}}
-  const rows=Math.ceil(n/cols);
-  units.forEach((u,i)=>{const r=Math.floor(i/cols),c=i%cols,inRow=Math.min(cols,n-r*cols),ox=(cols-inRow)*cellW/2,cx=ox+c*cellW+cellW/2,y=-r*cellH;let x=cx-u.w/2;
-    views.forEach((vw,j)=>{const o=j==0?u.s.G:u.s.G.clone();o.rotation.y=vw=='b'?Math.PI:0;o.position.set(x+u.s.w/2,y,0);R.add(o);PE3.items.push({o,s:u.s,vw});x+=u.s.w+gapIn});
-    PE3.units.push({s:u.s,cx,y,cw:cellW})});
-  PE3.W=cols*cellW;PE3.H=rows*cellH;PE3.top=MH*1.04;PE3.cy=PE3.top-PE3.H/2;R.position.x=-PE3.W/2;PE3.yaw=0;PE3.pitch=0;PE3.zoom=1;PE3.px=0;PE3.py=0;pe3dSize();pe3dLabels()}
+  /* jarak ujung lengan ke ujung lengan 5 cm; tiap baris disusun rapat sesuai lebar asli */
+  const gap=.05,gapIn=.05,views=v=='fb'?['f','b']:[v],MH=Math.max(...PE3.suits.map(s=>s.h)),cellH=MH*1.3;
+  const units=PE3.suits.map(s=>({s,w:s.w*views.length+(views.length-1)*gapIn})),n=units.length,asp=pe3dAsp(),mw=Math.max(...units.map(u=>u.w));
+  const rowsOf=c=>{const rs=[];for(let i=0;i<n;i+=c)rs.push(units.slice(i,i+c));return rs},rw=r=>r.reduce((s,u)=>s+u.w,0)+gap*(r.length-1);
+  let cols=n;if(mode!='row'){let best=0;for(let c=1;c<=n;c++){const rs=rowsOf(c),W=Math.max(...rs.map(rw)),H=rs.length*cellH,sc=Math.min(asp/W,1/H);if(sc>best+1e-9){best=sc;cols=c}}}
+  const rs=rowsOf(cols),W=Math.max(...rs.map(rw));
+  rs.forEach((row,r)=>{let x=(W-rw(row))/2;const y=-r*cellH;row.forEach(u=>{const cx=x+u.w/2;let xx=x;
+    views.forEach((vw,j)=>{const o=j==0?u.s.G:u.s.G.clone();o.rotation.y=vw=='b'?Math.PI:0;o.position.set(xx+u.s.w/2,y,0);R.add(o);PE3.items.push({o,s:u.s,vw});xx+=u.s.w+gapIn});
+    PE3.units.push({s:u.s,cx,y,cw:u.w+gap});x+=u.w+gap})});
+  PE3.W=W;PE3.H=rs.length*cellH;PE3.top=MH*1.04;PE3.cy=PE3.top-PE3.H/2;R.position.x=-PE3.W/2;PE3.yaw=0;PE3.pitch=0;PE3.zoom=1;PE3.px=0;PE3.py=0;pe3dSize();pe3dLabels()}
 function pe3dSize(){if(!PE3)return;const c=$('#p3c'),f=PE3.box,cw=c.clientWidth,ch=c.clientHeight,a=$('#p3a')?$('#p3a').value:'auto';let w=cw,h=ch;
   if(a=='p'||a=='l'){const A=a=='p'?9/16:16/9;if(cw/ch>A){h=ch-16;w=h*A}else{w=cw-16;h=w/A}}
   f.style.width=w+'px';f.style.height=h+'px';f.style.left=(cw-w)/2+'px';f.style.top=(ch-h)/2+'px';f.classList.toggle('fix',a=='p'||a=='l');
