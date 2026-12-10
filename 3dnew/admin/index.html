@@ -39,7 +39,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 </style>
 </head>
 <body>
-<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.10-1</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
+<div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.10-2</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
 <section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
 <section id="dashboard" class="hidden">
@@ -265,9 +265,11 @@ function renderDlHist(){const el=$('dlHist');if(!el||!dlHist)return;
   el.innerHTML=dlHist.map(e=>'<div class="card" style="padding:12px"><div class="card-h"><h3 style="font-size:15px">'+esc(e.title||'Pending')+'</h3><span class="sub">'+esc(fmtWaktu(e.at))+'</span></div>'
     +'<div class="sub" style="margin-top:4px;word-break:break-all">📄 '+esc(e.file?.name||e.name||'')+' · '+fmtSize(e.file?.size||0)+(e.info?' · '+esc(e.info):'')+'</div>'
     +'<div style="margin:6px 0 8px;font-size:13px"><b>'+(e.orders||[]).length+' order:</b> '+((e.orders||[]).map(n=>'#'+n).join(', ')||'-')+'</div>'
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-hdl="'+esc(e.id)+'">⬇ Unduh lagi</button><button class="btn light" type="button" data-hopen="'+esc(e.id)+'">↗ Buka dengan…</button><button class="btn light" type="button" data-hdel="'+esc(e.id)+'" style="margin-left:auto">🗑 Hapus</button></div></div>').join('');
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-hpv="'+esc(e.id)+'">👁 Preview</button><button class="btn light" type="button" data-hdl="'+esc(e.id)+'">⬇ Unduh lagi</button><button class="btn light" type="button" data-hopen="'+esc(e.id)+'">↗ Buka dengan…</button><button class="btn light" type="button" data-hdel="'+esc(e.id)+'" style="margin-left:auto">🗑 Hapus</button></div></div>').join('');
 }
-$('dlHist').addEventListener('click',async ev=>{const b=ev.target.closest('[data-hdl],[data-hopen],[data-hdel]');if(!b||!dlHist)return;
+$('dlHist').addEventListener('click',async ev=>{const b=ev.target.closest('[data-hpv],[data-hdl],[data-hopen],[data-hdel]');if(!b||!dlHist)return;
+  if(b.dataset.hpv){const e=dlHist.find(x=>x.id===b.dataset.hpv);if(e)openPreview(()=>store.dlHistFile(e),(e.title||'Pending')+' · '+fmtWaktu(e.at)+' · '+(e.orders||[]).map(n=>'#'+n).join(', '));return}
+
   const id=b.dataset.hdl||b.dataset.hopen||b.dataset.hdel,e=dlHist.find(x=>x.id===id);if(!e)return;
   if(b.dataset.hdel){if(!confirm('Hapus riwayat "'+(e.file?.name||'')+'"? File cadangannya ikut terhapus.'))return;try{dlHist=await store.dlHistRemove(id);renderDlHist();toast('Riwayat dihapus')}catch(err){toast('Gagal: '+(err.message||err))}return}
   const t=b.textContent;b.disabled=true;b.textContent='Mengambil file…';
@@ -385,7 +387,7 @@ const rollieDesc=r=>r.shoes.length>1?'<b>'+r.shoes.length+' sepatu</b>: '+r.shoe
   :(r.nama?'Nama: <b>'+esc(r.nama)+'</b>':'Polos')+' · '+esc(r.warna)+' · '+(r.kaki.length>1?'kiri + kanan':(r.kaki[0]==='L'?'kiri':'kanan'))+(r.qty>1?' · qty '+r.qty:'');
 let rollieFrameP=null;
 function rollieEngine(){if(rollieFrameP)return rollieFrameP;
-  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261206b';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
+  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261210a';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
     let n=0;const t=setInterval(()=>{n++;try{const rc=f.contentWindow.rollieCharm;if(rc&&rc.ready&&rc.ready()){clearInterval(t);ok(rc)}}catch(e){}if(n>240){clearInterval(t);rollieFrameP=null;f.remove();no(new Error('model Rollie gagal dimuat'))}},500)});
   return rollieFrameP}
 function openRolliePlate(){
@@ -430,7 +432,7 @@ function openMergePending(pred,title){
           if(r.shoes.length>1){const sp=await rc.buildShoePlate(r.list.map(s=>({nama:s.nama,warna:s.warna,kaki:s.kaki,label:'#'+o.order_number+s.tag})));
             sp.forEach((f,j)=>src.push({blob:f.blob,plateName:base+' · sepatu'+(sp.length>1?' '+(j+1):'')+' ('+f.count+')'}));
             const ps=await rc.buildPartsSet(ice,r.parts);if(!ice&&ps.frames<2)throw new Error('Frame Rollie hanya '+ps.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');
-            src.push({blob:ps.blob,plateName:base+' · 1 set '+(ice?'frame es & blade':'frame, roda, velg, baut')});notes.push('#'+o.order_number+': '+r.list.length+' sepatu + 1 set part');continue}
+            src.push({blob:ps.blob,plateName:base+' · 1 set '+(ice?'frame es & blade':'frame (poros menyatu), roda, velg')});notes.push('#'+o.order_number+': '+r.list.length+' sepatu + 1 set part');continue}
           for(const k of r.kaki){const set=await rc.buildSet({nama:r.nama,warna:r.warna,kaki:k,ice:/ROLLIE[_ -]?ICE/i.test(o.product||''),parts:r.parts});if(!/ROLLIE[_ -]?ICE/i.test(o.product||'')&&set.frames!==undefined&&set.frames<2)throw new Error('Frame Rollie #'+o.order_number+' hanya '+set.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:set.blob,plateName:base+(r.kaki.length>1?(k==='L'?' kiri':' kanan'):'')});
             if(saveBack&&r.kaki.length===1){try{const {id:_a,status:_b,images:_c,created_at:_d,order_number:_e,...od}=o;const fn=((String(o.file&&o.file.name||'').match(/^(.*?_)ROLLIE-(?:CHARM|ICE)/i)||[])[1]||(String(o.customer_name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')+'_'))+set.filename.replace(/\.3mf$/i,'')+'_1_PCS.3mf';
               const meta=await store.dsReplaceFile(o.id,od,o.file,new Uint8Array(await set.blob.arrayBuffer()),fn);o.file=meta;o.app='ds';saved++}catch(err){notes.push('#'+o.order_number+' gagal disimpan: '+(err.message||err))}}}
@@ -461,7 +463,7 @@ function openRolliePending(pred,title,colSet){
   const shoesOf=o=>{const r=rollieInfo(o),c=part(o);return c?r.list.filter(s=>c.includes(rcNorm(s.warna))):r.list};
   const splitNote=o=>{const c=part(o);if(!c)return '';const rest=rcTodo(o).filter(w=>!c.includes(w));if(!rest.length&&!rcDone(o).length)return '';return '<br><span class="sub">Diunduh sekarang: <b>'+esc(c.map(rcCap).join(', '))+'</b> ('+shoesOf(o).length+' sepatu)'+(rest.length?' · menyusul: '+esc(rest.map(rcCap).join(', ')):' · warna terakhir')+(rcDone(o).includes('__set')?' · set part sudah dicetak':'')+'</span>'};
   const row=o=>{const r=rollieInfo(o);return '<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 8px;cursor:pointer"><input type="checkbox" data-rq="'+o.id+'" checked style="width:20px;height:20px;margin-top:2px"><span style="flex:1"><b>#'+o.order_number+' · '+esc(o.customer_name)+'</b> <span class="badge">'+(isIce(o)?'Ice':'Charm')+'</span><br><span class="sub">'+rollieDesc(r)+'</span>'+splitNote(o)+'</span></label>'};
-  $('dialog').innerHTML='<h2 style="margin:0 0 4px">⬇️ Pending · '+esc(title||'Rollie')+'</h2><div class="sub">Satu file 3MF: <b>semua sepatu</b> pesanan Pending (nama &amp; warna masing-masing) disusun di plate sepatu, lalu <b>satu set saja</b> '+(L.some(isIce)&&!L.some(o=>!isIce(o))?'frame es + blade':'frame kanan-kiri, 4 roda, 4 velg, dan 4 baut')+' di plate sendiri.</div>'
+  $('dialog').innerHTML='<h2 style="margin:0 0 4px">⬇️ Pending · '+esc(title||'Rollie')+'</h2><div class="sub">Satu file 3MF: <b>semua sepatu</b> pesanan Pending (nama &amp; warna masing-masing) disusun di plate sepatu, lalu <b>satu set saja</b> '+(L.some(isIce)&&!L.some(o=>!isIce(o))?'frame es + blade':'frame kanan-kiri (poros menyatu), 4 roda, dan 4 velg')+' di plate sendiri.</div>'
    +'<div style="margin:14px 0">'+(L.length?L.map(row).join(''):'<div class="empty">Tidak ada pesanan Rollie berstatus Pending.</div>')+'</div>'
    +'<p class="sub" id="rqMsg"></p><div class="row" style="justify-content:flex-end"><button id="rqCancel" class="btn light">Tutup</button><button id="rqGo" class="btn acc"'+(L.length?'':' disabled')+'>Unduh 3MF</button></div>';
   $('modal').classList.remove('hidden');
@@ -473,7 +475,7 @@ function openRolliePending(pred,title,colSet){
     try{const rc=await rollieEngine();$('rqMsg').textContent='Menyusun '+list.length+' sepatu…';await new Promise(r=>setTimeout(r,30));
       const shoes=await rc.buildShoePlate(list);const src=shoes.map((f,i)=>({blob:f.blob,plateName:'Sepatu'+(shoes.length>1?' '+(i+1):'')+' ('+f.count+')'}));
       const combos=new Map();sel.filter(o=>!isIce(o)&&!rcDone(o).includes('__set')).forEach(o=>{const p=rollieParts(o),k=p.wheel+'|'+p.velg+'|'+p.frame;if(!combos.has(k))combos.set(k,p)});
-      for(const p of combos.values()){const s=await rc.buildPartsSet(false,p);if(s.frames<2)throw new Error('Frame Rollie hanya '+s.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:s.blob,plateName:'Set frame ('+p.frame.toLowerCase()+'), roda ('+p.wheel.toLowerCase()+'), velg ('+p.velg.toLowerCase()+'), baut'})}
+      for(const p of combos.values()){const s=await rc.buildPartsSet(false,p);if(s.frames<2)throw new Error('Frame Rollie hanya '+s.frames+' bagian. Tutup & buka ulang aplikasi lalu coba lagi.');src.push({blob:s.blob,plateName:'Set frame ('+p.frame.toLowerCase()+'), roda ('+p.wheel.toLowerCase()+'), velg ('+p.velg.toLowerCase()+')'})}
       if(sel.some(isIce)){const s=await rc.buildPartsSet(true);src.push({blob:s.blob,plateName:'Set frame es & blade'})}
       const r=await merge3mf(src,(i,n)=>{$('rqMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=sel.map(o=>o.order_number).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
@@ -503,7 +505,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>dlKeys(o).some(k=>keys.includes(k));const cs=keys.filter(k=>/^ROLLIE CHARM · /.test(k));const colSet=cs.length?new Set(cs.map(k=>rcNorm(k.split(' · ')[1]))):null;const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title,colSet);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.10-1';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
+<script>const APP_VER='2026.12.10-2';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';

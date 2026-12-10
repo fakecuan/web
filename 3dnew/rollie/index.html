@@ -255,8 +255,8 @@ function fitAll() {
 async function boot() {
   const [wasm, m, bin] = await Promise.all([
     Module().then((w) => { w.setup(); return w; }),
-    fetch("skate-v3.json").then((r) => r.json()),
-    fetch("skate-mesh-v4.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
+    fetch("skate-v3.json?v=5").then((r) => r.json()),
+    fetch("skate-mesh-v5.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
   ]);
   meta = m; core = makeCore(wasm, meta, bin); W = wasm;
   const G = (key) => { const r = core.rawMesh(key); return geo(r.v, r.f); };
@@ -401,10 +401,9 @@ async function buildSet({ nama = "", warna = null, kaki = "R", ice = ICE, parts 
     const blob = await core.build3MF(items);
     return { blob, filename: `ROLLIE-ICE_${(nm || "POLOS").replace(/[^A-Z0-9]+/g, "-")}_${f === "L" ? "KIRI" : "KANAN"}.3mf` };
   }
-  items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
+  items.push({ name: "Frame sisi kanan (poros menyatu)", ...C("frame"), mesh: raw("FrameA_pin"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB_pin"), x: 12, y: 135 });
   for (let i = 0; i < 4; i++) {
     items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 55 });
-    items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
   }
   const blob = await core.build3MF(items);
   const frames = items.filter((it) => /^Frame sisi/.test(it.name)).length;
@@ -478,10 +477,9 @@ function partItems(ice = false, parts = null) {
     items.push({ name: "Frame es (hitam)", color: "#23262B", colorName: "Hitam", mesh: core.meshOf(g.frame.translate([0, 0, 17])), x: 20, y: 150 });
     items.push({ name: "Blade (putih)", color: "#F2F2EF", colorName: "Putih", mesh: core.meshOf(g.blade.rotate([90, 0, 0]).translate([0, 0, 0.8])), x: 20, y: 110 });
   } else {
-    items.push({ name: "Frame sisi kanan", ...C("frame"), mesh: raw("FrameA"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB"), x: 12, y: 135 });
+    items.push({ name: "Frame sisi kanan (poros menyatu)", ...C("frame"), mesh: raw("FrameA_pin"), x: 12, y: 165 }, { name: "Frame sisi kiri", ...C("frame"), mesh: raw("FrameB_pin"), x: 12, y: 135 });
     for (let i = 0; i < 4; i++) {
       items.push({ name: `Ban ${i + 1}`, ...C("wheel"), mesh: raw("Ban"), x: 20 + i * 31, y: 90 }, { name: `Velg ${i + 1}`, ...C("velg"), mesh: raw("Velg"), x: 20 + i * 31, y: 55 });
-      items.push({ name: `Poros ${i + 1}`, ...C("frame"), mesh: raw("Poros"), x: 130 + i * 12, y: 175 });
     }
   }
   return items;
@@ -490,7 +488,7 @@ async function buildPartsSet(ice = false, parts = null) {
   if (!core) throw new Error("Model belum siap");
   const items = partItems(ice, parts);
   const frames = items.filter((it) => /^Frame/.test(it.name)).length;
-  return { blob: await core.build3MF(items), filename: ice ? "ROLLIE-ICE_SET-FRAME-BLADE.3mf" : "ROLLIE-CHARM_SET-FRAME-RODA-BAUT.3mf", frames };
+  return { blob: await core.build3MF(items), filename: ice ? "ROLLIE-ICE_SET-FRAME-BLADE.3mf" : "ROLLIE-CHARM_SET-FRAME-RODA.3mf", frames };
 }
 // Dipakai sistem order: window.rollieCharm.buildProduction() -> { blob, filename } (3MF satu plate, kanan + kiri)
 window.rollieCharm = { buildProduction, buildSet, buildOrder, buildShoePlate, buildPartsSet, palette: PALETTE, ice: ICE, get orders() { syncActive(); return shoes.map((s) => ({ nama: s.nama, warnaSepatu: cname(s.hex), kaki: s.foot === "L" ? "Sepatu kiri" : "Sepatu kanan" })); }, get order() { return { nama: $("tSide").value.trim().slice(0, 6).toUpperCase(), warnaSepatu: cname(sel.shoe), kaki: foot === "L" ? "Sepatu kiri" : "Sepatu kanan" }; } };
