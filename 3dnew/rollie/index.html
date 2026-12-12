@@ -255,8 +255,8 @@ function fitAll() {
 async function boot() {
   const [wasm, m, bin] = await Promise.all([
     Module().then((w) => { w.setup(); return w; }),
-    fetch("skate-v3.json?v=6").then((r) => r.json()),
-    fetch("skate-mesh-v6.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
+    fetch("skate-v3.json?v=7").then((r) => r.json()),
+    fetch("skate-mesh-v7.txt").then((r) => r.text()).then((t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }),
   ]);
   meta = m; core = makeCore(wasm, meta, bin); W = wasm;
   const G = (key) => { const r = core.rawMesh(key); return geo(r.v, r.f); };

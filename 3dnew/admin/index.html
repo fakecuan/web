@@ -397,7 +397,7 @@ const rollieDesc=r=>r.shoes.length>1?'<b>'+r.shoes.length+' sepatu</b>: '+r.shoe
   :(r.nama?'Nama: <b>'+esc(r.nama)+'</b>':'Polos')+' · '+esc(r.warna)+' · '+(r.kaki.length>1?'kiri + kanan':(r.kaki[0]==='L'?'kiri':'kanan'))+(r.qty>1?' · qty '+r.qty:'');
 let rollieFrameP=null;
 function rollieEngine(){if(rollieFrameP)return rollieFrameP;
-  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261212a';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
+  rollieFrameP=new Promise((ok,no)=>{const f=document.createElement('iframe');f.src='../rollie/index.html?engine=1&v=20261212b';f.style.cssText='position:fixed;width:400px;height:300px;left:-9999px;top:0;border:0';f.setAttribute('aria-hidden','true');document.body.appendChild(f);
     let n=0;const t=setInterval(()=>{n++;try{const rc=f.contentWindow.rollieCharm;if(rc&&rc.ready&&rc.ready()){clearInterval(t);ok(rc)}}catch(e){}if(n>240){clearInterval(t);rollieFrameP=null;f.remove();no(new Error('model Rollie gagal dimuat'))}},500)});
   return rollieFrameP}
 function openRolliePlate(){
