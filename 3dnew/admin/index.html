@@ -331,7 +331,8 @@ $('repProducts').addEventListener('keydown',e=>{const r=e.target.closest('[data-
 $('repCsv').addEventListener('click',()=>{const L=repOrders();csvDl([['No','Tanggal','Pelanggan','No HP','Alamat','Produk','Qty','Status','Tipe','Nilai pesanan','Dibayar','Ongkir','Catatan'],...L.map(o=>[o.order_number,fdate(o.created_at),o.customer_name,o.customer_phone,o.shipping_address,prodName(o.product),qtyOf(o),o.status,isGift(o)?'Hadiah':'Bayar',Number(o.total||0),pay(o),Number(o.shipping_cost||0),o.note||''])],'laporan-divalicious-'+ymd(new Date())+'.csv')});
 
 /* ---------- pelanggan ---------- */
-function custKey(o){let n=String(o.customer_phone||'').replace(/\D/g,'');if(n.startsWith('62'))n='0'+n.slice(2);else if(n.startsWith('8'))n='0'+n;return n||('nama:'+String(o.customer_name||'').trim().toLowerCase())}
+function custKey(o){let n=String(o.customer_phone||'').replace(/\D/g,'');if(n.startsWith('62'))n='0'+n.slice(2);else if(n.startsWith('8'))n='0'+n;// Nomor dianggap asli bila 9–15 angka dan bukan angka berulang (mis. 00, 0000, 111111111). Jika tidak, pelanggan dikenali dari namanya, supaya pesanan ber-HP asal-asalan tidak menyatu.
+  if(n.length<9||n.length>15||/^(\d)\1+$/.test(n))n='';return n||('nama:'+String(o.customer_name||'').trim().toLowerCase().replace(/\s+/g,' '))}
 function customers(){const M=new Map();
   [...orders].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)).forEach(o=>{const k=custKey(o);const c=M.get(k)||{key:k,orders:[],spend:0,done:0};
     c.name=o.customer_name||c.name;c.phone=o.customer_phone||c.phone;c.address=o.shipping_address||c.address;c.orders.push(o);c.spend+=pay(o);if(o.status==='Selesai')c.done+=pay(o);c.last=o.created_at;c.first=c.first||o.created_at;M.set(k,c)});
