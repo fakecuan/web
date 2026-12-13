@@ -826,6 +826,9 @@ const S2={name:"ANDI",base:"#23262B",kc:"#F2F2EF",ft:"#F08DB0",mode:"same",versi
 let sel="all";
 
 /* ---------- 3D ---------- */
+// ?admin=1: dibuka dari aplikasi admin untuk menambah pesanan; tampilan dibuat datar (2D, dari atas) dan ringan
+const DS_ADMIN=new URLSearchParams(location.search).get("admin")==="1";
+if(DS_ADMIN)document.documentElement.classList.add("ds-admin");
 THREE.ColorManagement.legacyMode=false;
 const stage=document.getElementById("stage");
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -836,7 +839,7 @@ stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(28,1,10,2500);
 const target=new THREE.Vector3(0,6,0);
-const dir=new THREE.Vector3(.35,.66,.75).normalize();
+const dir=DS_ADMIN?new THREE.Vector3(0,1,.02).normalize():new THREE.Vector3(.35,.66,.75).normalize();
 cam.position.copy(target).addScaledVector(dir,200);
 const controls=new THREE.OrbitControls(cam,renderer.domElement);
 Object.assign(controls,{enableDamping:true,enablePan:true,minPolarAngle:.15,maxPolarAngle:1.45,minDistance:25,maxDistance:1800});
@@ -845,15 +848,16 @@ controls.mouseButtons.MIDDLE=THREE.MOUSE.DOLLY;
 controls.mouseButtons.RIGHT=THREE.MOUSE.PAN;
 renderer.domElement.addEventListener("contextmenu",e=>e.preventDefault());
 controls.target.copy(target);
+if(DS_ADMIN){controls.enableRotate=false;renderer.shadowMap.enabled=false}
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x9aa4b5,.85));
-const sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(-40,100,60);sun.castShadow=true;
+const sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(-40,100,60);if(DS_ADMIN)sun.position.set(0,100,8);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.4;scene.add(sun);
 function shadowBox(h){Object.assign(sun.shadow.camera,{left:-h-25,right:h+25,top:70,bottom:-70,near:10,far:300});sun.shadow.camera.updateProjectionMatrix()}
 shadowBox(48);
 const fill=new THREE.DirectionalLight(0xffffff,.45);fill.position.set(70,30,-50);scene.add(fill);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.ShadowMaterial({opacity:.2}));
-floor.rotation.x=-Math.PI/2;floor.position.y=-8.1;floor.receiveShadow=true;scene.add(floor);
+floor.rotation.x=-Math.PI/2;floor.position.y=-8.1;floor.receiveShadow=true;scene.add(floor);if(DS_ADMIN)floor.visible=false;
 
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
 function geo(m,smooth){const g=new THREE.BufferGeometry();
@@ -861,7 +865,7 @@ function geo(m,smooth){const g=new THREE.BufferGeometry();
  g.setIndex(new THREE.BufferAttribute(new Uint16Array(b64(m.i)),1));
  if(smooth){g.computeVertexNormals();return g}
  const n=g.toNonIndexed();n.computeVertexNormals();return n}
-const mat=hex=>{const m=new THREE.MeshStandardMaterial({color:hex,roughness:.48,metalness:0});m.userData.t=new THREE.Color(hex);return m};
+const mat=hex=>{const m=DS_ADMIN?new THREE.MeshLambertMaterial({color:hex,flatShading:true}):new THREE.MeshStandardMaterial({color:hex,roughness:.48,metalness:0});m.userData.t=new THREE.Color(hex);return m};
 const tint=(m,hex)=>m.userData.t.set(hex);
 const shade=m=>{m.castShadow=m.receiveShadow=true;return m};
 
@@ -2647,10 +2651,22 @@ refresh();
    ?`${failed.length} produk belum masuk admin (${failed.join("; ")}). Produk itu tetap di keranjang — tekan Kirim ulang ke admin saat sinyal bagus.`
    :(waOpened?"Semua pesanan dan file 3MF sudah masuk admin, WhatsApp sudah dibuka. Keranjang dikosongkan.":"Semua sisa pesanan dan file 3MF sudah masuk admin.");
  };
+ if(DS_ADMIN){
+  $("dsSendWhatsApp").textContent="💾 Simpan pesanan ke admin";
+  const h=$("dsCartCheckout").querySelector(".help");if(h)h.textContent="Mode admin: pesanan langsung masuk ke aplikasi admin (status Pending) tanpa membuka WhatsApp.";
+  addEventListener("message",e=>{const d=e.data||{};if(d.type!=="ds-admin-customer")return;
+   $("dsCustomerName").value=d.name||"";$("dsCustomerPhone").value=d.phone||"";$("dsCustomerAddress").value=d.address||""});
+  try{parent.postMessage({type:"ds-admin-ready"},"*")}catch(e){}
+ }
  $("dsSendWhatsApp").addEventListener("click",async()=>{
   const customer={name:$("dsCustomerName").value.trim(),phone:$("dsCustomerPhone").value.trim(),address:$("dsCustomerAddress").value.trim()};
   if(!items.length){cstat.textContent="Keranjang masih kosong.";return}
   if(!customer.name||!customer.phone||!customer.address){cstat.textContent="Lengkapi nama, nomor WhatsApp, dan alamat terlebih dahulu.";return}
+  if(DS_ADMIN){const btn=$("dsSendWhatsApp"),n=items.length;btn.disabled=true;lastCustomer=customer;let failed=[];
+   try{failed=await submitAll(customer)}catch(err){failed=items.map(it=>`${it.heading}: ${err?.message||err}`)}
+   report(failed,false);btn.disabled=!items.length;
+   if(!failed.length)try{parent.postMessage({type:"ds-admin-saved",count:n},"*")}catch(e){}
+   return}
   const dd=sentLog.dupes(customer.phone);
   if(dd.length&&!dupOk){dupOk=true;$("dsSendWhatsApp").textContent="Tetap kirim lagi";
    cstat.textContent=`⚠️ ${dd.map(x=>x.heading).join(", ")} dengan isi yang sama sudah Anda pesan 15 menit terakhir dan sudah masuk ke admin. Kalau tadi WhatsApp tidak terbuka, tekan "Buka WhatsApp" di bawah — tidak perlu pesan ulang. Tekan "Tetap kirim lagi" hanya jika memang ingin pesan lagi.`;
@@ -3687,7 +3703,7 @@ window.addEventListener('message',ev=>{
  const grp=new THREE.Group();grp.visible=false;scene.add(grp);
  const P8={name:"Clicker 2×2 Huruf",root:grp,rest:CAP_REST,travel:3.2,floor:0,keys:[],st:[],mats:[]};
  window.EXTRA_P=(window.EXTRA_P||[]).concat([P8]);
- const stdMat=(hex,r)=>new THREE.MeshStandardMaterial({color:hex,roughness:r||.5});
+ const stdMat=(hex,r)=>DS_ADMIN?new THREE.MeshLambertMaterial({color:hex,flatShading:true}):new THREE.MeshStandardMaterial({color:hex,roughness:r||.5});
  const keyList=[];
  function preview(){
   grp.children.slice().forEach(r=>grp.remove(r));
