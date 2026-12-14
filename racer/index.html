@@ -5033,9 +5033,10 @@ setInterval(()=>{if(!online||!olRoom||state!=='done')return;const ag=$('again'),
  if(ch.textContent.indexOf('KELUAR')<0)ch.textContent='KELUAR'},250);
 
 /* ===== VERSI GAME + FRAME PEMBERITAHUAN DI HALAMAN UTAMA ===== */
-const GAME_VER='1.44';
+const GAME_VER='1.45';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-14',i:'🔐',t:'Masuk dengan akun Google',b:'Sekarang bisa masuk dengan Google di aplikasi Android dan fakecuan.github.io/web/racer. Pemain lama: tekan Masuk dengan Google, pilih SAYA PEMAIN LAMA, isi nama & password sekali saja. Rekor, teman, dan chat tetap ada.'},
  {d:'2026-11-20',i:'⏱️',t:'Waktu Terbaik: 200 M, 500 M & 1000 M',b:'Menu Waktu Terbaik kini punya tab 200 M, 500 M, dan 1000 M. Semua main sendiri tanpa lawan, waktumu masuk daftar Top 10 online. Rekor 200 M tetap tersimpan.',act:'best'},
  {d:'2026-11-19',i:'⚔️',t:'Battle Arena: serang lawan di sebelahmu',b:'Rudal, bom, dan listrik kini mengenai lawan yang menempel/bersebelahan, juga yang beda putaran lap.'},
  {d:'2026-11-17',i:'📣',t:'Frame pemberitahuan & nomor versi',b:'Info mode baru, rekor 200 m, dan pengumuman dari admin tampil di halaman utama.'},
@@ -5056,7 +5057,7 @@ async function nwsLoad(force){if(!force&&Date.now()-NWS.t<60000)return;NWS.t=Dat
  /* rekor 200 m */
  const rec=[];for(const [k,lbl] of [['ds200','Dobbin Sprint 200 m'],['dtt200','DTT 200 m'],['tt500','500 m solo'],['tt1000','1.000 m solo']]){try{const r=typeof bestTop==='function'?await bestTop(k):await rpc('skate_best_top',{p_race:k});const x=r&&r.rows&&r.rows[0];
   if(x){const key='nwsRec_'+k,sig=x.name+'|'+(+x.time).toFixed(3),old=nwsLS(key);let at=+(nwsLS(key+'_at')||0);if(old!==sig){at=Date.now();nwsLS(key,sig);nwsLS(key+'_at',String(at))}
-   rec.push({id:'rec'+k,commentKey:'record:'+k,i:'🏆',t:'Rekor '+lbl+': '+x.name+' '+formatTime(Number(x.time)),b:x.name+' memegang waktu terbaik '+lbl+'. Bisa kamu kalahkan?',ts:at||Date.now(),rec:true,act:'best'})}}catch(e){}}
+   rec.push({id:'rec'+k,i:'🏆',t:'Rekor '+lbl+': '+x.name+' '+formatTime(Number(x.time)),b:x.name+' memegang waktu terbaik '+lbl+'. Bisa kamu kalahkan?',ts:at||Date.now(),rec:true,act:'best'})}}catch(e){}}
  NWS.rec=rec;
  /* aplikasi Android: ada APK lebih baru? */
  const av=nwsAppVer();if(av&&location.protocol==='https:'){try{const r=await fetch('https://api.github.com/repos/fakecuan/web/releases/tags/diva-skate-latest');if(r.ok){const j=await r.json();const m=/APK 1\.(\d+)/.exec(j.name||'');if(m&&+m[1]>av)NWS.app={id:'app'+m[1],i:'📲',t:'Versi aplikasi 1.'+m[1]+' tersedia',b:'Kamu memakai aplikasi 1.'+av+'. Unduh lalu pasang di atas versi lama, data tidak hilang.',ts:Date.now(),u:'https://github.com/fakecuan/web/releases/download/diva-skate-latest/DivaSkate.apk',ul:'UPDATE APLIKASI',pin:true}}}catch(e){}}
@@ -5103,41 +5104,8 @@ function nwsRender(){const L=$('nwList');if(!L)return;const seen=nwsSeen();const
  const nNew=NWS.rows.filter(n=>n.ts>seen).length;const a=$('nwAll');if(a)a.textContent=nNew?nNew+' BARU ›':'SEMUA ›'}
 function nwsOpen(id){const old=$('newsModal');if(old)old.remove();
  const m=document.createElement('div');m.id='newsModal';const adm=isAdminAcct();
- m.innerHTML=`<div class="box"><div class="hd"><span>📣 PEMBERITAHUAN</span><button type="button" data-x aria-label="Tutup">×</button></div><div class="ls">${NWS.rows.map(n=>`<div class="it${n.pin?' pin':''}" id="nwm_${escapeHTML(n.id)}" data-comment-key="${escapeHTML(n.commentKey||'')}" data-comment-news-id="${n.adm?Number(n.aid):0}"><b><span>${escapeHTML(n.i)}</span><span>${escapeHTML(n.t)}</span></b>${n.b?`<p>${escapeHTML(n.b)}</p>`:''}<div class="mt"><span>${nwsFmtDate(n.ts)}${n.adm?' • admin':''}${n.pin?' • 📌':''}</span>${n.u?`<a href="${escapeHTML(n.u)}" target="_blank" rel="noopener">${escapeHTML(n.ul||'BUKA')}</a>`:''}${n.act==='best'?'<button type="button" class="lk" data-best>LIHAT DAFTAR</button>':''}${adm&&n.adm?`<button type="button" class="lk del" data-del="${n.aid}">🗑 HAPUS</button>`:''}</div></div>`).join('')}</div></div>`;
+ m.innerHTML=`<div class="box"><div class="hd"><span>📣 PEMBERITAHUAN</span><button type="button" data-x aria-label="Tutup">×</button></div><div class="ls">${NWS.rows.map(n=>`<div class="it${n.pin?' pin':''}" id="nwm_${escapeHTML(n.id)}"><b><span>${escapeHTML(n.i)}</span><span>${escapeHTML(n.t)}</span></b>${n.b?`<p>${escapeHTML(n.b)}</p>`:''}<div class="mt"><span>${nwsFmtDate(n.ts)}${n.adm?' • admin':''}${n.pin?' • 📌':''}</span>${n.u?`<a href="${escapeHTML(n.u)}" target="_blank" rel="noopener">${escapeHTML(n.ul||'BUKA')}</a>`:''}${n.act==='best'?'<button type="button" class="lk" data-best>LIHAT DAFTAR</button>':''}${adm&&n.adm?`<button type="button" class="lk del" data-del="${n.aid}">🗑 HAPUS</button>`:''}</div></div>`).join('')}</div></div>`;
  document.body.appendChild(m);
-  m.querySelector('[data-x]')?.addEventListener('click',()=>m.remove());
-  m.addEventListener('click',e=>{if(e.target===m)m.remove()});
- /* Fallback: pasang UI komentar dari halaman utama juga.
-    news-comments.js hanya mengurus fungsi data; kartu tetap diberi UI meski modul eksternal gagal dimuat. */
- m.querySelectorAll('.it[id^="nwm_"]').forEach(card=>{
-  if(card.querySelector('.nwcWrap'))return;
-  const key=card.dataset.commentKey||'';
-  const newsId=Number(card.dataset.commentNewsId||0);
-  if(!key&&!newsId)return;
-  const target=key?{type:'record',key}:{type:'news',id:newsId};
-  const panel=document.createElement('section');panel.className='nwcWrap';
-  panel.style.cssText='margin:10px 0 1px 29px;padding-top:8px;border-top:1px solid #ffffff24';
-  const form=acct?'<form class="nwcForm" style="display:flex;gap:6px;margin-top:7px;align-items:flex-end"><textarea maxlength="500" required placeholder="Tulis komentar…" style="flex:1;min-width:0;min-height:40px;border:1px solid #90bdf766;border-radius:9px;background:#09295f;color:#fff;padding:7px"></textarea><button type="submit" style="border:0;border-radius:9px;background:#e8302a;color:white;padding:9px 11px;font-weight:900">KIRIM</button></form><div style="font-size:10px;color:#b8cbea;margin-top:4px">Berkomentar sebagai '+escapeHTML(acct.name)+' · maksimal 500 karakter</div>':'<div style="font-size:11px;color:#ffe2a1">Masuk ke akun Diva Skate untuk ikut berkomentar.</div>';
-  panel.innerHTML='<div style="font-weight:800;font-size:11px;color:#dceaff;margin-bottom:6px">💬 KOMENTAR</div><div class="nwcList" style="display:flex;flex-direction:column;gap:7px;font-size:12px">Memuat komentar…</div>'+form;
-  card.appendChild(panel);
-  const list=panel.querySelector('.nwcList');
-  const load=async()=>{
-   const result=target.type==='record'?await rpc('skate_record_comments_list',{p_record_key:target.key}):await rpc('skate_news_comments_list',{p_news_id:target.id});
-   if(!panel.isConnected)return;
-   if(!result||!result.ok||!Array.isArray(result.rows)){list.textContent='Komentar belum dapat dimuat.';return}
-   if(!result.rows.length){list.textContent='Belum ada komentar.';return}
-   list.innerHTML=result.rows.map(x=>'<div style="background:#ffffff12;border-radius:9px;padding:7px 9px"><b>'+escapeHTML(x.name)+'</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(x.body)+'</div><small style="color:#adc8ee">'+new Date(x.created_at).toLocaleString('id-ID')+'</small></div>').join('');
-  };
-  load();
-  const f=panel.querySelector('form');
-  if(f)f.addEventListener('submit',async ev=>{
-   ev.preventDefault();const input=f.querySelector('textarea'),btn=f.querySelector('button'),body=input.value.trim();
-   if(!body)return;btn.disabled=true;btn.textContent='…';
-   const result=target.type==='record'?await rpc('skate_record_comment_add',{p_name:acct.name,p_token:acct.token,p_record_key:target.key,p_body:body}):await rpc('skate_news_comment_add',{p_name:acct.name,p_token:acct.token,p_news_id:target.id,p_body:body});
-   btn.disabled=false;btn.textContent='KIRIM';
-   if(result&&result.ok){input.value='';await load()}else alert(result&&result.err==='session'?'Sesi login berakhir. Masuk kembali.':result&&result.err==='rate'?'Terlalu banyak komentar. Coba lagi sebentar.':'Komentar gagal dikirim.');
-  });
- });
  m.addEventListener('click',async e=>{if(e.target===m||e.target.closest('[data-x]')){m.remove();return}
   if(e.target.closest('[data-best]')){m.remove();menuBest200();return}
   const d=e.target.closest('[data-del]');if(d){d.disabled=true;d.textContent='Menghapus…';const r=await rpc('skate_news_delete',{p_name:acct.name,p_token:acct.token,p_id:+d.dataset.del});if(r&&r.ok){await nwsLoad(true);nwsOpen()}else{d.disabled=false;d.textContent='Gagal'}}});
@@ -5236,8 +5204,115 @@ menuBest200=function(){menuMain=false;$('dialog').style.setProperty('width','min
 /* tombol di halaman utama */
 (()=>{const fix=()=>{const b=$('bestBtn');if(b&&b.textContent.indexOf('200')>=0)b.textContent='⏱ WAKTU TERBAIK'};fix();const _m=menu;menu=function(){_m();fix()}})();
 
+/* ===== LOGIN GOOGLE: masuk, daftar, dan hubungkan akun lama ===== */
+const GOOGLE_CLIENT_ID='141507723810-08ii40j2e3i5dlc0lkjmbr8bhriaofu7.apps.googleusercontent.com';   // Web client ID OAuth (….apps.googleusercontent.com)
+const G_FN=SUPABASE_URL+'/functions/v1/skate-google';
+const gIsApp=()=>!!(window.DivaApp&&typeof window.DivaApp.googleSignIn==='function');
+const gIsWeb=()=>/(^|\.)fakecuan\.github\.io$/.test(location.hostname);
+const gReady=()=>!!GOOGLE_CLIENT_ID&&(gIsApp()||gIsWeb());
+const gErr=r=>({nouser:'Akun Google ini belum terhubung ke akun game.',glinked:'Akun Google ini sudah terhubung ke akun game lain.',hasgoogle:'Akun game ini sudah terhubung ke akun Google lain.',taken:'Nama akun sudah dipakai. Coba nama lain.',invalid:'Nama akun 2–16 karakter: huruf, angka, spasi, _ . -',badpass:'Password salah.',notfound:'Nama akun tidak ditemukan.',gtoken:'Login Google gagal diverifikasi. Coba lagi.',noconfig:'Login Google belum disiapkan di server.',session:'Sesi berakhir. Keluar akun lalu masuk lagi.',cancel:'Login Google dibatalkan.'}[r&&r.err]||errText(r));
+async function gCall(action,extra){
+ try{const res=await fetch(G_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},body:JSON.stringify(Object.assign({action},extra))});
+  return await res.json()}catch(e){return{ok:false,err:'net'}}}
+
+/* --- ambil ID token Google --- */
+let gWebP=null;
+function gLoadWeb(){if(gWebP)return gWebP;gWebP=new Promise((ok,no)=>{if(window.google&&google.accounts&&google.accounts.id)return ok();
+ const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>ok();s.onerror=()=>{gWebP=null;no()};document.head.appendChild(s)});return gWebP}
+let gWebCb=null;
+/* Pasang tombol Google di elemen `el`. onToken(idToken) dipanggil setelah pemain memilih akun. */
+async function gMountButton(el,label,onToken){
+ if(!el)return;
+ if(gIsApp()){
+  el.innerHTML=`<button class="secondary gBtn" type="button"><span class="gLogo">G</span>${escapeHTML(label)}</button>`;
+  el.querySelector('button').onclick=()=>{window.__divaGoogleResult=(tok,err)=>{window.__divaGoogleResult=null;if(tok)onToken(tok);else if(err&&err!=='cancel')onToken(null,err)};
+   try{window.DivaApp.googleSignIn(GOOGLE_CLIENT_ID)}catch(e){onToken(null,'init')}};
+  return}
+ el.innerHTML='<div class="mini">Memuat tombol Google...</div>';
+ try{await gLoadWeb()}catch(e){el.innerHTML='<div class="mini">Tombol Google tidak bisa dimuat. Periksa koneksi.</div>';return}
+ if(!el.isConnected)return;
+ gWebCb=onToken;
+ google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:r=>{if(gWebCb&&r&&r.credential)gWebCb(r.credential)},ux_mode:'popup',auto_select:false,itp_support:true});
+ el.innerHTML='';
+ google.accounts.id.renderButton(el,{type:'standard',theme:'filled_blue',size:'large',shape:'pill',text:label.includes('HUBUNG')?'continue_with':'signin_with',locale:'id',width:Math.min(320,Math.max(220,el.clientWidth||300))})}
+
+(()=>{const st=document.createElement('style');st.textContent=`
+.gBox{margin:10px 0 4px;text-align:center}
+.gBox>div{display:flex;justify-content:center}
+.gOr{display:flex;align-items:center;gap:8px;margin:10px 0 2px;font-size:11px;opacity:.75}
+.gOr:before,.gOr:after{content:"";flex:1;height:1px;background:currentColor;opacity:.35}
+.gBtn{display:flex!important;align-items:center;justify-content:center;gap:9px;background:#fff!important;color:#1f1f1f!important;border:1px solid #c7c7c7!important}
+.gLogo{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0);color:#fff;font:900 13px/1 Arial,sans-serif}
+.gLinked{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;background:rgba(52,168,83,.14);font-size:13px;text-align:left}
+`;document.head.appendChild(st)})();
+
+/* --- layar login/daftar: tambah tombol Google --- */
+{const _a=authScreen;authScreen=function(mode,msg){_a.apply(this,arguments);
+ const d=$('dialog'),tabs=d&&d.querySelector('.tabs');if(!tabs)return;
+ const box=document.createElement('div');box.className='gBox';
+ if(gReady()){box.innerHTML='<div id="gBtnBox"></div><div class="gOr">atau pakai nama & password</div>';tabs.before(box);
+  gMountButton($('gBtnBox'),'MASUK DENGAN GOOGLE',(tok,err)=>gAfterToken(tok,err))}
+ else if(GOOGLE_CLIENT_ID){box.innerHTML='<div class="mini">Login Google tersedia di aplikasi Android Diva Skate dan di fakecuan.github.io/web/racer.</div>';tabs.before(box)}}}
+
+async function gAfterToken(tok,err){
+ const say=t=>{const e=$('aMsg');if(e)e.innerHTML=t?`<div class="err">⚠ ${escapeHTML(t)}</div>`:''};
+ if(!tok){say(gErr({err:err||'gtoken'}));return}
+ say('');const m=$('aMsg');if(m)m.innerHTML='<div class="mini">Memeriksa akun Google...</div>';
+ const r=await gCall('login',{id_token:tok});if(state!=='auth')return;
+ if(r.ok){setAcct(r,r.token);menu();return}
+ if(r.err==='nouser'){gNewScreen(tok);return}
+ say(gErr(r))}
+
+/* --- akun Google baru: hubungkan akun lama atau buat akun --- */
+function gNewScreen(tok,mode,msg){state='auth';const old=mode!=='new';
+ olDialog(`<h1>🔗 Akun Google Baru</h1><p>Akun Google ini belum terhubung ke akun Diva Skate. Kamu pemain lama atau baru?</p>
+<div class="tabs"><button class="tab ${old?'sel':''}" id="gOld">SAYA PEMAIN LAMA</button><button class="tab ${old?'':'sel'}" id="gNew">BUAT AKUN BARU</button></div>
+${old?`<p class="mini">Masukkan nama akun dan password lamamu sekali saja. Setelah terhubung, kamu cukup masuk dengan Google. Rekor, teman, dan chat tetap ada.</p>
+<div class="sub">NAMA AKUN</div><input id="gName" class="playerNameInput" maxlength="16" autocomplete="username" placeholder="Nama akun lama">
+<div class="sub">PASSWORD</div><input id="gPass" type="password" class="playerNameInput" maxlength="30" autocomplete="current-password" placeholder="Password lama">`
+:`<p class="mini">Pilih nama pemain. Nama harus unik dan tidak bisa diubah.</p>
+<div class="sub">NAMA AKUN</div><input id="gName" class="playerNameInput" maxlength="16" autocomplete="off" placeholder="Nama pemain">`}
+<div id="aMsg">${msg?`<div class="err">⚠ ${escapeHTML(msg)}</div>`:''}</div>
+<button class="primary" id="gGo" style="margin-top:10px">${old?'🔗 HUBUNGKAN & MASUK':'BUAT AKUN & MASUK'}</button>
+<button class="secondary" id="gBack">⬅ KEMBALI</button>`,true);
+ bind('gOld',()=>gNewScreen(tok,'old'));bind('gNew',()=>gNewScreen(tok,'new'));bind('gBack',()=>authScreen('login'));
+ const say=t=>{$('aMsg').innerHTML=t?`<div class="err">⚠ ${escapeHTML(t)}</div>`:''};let busy=false;
+ const go=async()=>{if(busy)return;const name=cleanTxt($('gName').value,16);
+  if(!validName(name)){say(gErr({err:'invalid'}));return}
+  let r;busy=true;$('gGo').textContent='Memproses...';say('');
+  if(old){const pw=$('gPass').value;if(!pw){busy=false;$('gGo').textContent='🔗 HUBUNGKAN & MASUK';say('Isi password lama.');return}
+   r=await gCall('link_pw',{id_token:tok,name,hash:passHash(name,pw)})}
+  else r=await gCall('register',{id_token:tok,name});
+  busy=false;if(state!=='auth')return;
+  if(r.ok){setAcct(r,r.token);menu();return}
+  $('gGo').textContent=old?'🔗 HUBUNGKAN & MASUK':'BUAT AKUN & MASUK';
+  if(r.err==='gtoken'){authScreen('login','Waktu login Google habis. Tekan tombol Google lagi.');return}
+  say(gErr(r))};
+ bind('gGo',go);['gName','gPass'].forEach(id=>{const e=$(id);if(e)e.addEventListener('keydown',ev=>{if(ev.key==='Enter')go()})})}
+
+/* --- Edit Profil: status & tombol hubungkan Google --- */
+{const _e=editProfileScreen;editProfileScreen=function(){_e.apply(this,arguments);
+ if(!GOOGLE_CLIENT_ID)return;const msg=$('eMsg');if(!msg)return;
+ const box=document.createElement('div');box.innerHTML='<div class="sub">AKUN GOOGLE</div><div id="gProf"><div class="mini">Memuat...</div></div>';msg.before(box);
+ gProfileBox()}}
+async function gProfileBox(note){
+ const el=$('gProf');if(!el||!acct)return;
+ const r=await rpc('skate_google_status',{p_name:acct.name,p_token:acct.token});
+ if(!$('gProf'))return;
+ const n=note?`<div class="mini" style="margin-top:5px">${escapeHTML(note)}</div>`:'';
+ if(!r.ok){el.innerHTML=`<div class="mini">${escapeHTML(gErr(r))}</div>`;return}
+ if(r.linked){el.innerHTML=`<div class="gLinked"><span class="gLogo">G</span><div style="flex:1;min-width:0"><b>Terhubung</b><div class="mini" style="overflow:hidden;text-overflow:ellipsis">${escapeHTML(r.google_email||'')}</div></div><button class="btnS" id="gUnlink" style="background:#8a97a6">LEPAS</button></div>${n}`;
+  bind('gUnlink',async()=>{const b=$('gUnlink');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='YAKIN?';return}
+   b.textContent='...';const u=await rpc('skate_google_unlink',{p_name:acct.name,p_token:acct.token});gProfileBox(u.ok?'Akun Google dilepas. Masuk lagi pakai nama & password.':gErr(u))});return}
+ if(!gReady()){el.innerHTML=`<div class="mini">Belum terhubung. Hubungkan lewat aplikasi Android Diva Skate atau fakecuan.github.io/web/racer.</div>${n}`;return}
+ el.innerHTML=`<div class="mini" style="margin-bottom:6px">Hubungkan supaya bisa masuk dengan Google tanpa password.</div><div id="gLinkBtn"></div>${n}`;
+ gMountButton($('gLinkBtn'),'HUBUNGKAN GOOGLE',async(tok,err)=>{
+  if(!tok){gProfileBox(gErr({err:err||'gtoken'}));return}
+  const x=await gCall('link_session',{id_token:tok,name:acct.name,token:acct.token});
+  gProfileBox(x.ok?'Berhasil! Sekarang kamu bisa masuk dengan Google.':gErr(x))})}
+
 resize();requestAnimationFrame(frame);window.addEventListener('resize',()=>{resize();updateSteerUI()});
 })();
-</script>
-<script src="news-comments.js"></script>
+</script></body></html>
+
 </body></html>
