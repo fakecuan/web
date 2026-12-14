@@ -2446,7 +2446,7 @@ function joinPwScreen(r){state='joinpw';
 
 /* ---------- buat room ---------- */
 function createRoomScreen(){state='create';createRc=OL_FORMATS.includes(createRc)?createRc:'1000';
- olDialog(`<h1>➕ Buat Room</h1><div class="sub">NAMA ROOM</div><input id="cName" class="playerNameInput" maxlength="20" autocomplete="off" placeholder="Room ${escapeHTML(acct.name)}"><div class="sub">PASSWORD (OPSIONAL)</div><input id="cPw" type="text" class="playerNameInput" maxlength="12" autocomplete="off" placeholder="Kosongkan = room publik"><div class="sub">PILIH LOMBA</div><div class="choices cfmt">${OL_FORMATS.map(k=>`<button class="choice ${createRc===k?'sel':''}" data-f="${k}">${(OL_LBL[k]||raceSpecs[k].label).replace('ELIMINATION 2,5 KM','ELIM')}<br><small>maks ${OL_MAX[k]}</small></button>`).join('')}</div><div id="cMsg"></div><button class="primary" id="cGo">BUAT ROOM</button><button class="secondary" id="cBack">BATAL</button>`,true);
+ olDialog(`<h1>➕ Buat Room</h1><div class="sub">NAMA ROOM</div><input id="cName" class="playerNameInput" maxlength="20" autocomplete="off" placeholder="Room ${escapeHTML(acct.name)}"><div class="sub">PASSWORD (OPSIONAL)</div><input id="cPw" type="text" class="playerNameInput" maxlength="12" autocomplete="off" placeholder="Kosongkan = room publik"><div class="sub">PILIH LOMBA</div><div class="choices cfmt">${OL_FORMATS.map(k=>`<button class="choice ${createRc===k?'sel':''}" data-f="${k}">${(OL_LBL[k]||raceSpecs[k].label).replace('ELIMINATION 2,5 KM','ELIM')}<br><small>${isChampRc(k)?champDesc(k)+'<br>':''}maks ${OL_MAX[k]}</small></button>`).join('')}</div><div id="cMsg"></div><button class="primary" id="cGo">BUAT ROOM</button><button class="secondary" id="cBack">BATAL</button>`,true);
  $('dialog').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{createRc=b.dataset.f;$('dialog').querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('sel',x===b))});
  bind('cBack',()=>roomListScreen());
  bind('cGo',()=>{const nm=cleanTxt($('cName').value,20)||('Room '+acct.name),pw=cleanTxt($('cPw').value,12);let code='';const used=new Set(lobbyRooms().rooms.map(r=>r.c));do{code=(Math.random().toString(36)+'abcde').replace(/[^a-z0-9]/g,'').slice(1,6)}while(used.has(code));
@@ -2552,7 +2552,7 @@ function renderLobby(force){
   return `<div class="rowItem" data-pf="${escapeHTML(nm)}" style="cursor:pointer;position:relative">${avHTML(pr&&pr.avatar,36,nm)}<div style="flex:1;min-width:0"><b style="font-size:13px">${escapeHTML(nm)}${p.sameTab?' (kamu)':''}${isH?' 👑':''}</b><div class="mini" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pr?infoLine(pr):'…'}</div></div><span style="font-size:11px;font-weight:900;color:${col}">${lbl}</span><button type="button" ${p.sameTab?'id="myColorBtn"':''} aria-label="Warna karakter" title="${p.sameTab?'Ubah warna karakter':'Warna karakter'}" style="margin-left:8px;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #9aa3af;background:${pc};${p.sameTab?'cursor:pointer':'cursor:default'}" ${p.sameTab?'':'disabled'}></button>${palette}</div>`}).join('');
  const humans=ps.filter(p=>individual?(p.presence.ph==='lobby'||p.sameTab):(p.sameTab||(p.presence.rd===true&&p.presence.ph==='lobby'))),fill=!individual&&m.fill!==false,total=individual?humans.length:(fill?max:humans.length),bots=individual?0:Math.max(0,total-humans.length),waiting=individual?0:ps.length-humans.length;
  const canStart=host&&idle&&(individual?total>=1:total>=2);
- const fmt=OL_FORMATS.map(k=>{const dis=!host||OL_MAX[k]<ps.length;return `<button class="choice ${rc===k?'sel':''}" data-rc="${k}" ${dis?'disabled style="opacity:.55"':''}>${OL_LBL[k]}<br><small>maks ${OL_MAX[k]}</small></button>`}).join('');
+ const fmt=OL_FORMATS.map(k=>{const dis=!host||OL_MAX[k]<ps.length;return `<button class="choice ${rc===k?'sel':''}" data-rc="${k}" ${dis?'disabled style="opacity:.55"':''}>${OL_LBL[k]}<br><small>${isChampRc(k)?champDesc(k)+'<br>':''}maks ${OL_MAX[k]}</small></button>`}).join('');
  let action;
  if(host)action=`${individual?'<div class="mini">Nomor individual: peserta akan berlari bergantian. Tidak ada komputer.</div>':`<label class="chk"><input type="checkbox" id="lFill" ${fill?'checked':''}> Isi slot kosong dengan komputer (sampai ${max} pemain)</label>`}<button class="primary" id="lStart" ${canStart?'':'disabled style="opacity:.5"'}>MULAI ${individual?'GILIRAN INDIVIDUAL':'BALAP'} • ${humans.length} pemain${bots?' + '+bots+' komputer':''}</button>${waiting>0?`<div class="mini" style="margin-top:6px">${waiting} pemain berstatus BELUM tidak akan ikut balapan ini.</div>`:''}`;
  else action=`<button class="primary" id="lReady" ${idle?'':'disabled style="opacity:.5"'}>${!idle?'BALAPAN BERLANGSUNG...':(olMyReady?'BATAL SIAP':'SIAP!')}</button><div class="mini" style="margin-top:6px">Menunggu 👑 host memulai balapan.</div>`;
@@ -5326,6 +5326,7 @@ OL_MAX.cjp=4;OL_MAX.cjl=6;OL_LBL.cjp='KEJUARAAN PENDEK';OL_LBL.cjl='KEJUARAAN PA
 raceSpecs.cjp=Object.assign({},raceSpecs['300'],{label:'KEJUARAAN PENDEK'});
 raceSpecs.cjl=Object.assign({},raceSpecs['1000'],{label:'KEJUARAAN PANJANG'});
 const CH={active:false,k:'',ev:[],idx:0,tot:{},wins:{},lastRank:{},last:{},seq:0,stage:'',running:false,nextAt:0,seenSeq:-1,seenAt:0,view:'',evStart:0};
+const champDesc=rc=>CHAMP_EV[rc]?CHAMP_EV[rc].map(e=>e==='ts'?'Team Sprint':e==='relay'?'Relay':e==='elim'?'Elimination':e==='1000'?'1.000 M':e+' M').join(' • '):'';
 const champLbl=rc=>rc==='ts'?'TEAM SPRINT':rc==='relay'?'RELAY':rc==='elim'?'ELIMINATION':(OL_LBL[rc]||rc);
 
 (()=>{const st=document.createElement('style');st.textContent=`
@@ -5556,7 +5557,7 @@ function hubPadUI(peers){const el=$('hubPad');if(!el)return;
  const secs=left>0?Math.ceil(left/1000):0;
  const names=L.slice(0,pad.mx).map((x,i)=>(i===0?'👑 ':'')+escapeHTML(x.name)+(x.me?' (kamu)':'')).join(', ');
  const k=[HUB.pad,iHost,cut,names,L.length,secs].join('|');if(el.dataset.k===k)return;el.dataset.k=k;el.style.display='block';
- el.innerHTML=`<b>🏁 ${escapeHTML(pad.lbl)}</b> • ${Math.min(L.length,pad.mx)}/${pad.mx} pemain<div style="opacity:.9;margin-top:3px">${names}</div>`+
+ el.innerHTML=`<b>🏁 ${escapeHTML(pad.lbl)}</b>${isChampRc(pad.id)?`<div style="font-size:11px;color:#ffe36b;margin:2px 0">Nomor: ${champDesc(pad.id)}</div>`:''} • ${Math.min(L.length,pad.mx)}/${pad.mx} pemain<div style="opacity:.9;margin-top:3px">${names}</div>`+
   (cut?`<div style="margin-top:5px;color:#ffd36b">Kotak penuh. Kamu antre, ikut di pertandingan berikutnya.</div>`:
    secs?`<div style="margin-top:6px;text-align:center;font:italic 900 22px/1.1 'Exo 2',system-ui;color:#ffe36b">⏱ MULAI DALAM ${secs}</div><div style="text-align:center;font-size:11px;opacity:.85">Masih bisa ikut: masuk ke kotak ini sekarang!</div>${iHost?'<button class="hubStart" id="hubCancel" style="background:#5b6b86">✖ BATAL</button>':''}`:
    iHost?`<button class="hubStart" id="hubGo">▶ MULAI PERTANDINGAN</button><div style="opacity:.8;margin-top:4px;font-size:11px">Kamu host karena pertama masuk kotak ini. Pemain lain di kotak ikut otomatis.</div>`:
@@ -5575,8 +5576,9 @@ function hubPadTex(p){return glCanvasTex(256,212,(x,w,h)=>{x.fillStyle='rgba(255
  x.setLineDash([16,12]);x.lineWidth=4;x.strokeStyle='#ffffff';x.strokeRect(22,22,w-44,h-44);x.setLineDash([]);
  x.fillStyle='#ffffff';x.textAlign='center';x.textBaseline='middle';x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=6;
  const t=p.lbl;let fs=t.length>12?26:t.length>8?32:40;x.font=`italic 900 ${fs}px "Exo 2",system-ui`;
- const words=t.split(' ');if(t.length>11&&words.length>1){const a=words.slice(0,Math.ceil(words.length/2)).join(' '),b=words.slice(Math.ceil(words.length/2)).join(' ');x.fillText(a,w/2,h/2-18);x.fillText(b,w/2,h/2+16)}else x.fillText(t,w/2,h/2-6);
- x.font='italic 800 18px "Exo 2",system-ui';x.fillStyle='#fff6c8';x.fillText('maks '+p.mx+' pemain',w/2,h-42)})}
+ const words=t.split(' ');if(t.length>11&&words.length>1){const a=words.slice(0,Math.ceil(words.length/2)).join(' '),b=words.slice(Math.ceil(words.length/2)).join(' ');const up=isChampRc(p.id)?14:0;x.fillText(a,w/2,h/2-18-up);x.fillText(b,w/2,h/2+16-up)}else x.fillText(t,w/2,h/2-6);
+ if(isChampRc(p.id)){x.font='800 15px "Exo 2",system-ui';x.fillStyle='#ffffff';x.fillText(champDesc(p.id),w/2,h-62)}
+ x.font='italic 800 18px "Exo 2",system-ui';x.fillStyle='#fff6c8';x.fillText('maks '+p.mx+' pemain',w/2,h-38)})}
 function hubBuild(){if(HUB.g)return;const T=THREE,g=new T.Group();
  for(const p of HUB_PADS){const tex=hubPadTex(p),mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}),mesh=new T.Mesh(new T.PlaneGeometry(p.w,p.d),mat);
   mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,.6,p.z);mesh.renderOrder=2;g.add(mesh);
