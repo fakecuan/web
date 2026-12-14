@@ -9,3 +9,5 @@ dan membunyikan notifikasi setiap ada order baru masuk, walau aplikasi sedang di
 - Notifikasi: `form/orders-db.js` mengirim pesan singkat ke topik ntfy `divalicious-order-…`;
   layanan di `android-order-notify/` mendengarkan topik itu dan membunyikan suara `order_chime.wav`.
 - Ditandatangani dengan `signing/divalicious-admin.jks`. Pakai kunci yang sama terus supaya APK baru bisa dipasang menimpa yang lama.
+- Jendela MakerWorld (`android-makerworld-capture/`): dari Pesanan khusus di admin, tombol Jelajah MakerWorld membuka MakerWorld di dalam aplikasi.
+  Unduhan 3MF ditangkap ke cache aplikasi (tidak tersimpan di HP), lalu admin membaca dan mengunggahnya ke pesanan khusus.

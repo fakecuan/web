@@ -8,6 +8,7 @@ on:
       - "android-divalicious-admin/**"
       - "android-update-check/**"
       - "android-order-notify/**"
+      - "android-makerworld-capture/**"
       - ".github/workflows/divalicious-admin-apk.yml"
 
 permissions:
@@ -49,6 +50,8 @@ jobs:
           npx cap sync android
           node ../android-order-notify/inject.mjs divalicious-order-87d5f8f856dc8f59
           node ../android-update-check/inject.mjs divalicious-admin-apk-latest Divalicious-Admin.apk true
+          node ../android-makerworld-capture/inject.mjs
+          grep -n "registerPlugin\|super.onCreate" $(find android/app/src/main/java -name MainActivity.java)
           VC=$(( 100 + ${{ github.run_number }} ))
           sed -i "s/versionCode 1$/versionCode $VC/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
