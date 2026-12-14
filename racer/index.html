@@ -5033,7 +5033,7 @@ setInterval(()=>{if(!online||!olRoom||state!=='done')return;const ag=$('again'),
  if(ch.textContent.indexOf('KELUAR')<0)ch.textContent='KELUAR'},250);
 
 /* ===== VERSI GAME + FRAME PEMBERITAHUAN DI HALAMAN UTAMA ===== */
-const GAME_VER='1.47';
+const GAME_VER='1.48';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
  {d:'2026-12-14',i:'🛼',t:'Sepatu baru gaya Rollie Charm',b:'Semua pemain kini memakai sepatu speed skate rendah ala Rollie Charm dengan paduan warna: ujung, tumit, dan strap memakai warna aksen, frame hitam, roda putih.'},
@@ -5314,7 +5314,8 @@ async function gProfileBox(note){
   gProfileBox(x.ok?'Berhasil! Sekarang kamu bisa masuk dengan Google.':gErr(x))})}
 
 /* ===== LAPANGAN ONLINE: pemain berkumpul di tengah lapangan, kotak lomba, balon chat ===== */
-const HUB={on:false,x:0,z:0,h:-Math.PI/2,v:0,ph:0,pad:'',padT:0,lastPad:'',joy:null,keys:{},sentAt:0,sent:'',models:new Map(),view:new Map(),bub:new Map(),seenB:new Map(),followed:'',startSent:null,g:null,padM:[]};
+const HUB_CD=5000;
+const HUB={cd:null,cdSeen:new Map(),on:false,x:0,z:0,h:-Math.PI/2,v:0,ph:0,pad:'',padT:0,lastPad:'',joy:null,keys:{},sentAt:0,sent:'',models:new Map(),view:new Map(),bub:new Map(),seenB:new Map(),followed:'',startSent:null,g:null,padM:[]};
 const HUB_PADS=(()=>{const f=OL_FORMATS.slice(0,10),cols=5,out=[];
  f.forEach((k,i)=>{const r=Math.floor(i/cols),c=i%cols;out.push({id:k,x:(c-(cols-1)/2)*96,z:r?78:-78,w:70,d:58,
   lbl:(OL_LBL[k]||(raceSpecs[k]&&raceSpecs[k].label)||k).replace('ELIMINATION 2,5 KM','ELIMINATION'),mx:OL_MAX[k]||8,
@@ -5384,6 +5385,7 @@ function hubAv(){try{return JSON.parse(JSON.stringify(AVATAR))}catch(e){return n
 function hubPresence(force){if(!lbRoom||!HUB.on)return;
  const h={x:Math.round(HUB.x*10)/10,z:Math.round(HUB.z*10)/10,r:Math.round(HUB.h*100)/100,m:HUB.v>.15?1:0,p:HUB.pad,t:HUB.padT,c:olMyColor||COLORS[0],a:hubAv()};
  if(HUB.startSent&&Date.now()-HUB.startSent.at<20000)h.s=HUB.startSent;
+ if(HUB.cd&&HUB.cd.p===HUB.pad)h.cd={p:HUB.cd.p,id:HUB.cd.id,dur:HUB_CD};
  const js=JSON.stringify(h),now=performance.now();
  if(!force&&js===HUB.sent)return;if(!force&&now-HUB.sentAt<140)return;
  HUB.sent=js;HUB.sentAt=now;lbRoom.presence({u:acct?acct.name:'?',h})}
@@ -5413,19 +5415,27 @@ function hubTick(dt){
  if(HUB.pad&&!HUB.followed){for(const p of peers){const s=p.h&&p.h.s;if(!s||s.p!==HUB.pad||typeof s.c!=='string'||!/^[a-z0-9]{3,8}$/.test(s.c))continue;
    if(Date.now()-(+s.at||0)>25000)continue;if(!Array.isArray(s.who)||!acct||!s.who.includes(acct.name))continue;
    HUB.followed=s.c;hubExit();joinRoom(s.c,'');return}}
+ // hitung mundur host
+ if(HUB.cd){if(HUB.cd.p!==HUB.pad){HUB.cd=null;hubPresence(true)}else if(Date.now()>=HUB.cd.end){const pad=HUB_PADS.find(p=>p.id===HUB.pad);HUB.cd=null;
+   const L=hubPadMembers(pad.id,peers);if(L[0]&&L[0].me){hubStart(pad,L.slice(0,pad.mx));return}}}
  hubPadUI(peers)}
 function hubPadUI(peers){const el=$('hubPad');if(!el)return;
  const t=$('hubTitle');if(t){const n=1+peers.filter(p=>p.h&&typeof p.h.x==='number'&&!p.inRoom).length,r=peers.filter(p=>p.inRoom).length;t.textContent=`🌐 LAPANGAN • ${n} di lapangan${r?` • ${r} bertanding`:''}`+(HUB.watchInfo?'\n'+HUB.watchInfo:'');t.style.whiteSpace='pre-line'}
  if(!HUB.pad){if(el.style.display!=='none'){el.style.display='none';el.dataset.k=''}return}
  {const hn=$('hubHint');if(hn)hn.style.display='none'}
  const pad=HUB_PADS.find(p=>p.id===HUB.pad),L=hubPadMembers(HUB.pad,peers),host=L[0],iHost=!!(host&&host.me),idx=L.findIndex(x=>x.me),cut=idx>=pad.mx;
+ let left=0;if(iHost&&HUB.cd)left=HUB.cd.end-Date.now();
+ else if(host&&!host.me){const hp=peers.find(p=>p.id===host.id),c=hp&&hp.h&&hp.h.cd;if(c&&c.p===HUB.pad){let seen=HUB.cdSeen.get(c.id);if(!seen){seen=Date.now();HUB.cdSeen.set(c.id,seen)}left=seen+(+c.dur||HUB_CD)-Date.now()}}
+ const secs=left>0?Math.ceil(left/1000):0;
  const names=L.slice(0,pad.mx).map((x,i)=>(i===0?'👑 ':'')+escapeHTML(x.name)+(x.me?' (kamu)':'')).join(', ');
- const k=[HUB.pad,iHost,cut,names,L.length].join('|');if(el.dataset.k===k)return;el.dataset.k=k;el.style.display='block';
+ const k=[HUB.pad,iHost,cut,names,L.length,secs].join('|');if(el.dataset.k===k)return;el.dataset.k=k;el.style.display='block';
  el.innerHTML=`<b>🏁 ${escapeHTML(pad.lbl)}</b> • ${Math.min(L.length,pad.mx)}/${pad.mx} pemain<div style="opacity:.9;margin-top:3px">${names}</div>`+
   (cut?`<div style="margin-top:5px;color:#ffd36b">Kotak penuh. Kamu antre, ikut di pertandingan berikutnya.</div>`:
+   secs?`<div style="margin-top:6px;text-align:center;font:italic 900 22px/1.1 'Exo 2',system-ui;color:#ffe36b">⏱ MULAI DALAM ${secs}</div><div style="text-align:center;font-size:11px;opacity:.85">Masih bisa ikut: masuk ke kotak ini sekarang!</div>${iHost?'<button class="hubStart" id="hubCancel" style="background:#5b6b86">✖ BATAL</button>':''}`:
    iHost?`<button class="hubStart" id="hubGo">▶ MULAI PERTANDINGAN</button><div style="opacity:.8;margin-top:4px;font-size:11px">Kamu host karena pertama masuk kotak ini. Pemain lain di kotak ikut otomatis.</div>`:
    `<div style="margin-top:5px;color:#bfe0ff">⏳ Menunggu host <b style="font-size:12px">${escapeHTML(host?host.name:'')}</b> memulai…</div>`);
- if(iHost)$('hubGo').onclick=()=>hubStart(pad,L.slice(0,pad.mx))}
+ const go=$('hubGo');if(go)go.onclick=()=>{const t=Date.now();HUB.cd={p:pad.id,id:t,end:t+HUB_CD};hubPresence(true)};
+ const cn=$('hubCancel');if(cn)cn.onclick=()=>{HUB.cd=null;hubPresence(true)}}
 function hubStart(pad,members){if(!lbRoom||!acct)return;
  let code='';const used=new Set(lobbyRooms().rooms.map(r=>r.c));do{code=(Math.random().toString(36)+'abcde').replace(/[^a-z0-9]/g,'').slice(1,6)}while(used.has(code));
  HUB.startSent={p:pad.id,c:code,at:Date.now(),who:members.map(m=>m.me?acct.name:m.name)};
