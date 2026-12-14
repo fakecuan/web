@@ -182,14 +182,14 @@ function openFileManager(id){
   const {id:_id,status:_status,images:_images,created_at:_created,order_number:_number,...orderData}=o;
   $('dialog').innerHTML='<h2 style="margin:0 0 4px">Kelola file order #'+o.order_number+'</h2><div class="sub">'+esc(o.customer_name)+'</div>'
     +'<div class="card" style="margin:14px 0"><strong>File saat ini</strong><div class="sub" style="margin-top:5px">'+(o.file&&o.file.chunks?esc(o.file.name)+' · '+(o.file.size/1048576).toFixed(2)+' MB':'Belum ada file 3MF')+'</div></div>'
-    +'<div class="field"><label>'+(o.file&&o.file.chunks?'Pilih file pengganti (.3mf)':'Upload file (.3mf)')+'</label><input id="fileIn" type="file" accept=".3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+zip"></div>'
+    +'<div class="field"><label>'+(o.file&&o.file.chunks?'Pilih file pengganti (.3mf)':'Upload file (.3mf)')+'</label><input id="fileIn" type="file"'+ACC3MF+'></div>'
     +'<div class="sub">Maksimal 50 MB. File baru akan menggantikan lampiran lama pada order ini.</div>'
     +'<div class="row" style="justify-content:flex-end;margin-top:18px">'+(o.file&&o.file.chunks?'<button id="removeFileBtn" class="btn danger" style="margin-right:auto">Hapus file saja</button>':'')+'<button id="fileCancel" class="btn light">Batal</button><button id="fileSave" class="btn acc">Simpan file</button></div>';
   $('modal').classList.remove('hidden');
   $('fileCancel').onclick=()=>$('modal').classList.add('hidden');
   $('fileSave').onclick=async()=>{
-    const f=$('fileIn').files[0];if(!f){toast('Pilih file 3MF terlebih dahulu');return}
-    if(!/\.3mf$/i.test(f.name)){toast('Format harus .3mf');return}
+    const f0=$('fileIn').files[0];if(!f0){toast('Pilih file 3MF terlebih dahulu');return}
+    const f=await fix3mf(f0);if(!f){toast('Format harus .3mf');return}
     if(f.size>50*1024*1024){toast('Ukuran file maksimal 50 MB');return}
     const btn=$('fileSave');btn.disabled=true;btn.textContent='Mengunggah…';
     try{const bytes=new Uint8Array(await f.arrayBuffer());const meta=await store.dsReplaceFile(o.id,orderData,o.file,bytes,f.name);o.file=meta;o.app='ds';$('modal').classList.add('hidden');render();toast('File order berhasil diperbarui')}
@@ -388,6 +388,8 @@ function openAddOrder(c){
 /* ---------- pesanan khusus (permintaan dari MakerWorld) ---------- */
 // MakerWorld tidak bisa ditampilkan di dalam admin dan unduhannya perlu login, jadi dibuka di tab/browser sendiri;
 // file 3MF hasil unduhan lalu dipilih di sini dan disimpan utuh (tanpa diubah) ke pesanan pelanggan.
+const fix3mf=async f=>{if(!f)return null;if(/\.3mf$/i.test(f.name))return f;try{const b=new Uint8Array(await f.arrayBuffer());if(b[0]!==0x50||b[1]!==0x4b)return null;const t=new TextDecoder('latin1').decode(b.subarray(Math.max(0,b.length-524288)));if(!t.includes('3D/3dmodel.model'))return null;return new File([b],(f.name||'model').replace(/\.[a-z0-9]{1,5}$/i,'')+'.3mf',{type:'application/vnd.ms-package.3dmanufacturing-3dmodel+zip'})}catch(e){return null}};
+const ACC3MF=/Android/i.test(navigator.userAgent)?'':' accept=".3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+zip"';
 const MW_HOME='https://makerworld.com/';
 const CUSTOM_PROD='PESANAN_KHUSUS';
 // APK admin versi baru punya jendela MakerWorld sendiri: unduhan 3MF ditangkap aplikasi, tidak tersimpan di HP
@@ -410,7 +412,7 @@ function openCustomOrder(c){
    +'<div class="field"><label>Judul pesanan khusus</label><input id="ckTitle" placeholder="contoh: Gantungan kunci kucing" maxlength="80"></div>'
    +(NAT?'<div class="steps"><b>Ambil file 3MF</b><ol><li>Isi data pelanggan dan judul dulu (judul bisa terisi otomatis dari model).</li><li><button type="button" id="ckBrowse" class="btn acc">🌐 Jelajah MakerWorld</button></li><li>Buka modelnya, tekan <b>Download</b> → <b>3MF</b> (login akun MakerWorld bila diminta).</li><li>File langsung diunggah ke pesanan khusus ini, tidak tersimpan di HP.</li></ol>'
     :'<div class="steps"><b>Cara ambil file 3MF</b><ol><li><a id="ckBrowse" class="btn acc" href="'+MW_HOME+'" target="_blank" rel="noopener">🌐 Jelajah MakerWorld</a> <span class="sub">terbuka di tab atau browser lain</span></li><li>Di MakerWorld, buka modelnya lalu tekan <b>Download</b> → <b>3MF</b> (perlu login akun MakerWorld).</li><li>Kembali ke sini, lalu pilih file yang tadi diunduh (biasanya di folder Download).</li></ol><p class="sub" style="margin:4px 0 0">Di APK admin terbaru, file dari MakerWorld langsung masuk ke pesanan tanpa diunduh ke perangkat.</p>')
-   +'<label class="drop" id="ckDrop" style="display:block;margin-top:8px"><input id="ckFile" type="file" accept=".3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+zip" hidden><span id="ckFileTxt">'+(NAT?'📂 atau pilih file 3MF dari HP':'📂 Pilih file 3MF hasil unduhan<br><span class="sub">atau seret file ke sini</span>')+'</span></label></div>'
+   +'<label class="drop" id="ckDrop" style="display:block;margin-top:8px"><input id="ckFile" type="file"'+ACC3MF+' hidden><span id="ckFileTxt">'+(NAT?'📂 atau pilih file 3MF dari HP':'📂 Pilih file 3MF hasil unduhan<br><span class="sub">atau seret file ke sini</span>')+'</span></label></div>'
    +'<div class="edit-grid"><div class="field"><label>Harga / total tagihan</label><input id="ckTotal" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></div><div class="field"><label>Tipe pesanan</label><select id="ckType"><option value="Bayar">💳 Bayar</option><option value="Hadiah">🎁 Hadiah (gratis)</option></select></div>'
    +'<div class="field full"><label>Detail pesanan <span class="muted" style="font-weight:400">(warna, jumlah, ukuran, permintaan lain)</span></label><textarea id="ckDetail" placeholder="contoh: warna pink, 2 pcs"></textarea></div><div class="field full"><label>Catatan admin</label><input id="ckNote"></div></div>'
    +'<p id="ckMsg" class="sub" style="min-height:1em"></p>'
@@ -425,7 +427,7 @@ function openCustomOrder(c){
   const setFile=f=>{if(!f)return;if(!/\.3mf$/i.test(f.name)){toast('File harus berformat .3mf');return}if(f.size>50*1024*1024){toast('Ukuran file maksimal 50 MB');return}
     file=f;$('ckFileTxt').innerHTML='✅ <b>'+esc(f.name)+'</b><br><span class="sub">'+(f.size/1048576).toFixed(2)+' MB · ketuk untuk ganti file</span>';
     if(!$('ckTitle').value.trim()){const t=f.name.replace(/\.3mf$/i,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();if(t){$('ckTitle').value=t;autoTitle=t}}};
-  $('ckFile').addEventListener('change',e=>setFile(e.target.files[0]));
+  $('ckFile').addEventListener('change',async e=>{const f0=e.target.files[0];if(!f0)return;const f=await fix3mf(f0);if(!f){toast('File harus berformat .3mf');return}setFile(f)});
   if(NAT)$('ckBrowse').onclick=async()=>{if(busy)return;const b=$('ckBrowse');let r;
     try{b.disabled=true;r=await NAT.open({url:mwUrl($('ckUrl').value)||MW_HOME})}catch(err){b.disabled=false;msg('Jendela MakerWorld gagal dibuka: '+(err.message||err));return}
     if(!r||r.cancelled||!r.path){b.disabled=false;msg('Jendela MakerWorld ditutup tanpa mengambil file.');return}
@@ -624,7 +626,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>dlKeys(o).some(k=>keys.includes(k));const cs=keys.filter(k=>/^ROLLIE CHARM · /.test(k));const colSet=cs.length?new Set(cs.map(k=>rcNorm(k.split(' · ')[1]))):null;const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title,colSet);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.14-2';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
+<script>const APP_VER='2026.12.14-3';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';
