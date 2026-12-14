@@ -5320,7 +5320,7 @@ const HUB_PADS=(()=>{const f=OL_FORMATS.slice(0,10),cols=5,out=[];
   lbl:(OL_LBL[k]||(raceSpecs[k]&&raceSpecs[k].label)||k).replace('ELIMINATION 2,5 KM','ELIMINATION'),mx:OL_MAX[k]||8,
   col:['#e8302a','#ff8a1f','#2f7df6','#18a36a','#8a4be8','#d6286f','#f0b400','#16a3b8','#5c6bc0','#3fae4f'][i%10]})});return out})();
 const hubPadAt=(x,z)=>HUB_PADS.find(p=>Math.abs(x-p.x)<=p.w/2&&Math.abs(z-p.z)<=p.d/2)||null;
-function hubClamp(){const L=TRACK.straight/2,R=TRACK.radius-26;
+function hubClamp(){const L=TRACK.straight/2,R=TRACK.radius-TRACK.width/2-26;
  if(Math.abs(HUB.x)<=L){HUB.z=Math.max(-R,Math.min(R,HUB.z))}
  else{const cx=Math.sign(HUB.x)*L,dx=HUB.x-cx,dz=HUB.z,d=Math.hypot(dx,dz);if(d>R){HUB.x=cx+dx/d*R;HUB.z=dz/d*R}}}
 
