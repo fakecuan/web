@@ -1529,6 +1529,7 @@ function glBuildSkaterGeos(){const T=THREE,G={};
  G.frame=new T.BoxGeometry(7.4,.8,.8);G.frame.translate(.8,-3.2,0);
  const wl=[],hb=[];for(const x of [-2.75,-.9,.9,2.75]){wl.push({g:new T.CylinderGeometry(1.15,1.15,.8,16),m:glMat4(x+.8,-4.3,0,Math.PI/2)});hb.push({g:new T.CylinderGeometry(.55,.55,.95,10),m:glMat4(x+.8,-4.3,0,Math.PI/2)})}
  G.wheels=glMergeGeos(wl);G.hubs=glMergeGeos(hb);
+ try{rollieGeos(G)}catch(e){console.warn('rollie',e)}
  G.shadow=new T.CircleGeometry(9,20);G.shadow.rotateX(-Math.PI/2);
  GL.G=G;
  GL.shadowM=new T.MeshBasicMaterial({map:glCanvasTex(64,64,(x,w,h)=>{const g=x.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,'rgba(10,30,70,.5)');g.addColorStop(1,'rgba(10,30,70,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}),transparent:true,depthWrite:false});
@@ -1573,8 +1574,8 @@ function glMakeSkater(color,av,o){o=o||{};const T=THREE,G=GL.G,cm=glCM,M=(g,m)=>
   const kn=new T.Group();kn.position.y=-5;th.add(kn);kn.add(M(G.knee,shortM),M(G.shin,skin));
   if(av.sock==='t'){kn.add(M(G.sockT,sockM));for(const y of [-2.95,-3.55]){const r=M(G.ring,strM);r.position.y=y;kn.add(r)}}else{kn.add(M(G.sockT,sockM));for(const y of [-2.95,-3.55]){const r=M(G.ring,strM);r.position.y=y;kn.add(r)}}
   const an=new T.Group();an.position.y=-5.6;kn.add(an);const sk=new T.Group();an.add(sk);
-  sk.add(M(G.boot,cm(AV_BOOT[av.skate]||AV_BOOT[0],'gloss')),M(G.cuff,cm(accC,'gloss')),M(G.frame,cm('#c3cad3','metal')),M(G.wheels,cm('#f4f4f4','rubber')),M(G.hubs,cm(accC,'gloss')));
-  const bs=M(G.bstripe,cm(accC,'gloss'));bs.scale.set(1,1,1.04);sk.add(bs);legs.push({th,kn,an,sk,sd})}
+  {const bc=AV_BOOT[av.skate]||AV_BOOT[0];if(G.rollie){sk.add(M(G.boot,[cm(bc,'gloss'),cm(accC,'gloss'),cm(bc==='#1e222b'?'#f1f3f6':'#1e222b','rubber')]),M(G.frame,cm('#16181d','gloss')),M(G.wheels,cm('#f4f4f4','rubber')),M(G.hubs,cm(accC,'gloss')),M(G.axles,cm('#9aa3ad','metal')))}else sk.add(M(G.boot,cm(bc,'gloss')),M(G.cuff,cm(accC,'gloss')),M(G.frame,cm('#c3cad3','metal')),M(G.wheels,cm('#f4f4f4','rubber')),M(G.hubs,cm(accC,'gloss')))}
+  if(!G.rollie){const bs=M(G.bstripe,cm(accC,'gloss'));bs.scale.set(1,1,1.04);sk.add(bs)}legs.push({th,kn,an,sk,sd})}
  g.traverse(n=>{if(n.isMesh&&n!==sh&&n!==bk&&n!==fr){n.castShadow=true}});
  return {g,body,hip,torso,head,hd,pony,arms,legs,sh,color,id:av.g==='m'?1:0};
 }
@@ -5032,9 +5033,10 @@ setInterval(()=>{if(!online||!olRoom||state!=='done')return;const ag=$('again'),
  if(ch.textContent.indexOf('KELUAR')<0)ch.textContent='KELUAR'},250);
 
 /* ===== VERSI GAME + FRAME PEMBERITAHUAN DI HALAMAN UTAMA ===== */
-const GAME_VER='1.46';
+const GAME_VER='1.47';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-14',i:'🛼',t:'Sepatu baru gaya Rollie Charm',b:'Semua pemain kini memakai sepatu speed skate rendah ala Rollie Charm dengan paduan warna: ujung, tumit, dan strap memakai warna aksen, frame hitam, roda putih.'},
  {d:'2026-12-14',i:'🏟️',t:'Lapangan online & kotak lomba',b:'MAIN ONLINE kini membawamu ke tengah lapangan bersama pemain lain. Masuk ke kotak lomba untuk ikut main; yang pertama masuk jadi host dan bisa memulai. Ketik pesan untuk balon chat di atas kepala, dan tonton pertandingan yang sedang berjalan di trek.'},
  {d:'2026-12-14',i:'🔐',t:'Masuk dengan akun Google',b:'Sekarang bisa masuk dengan Google di aplikasi Android dan fakecuan.github.io/web/racer. Pemain lama: tekan Masuk dengan Google, pilih SAYA PEMAIN LAMA, isi nama & password sekali saja. Rekor, teman, dan chat tetap ada.'},
  {d:'2026-11-20',i:'⏱️',t:'Waktu Terbaik: 200 M, 500 M & 1000 M',b:'Menu Waktu Terbaik kini punya tab 200 M, 500 M, dan 1000 M. Semua main sendiri tanpa lawan, waktumu masuk daftar Top 10 online. Rekor 200 M tetap tersimpan.',act:'best'},
@@ -5342,7 +5344,7 @@ function hubClamp(){const L=TRACK.straight/2,R=TRACK.radius-26;
 .hubHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 66px);color:#fff;font:italic 700 11px "Exo 2",system-ui;text-shadow:0 1px 3px #000a;pointer-events:none;white-space:nowrap}
 `;document.head.appendChild(st);
  const d=document.createElement('div');d.id='hubHud';d.innerHTML=`<div id="hubTouch"></div><div class="hubJoy" id="hubJoy"><i></i></div>
-<div class="hubTop"><span class="hubTitle" id="hubTitle">🌐 LAPANGAN ONLINE</span><button class="hubBtn" id="hubList">📋 ROOM</button><button class="hubBtn" id="hubNew">➕ BUAT ROOM</button><button class="hubBtn" id="hubProf">👤 PROFIL</button><button class="hubBtn" id="hubHome">⌂ MENU</button></div>
+<div class="hubTop"><button class="hubBtn" id="hubHome">⌂ MENU</button></div>
 <div class="hubHint" id="hubHint">Geser layar untuk berjalan • masuk ke kotak lomba untuk ikut main</div>
 <div class="hubPad" id="hubPad"></div>
 <form class="hubChat" id="hubChat"><input id="hubMsg" maxlength="80" autocomplete="off" placeholder="Ketik pesan..."><button type="submit">KIRIM</button></form>`;
@@ -5355,8 +5357,7 @@ function hubClamp(){const L=TRACK.straight/2,R=TRACK.radius-26;
  addEventListener('keyup',e=>{HUB.keys[e.key.toLowerCase()]=0});
  $('hubChat').addEventListener('submit',e=>{e.preventDefault();const i=$('hubMsg'),t=cleanTxt(i.value,80);if(!t||!lbRoom)return;i.value='';i.blur();
   HUB.myBub={t,at:Date.now()};lbRoom.presence({b:HUB.myBub});HUB.bub.set('me',{t,until:performance.now()+7000})});
- $('hubList').onclick=()=>{hubExit();_hubRoomList()};$('hubNew').onclick=()=>{hubExit();createRoomScreen()};
- $('hubProf').onclick=()=>{hubExit();editProfileScreen()};$('hubHome').onclick=()=>{hubExit(true);menu()};
+ $('hubHome').onclick=()=>{hubExit(true);menu()};
 })();
 
 /* ---------- masuk / keluar lapangan ---------- */
@@ -5428,6 +5429,7 @@ function hubPadUI(peers){const el=$('hubPad');if(!el)return;
 function hubStart(pad,members){if(!lbRoom||!acct)return;
  let code='';const used=new Set(lobbyRooms().rooms.map(r=>r.c));do{code=(Math.random().toString(36)+'abcde').replace(/[^a-z0-9]/g,'').slice(1,6)}while(used.has(code));
  HUB.startSent={p:pad.id,c:code,at:Date.now(),who:members.map(m=>m.me?acct.name:m.name)};
+ HUB.autoStart={c:code,want:members.length,at:Date.now()};
  hubPresence(true);HUB.followed=code;
  setTimeout(()=>{if(lbRoom)try{lbRoom.presence({h:{s:HUB.startSent}})}catch(e){}hubExit();joinRoom(code,'',{create:true,nm:'Kotak '+pad.lbl,rc:pad.id})},350)}
 
@@ -5535,14 +5537,45 @@ function hubSpectators(dt){const keep=new Set();
   m.g.scale.setScalar(.75);m.g.position.set(c.x,.35,c.z);m.g.rotation.order='YXZ';m.g.rotation.x=0;m.g.rotation.y=-c.h;glPose(m,c.ph,h.m?'skate':'idle',.5,0,dt);m.g.visible=true}
  for(const [k,m] of HUB_SPEC)if(!keep.has(k)){GL.sc.remove(m.g);glDisposeSkater(m);HUB_SPEC.delete(k)}}
 
+/* host dari kotak lomba langsung memulai pertandingan tanpa menunggu di lobby room */
+function hubAutoStart(){const a=HUB.autoStart;if(!a)return;const age=Date.now()-a.at;
+ if(age>25000||!online&&age>8000){HUB.autoStart=null;return}
+ if(state==='race'||state==='count'||state==='runup'){HUB.autoStart=null;return}
+ const b=$('lStart');if(!b||b.disabled||typeof hostStart!=='function'||typeof iAmHost!=='function'||!iAmHost())return;
+ let n=0;try{n=olViewers().length}catch(e){}
+ if(n>=a.want||age>4000){HUB.autoStart=null;try{audioReady()}catch(e){}hostStart()}}
+
 /* ---------- sambungan ke loop gambar & navigasi ---------- */
 {const _d=drawGL;drawGL=function(){
  const app=$('app');if(app)app.classList.toggle('hub-mode',state==='hub'&&HUB.on);
  if(state!=='hub'&&HUB.on)hubExit();
  if(state==='hub'&&HUB.on&&acct){const tn=performance.now();let dtc=(tn-lastDrawT)/1000;lastDrawT=tn;if(!(dtc>0)||dtc>.25)dtc=.016;GL.t+=dtc;
   glSyncRacers(dtc,false);hubTick(dtc);if(state==='hub'&&HUB.on)hubDraw(dtc);return}
- if(HUB.g)HUB.g.visible=false;if(GL.bigBoard)GL.bigBoard.visible=true;try{hubPublishRace();hubSpectators(Math.min(.05,Math.max(.001,(performance.now()-lastDrawT)/1000)))}catch(e){}return _d.apply(this,arguments)}}
+ if(HUB.g)HUB.g.visible=false;if(GL.bigBoard)GL.bigBoard.visible=true;hubAutoStart();try{hubPublishRace();hubSpectators(Math.min(.05,Math.max(.001,(performance.now()-lastDrawT)/1000)))}catch(e){}return _d.apply(this,arguments)}}
 {const _b=window.__divaBack;if(typeof _b==='function')window.__divaBack=function(){if(state==='hub'){hubExit(true);menu();return true}return _b.apply(this,arguments)}}
+
+/* ===== SEPATU ROLLIE CHARM: bentuk dari model 3D Rollie Charm, sepatu dengan paduan warna ===== */
+function rollieGeos(G){const T=THREE;
+ /* sepatu speed skate rendah mengikuti siluet Rollie Charm (irisan dari model 3D asli) */
+ const SL=[[-2.38,-2.455,-0.814,0.003,0.562,0.409],[-2.133,-2.577,-0.261,0.019,0.898,0.737],[-1.885,-2.589,-0.07,0.063,1.044,0.913],[-1.637,-2.599,0.027,0.112,1.159,0.992],[-1.39,-2.614,0.051,0.114,1.203,1.031],[-1.142,-2.628,0.076,0.099,1.221,1.065],[-0.895,-2.648,0.085,0.094,1.226,1.089],[-0.647,-2.661,0.1,0.092,1.227,1.098],[-0.399,-2.675,0.162,0.056,1.195,1.116],[-0.152,-2.684,0.248,0.084,1.222,1.202],[0.096,-2.685,0.471,0.099,1.219,1.136],[0.343,-2.684,0.509,0.064,1.253,1.187],[0.591,-2.68,0.501,0.036,1.216,1.18],[0.839,-2.642,0.317,0.046,1.183,1.12],[1.086,-2.685,0.004,0.051,1.117,1.037],[1.334,-2.741,-0.5,0.062,1.053,0.893],[1.581,-2.782,-0.776,0.053,1.079,0.921],[1.829,-2.795,-0.934,0.039,1.105,0.899],[2.077,-2.808,-1.143,0.015,1.128,0.931],[2.324,-2.822,-1.299,-0.011,1.147,0.926],[2.572,-2.832,-1.402,-0.023,1.145,0.882],[2.82,-2.848,-1.543,-0.043,1.133,0.87],[3.067,-2.861,-1.662,-0.054,1.104,0.794],[3.315,-2.877,-1.756,-0.078,1.04,0.705],[3.562,-2.885,-2.01,-0.097,0.927,0.747],[3.81,-2.865,-2.142,-0.118,0.75,0.592],[4.058,-2.763,-2.281,-0.129,0.452,0.32]],RN=20,ns=SL.length,P=[],ring=[];
+ const se=(c,e)=>Math.sign(c)*Math.pow(Math.abs(c),e);
+ for(let i=0;i<ns;i++){const [x,yb,yt,zc,wb,wt]=SL[i],r=[];for(let j=0;j<RN;j++){const a=j/RN*Math.PI*2,cs=Math.cos(a),sn=Math.sin(a),vv=(se(sn,.55)+1)/2,w=wb+(wt-wb)*vv;r.push([x,yb+(yt-yb)*vv,zc+se(cs,.6)*w,vv])}ring.push(r)}
+ const V=[];for(const r of ring)for(const p of r)V.push(p[0],p[1],p[2]);
+ const capI=[];for(const [ri,dir] of [[0,-1],[ns-1,1]]){const r=ring[ri];V.push(r[0][0]+dir*.12,r.reduce((s,p)=>s+p[1],0)/RN,r.reduce((s,p)=>s+p[2],0)/RN);capI.push(V.length/3-1)}
+ const idx=[[],[],[]],reg=(t,v)=>v<.13?2:(t>.82||(t<.2&&v<.78)||(t>.36&&t<.48&&v>.35)||(v>.9&&t<.5))?1:0,id=(i,j)=>i*RN+((j%RN)+RN)%RN;
+ for(let i=0;i<ns-1;i++){const t=(i+.5)/(ns-1);for(let j=0;j<RN;j++){const k=reg(t,(ring[i][j][3]+ring[i+1][(j+1)%RN][3])/2);idx[k].push(id(i,j),id(i+1,j+1),id(i+1,j),id(i,j),id(i,j+1),id(i+1,j+1))}}
+ for(let j=0;j<RN;j++){const k0=ring[0][j][3]<.13?2:1,k1=ring[ns-1][j][3]<.13?2:1;idx[k0].push(capI[0],id(0,j),id(0,j+1));idx[k1].push(capI[1],id(ns-1,j+1),id(ns-1,j))}
+ const boot=new T.BufferGeometry();boot.setAttribute('position',new T.Float32BufferAttribute(V,3));boot.setIndex([].concat(idx[0],idx[1],idx[2]));
+ let off=0;idx.forEach((ix,i)=>{boot.addGroup(off,ix.length,i);off+=ix.length});boot.computeVertexNormals();
+ G.boot=boot;G.rollie=true;G.cuff=new T.BufferGeometry();G.bstripe=new T.BufferGeometry();
+ const WX=[4.2,1.85,-.5,-2.85],WY=-4.26,parts=[];
+ for(const z of [-.46,.46]){parts.push({g:new T.BoxGeometry(7.7,.42,.12),m:glMat4(.68,-3.25,z)});
+  for(const x of WX){parts.push({g:new T.CylinderGeometry(.36,.36,.12,14),m:glMat4(x,WY,z,Math.PI/2)});parts.push({g:new T.BoxGeometry(.34,.9,.12),m:glMat4(x,-3.75,z)})}}
+ G.frame=glMergeGeos(parts);
+ const prof=[];for(let i=0;i<=10;i++){const a=-Math.PI/2+Math.PI*i/10;prof.push(new T.Vector2(.7+.47*Math.cos(a),.3*Math.sin(a)))}
+ const tire=new T.LatheGeometry(prof,22);tire.rotateX(Math.PI/2);const wl=[];for(const x of WX)wl.push({g:tire.clone(),m:glMat4(x,WY,0)});G.wheels=glMergeGeos(wl);
+ const hb=[],ax=[];for(const x of WX){hb.push({g:new T.CylinderGeometry(.72,.72,.5,16),m:glMat4(x,WY,0,Math.PI/2)});ax.push({g:new T.CylinderGeometry(.22,.22,1.12,10),m:glMat4(x,WY,0,Math.PI/2)})}
+ G.hubs=glMergeGeos(hb);G.axles=glMergeGeos(ax)}
 
 resize();requestAnimationFrame(frame);window.addEventListener('resize',()=>{resize();updateSteerUI()});
 })();
