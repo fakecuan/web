@@ -1379,7 +1379,7 @@ function glBuildWorld(){
  for(const s0 of [0,L+A]){for(let u=TRACK.trans+30;u<L-TRACK.trans-20;u+=62){tpos(s0+u,TRACK.width/2+.25,_t);const m=new T.Mesh(new T.PlaneGeometry(56,6.4),bmat);m.position.set(_t.x,4.2,_t.y);m.rotation.y=-_t.h+Math.PI;sc.add(m)}}
  // papan besar di tengah lapangan
  {const g=new T.Group();const bt=new T.MeshBasicMaterial({map:GL.bigTex});for(const sd of [-1,1]){const p=new T.Mesh(new T.PlaneGeometry(220,55),bt);p.position.set(0,40,sd*1.3);p.rotation.y=sd<0?Math.PI:0;g.add(p)}
-  const fr=new T.Mesh(new T.BoxGeometry(226,61,2.2),lm('#0c1f4c'));fr.position.y=40;g.add(fr);for(const x of [-80,80]){const leg=new T.Mesh(new T.BoxGeometry(4,14,4),lm('#4a5566'));leg.position.set(x,7,0);g.add(leg)}sc.add(g)}
+  const fr=new T.Mesh(new T.BoxGeometry(226,61,2.2),lm('#0c1f4c'));fr.position.y=40;g.add(fr);for(const x of [-80,80]){const leg=new T.Mesh(new T.BoxGeometry(4,14,4),lm('#4a5566'));leg.position.set(x,7,0);g.add(leg)}sc.add(g);GL.bigBoard=g}
  // tribun penonton
  glStand(-90,480,-1,7);glStand(0,360,1,5);
  // gedung klub
@@ -1402,7 +1402,6 @@ function glBuildWorld(){
  // pohon low-poly (instanced)
  const spots=[];const ex=(x,z)=>(z<-238&&z>-345&&x>-350&&x<190)||(z>238&&z<330&&x>-210&&x<210)||(x>L/2+TRACK.radius+100&&x<L/2+TRACK.radius+200&&Math.abs(z)<110);
  for(let s=0;s<P;s+=34)for(let k=0;k<3;k++){const d=95+grnd()*440;tpos(s+grnd()*20,d,_t);if(!ex(_t.x,_t.y))spots.push([_t.x,_t.y,.8+grnd()*.7])}
- for(const s0 of [L+A*.5,2*L+A*1.5])for(let k=0;k<5;k++){tpos(s0+(grnd()-.5)*90,-80-grnd()*30,_t);spots.push([_t.x,_t.y,.7+grnd()*.3])}
  for(let i=0;i<70;i++){const a=grnd()*Math.PI*2,r=1050+grnd()*700;spots.push([Math.cos(a)*r*1.3,Math.sin(a)*r,1.4+grnd()*1.4])}
  const trunk=new T.InstancedMesh(new T.CylinderGeometry(1.4,2,12,5),lm('#7a5232'),spots.length);
  const fol=new T.InstancedMesh(new T.IcosahedronGeometry(10,0),new T.MeshLambertMaterial({flatShading:true}),spots.length);
@@ -5033,9 +5032,10 @@ setInterval(()=>{if(!online||!olRoom||state!=='done')return;const ag=$('again'),
  if(ch.textContent.indexOf('KELUAR')<0)ch.textContent='KELUAR'},250);
 
 /* ===== VERSI GAME + FRAME PEMBERITAHUAN DI HALAMAN UTAMA ===== */
-const GAME_VER='1.45';
+const GAME_VER='1.46';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-14',i:'🏟️',t:'Lapangan online & kotak lomba',b:'MAIN ONLINE kini membawamu ke tengah lapangan bersama pemain lain. Masuk ke kotak lomba untuk ikut main; yang pertama masuk jadi host dan bisa memulai. Ketik pesan untuk balon chat di atas kepala, dan tonton pertandingan yang sedang berjalan di trek.'},
  {d:'2026-12-14',i:'🔐',t:'Masuk dengan akun Google',b:'Sekarang bisa masuk dengan Google di aplikasi Android dan fakecuan.github.io/web/racer. Pemain lama: tekan Masuk dengan Google, pilih SAYA PEMAIN LAMA, isi nama & password sekali saja. Rekor, teman, dan chat tetap ada.'},
  {d:'2026-11-20',i:'⏱️',t:'Waktu Terbaik: 200 M, 500 M & 1000 M',b:'Menu Waktu Terbaik kini punya tab 200 M, 500 M, dan 1000 M. Semua main sendiri tanpa lawan, waktumu masuk daftar Top 10 online. Rekor 200 M tetap tersimpan.',act:'best'},
  {d:'2026-11-19',i:'⚔️',t:'Battle Arena: serang lawan di sebelahmu',b:'Rudal, bom, dan listrik kini mengenai lawan yang menempel/bersebelahan, juga yang beda putaran lap.'},
@@ -5310,6 +5310,239 @@ async function gProfileBox(note){
   if(!tok){gProfileBox(gErr({err:err||'gtoken'}));return}
   const x=await gCall('link_session',{id_token:tok,name:acct.name,token:acct.token});
   gProfileBox(x.ok?'Berhasil! Sekarang kamu bisa masuk dengan Google.':gErr(x))})}
+
+/* ===== LAPANGAN ONLINE: pemain berkumpul di tengah lapangan, kotak lomba, balon chat ===== */
+const HUB={on:false,x:0,z:0,h:-Math.PI/2,v:0,ph:0,pad:'',padT:0,lastPad:'',joy:null,keys:{},sentAt:0,sent:'',models:new Map(),view:new Map(),bub:new Map(),seenB:new Map(),followed:'',startSent:null,g:null,padM:[]};
+const HUB_PADS=(()=>{const f=OL_FORMATS.slice(0,10),cols=5,out=[];
+ f.forEach((k,i)=>{const r=Math.floor(i/cols),c=i%cols;out.push({id:k,x:(c-(cols-1)/2)*96,z:r?78:-78,w:70,d:58,
+  lbl:(OL_LBL[k]||(raceSpecs[k]&&raceSpecs[k].label)||k).replace('ELIMINATION 2,5 KM','ELIMINATION'),mx:OL_MAX[k]||8,
+  col:['#e8302a','#ff8a1f','#2f7df6','#18a36a','#8a4be8','#d6286f','#f0b400','#16a3b8','#5c6bc0','#3fae4f'][i%10]})});return out})();
+const hubPadAt=(x,z)=>HUB_PADS.find(p=>Math.abs(x-p.x)<=p.w/2&&Math.abs(z-p.z)<=p.d/2)||null;
+function hubClamp(){const L=TRACK.straight/2,R=TRACK.radius-26;
+ if(Math.abs(HUB.x)<=L){HUB.z=Math.max(-R,Math.min(R,HUB.z))}
+ else{const cx=Math.sign(HUB.x)*L,dx=HUB.x-cx,dz=HUB.z,d=Math.hypot(dx,dz);if(d>R){HUB.x=cx+dx/d*R;HUB.z=dz/d*R}}}
+
+/* ---------- tampilan (HUD) ---------- */
+(()=>{const st=document.createElement('style');st.textContent=`
+#hubHud{position:absolute;inset:0;z-index:30;display:none;pointer-events:none;font-family:"Exo 2",system-ui,sans-serif}
+#app.hub-mode #hubHud{display:block}
+#app.hub-mode #menuTools,#app.hub-mode .menuBottom{display:none!important}
+#hubTouch{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+.hubTop{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top,0px) + 62px);display:flex;gap:6px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.hubTop .hubTitle{flex-basis:100%;pointer-events:none;background:rgba(10,36,98,.82);color:#fff;border:1.5px solid rgba(120,195,255,.7);border-radius:14px;padding:6px 10px;font:italic 800 12px/1.2 "Exo 2",system-ui}
+.hubBtn{pointer-events:auto;border:1.5px solid rgba(120,195,255,.8);background:rgba(18,58,140,.9);color:#fff;border-radius:12px;padding:7px 10px;font:italic 800 11px/1 "Exo 2",system-ui;cursor:pointer}
+.hubPad{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 64px);width:min(92%,420px);pointer-events:auto;background:rgba(10,36,98,.9);color:#fff;border:2px solid rgba(120,195,255,.75);border-radius:16px;padding:9px 11px;font:600 12px/1.35 "Exo 2",system-ui;display:none}
+.hubPad b{font-style:italic;font-weight:900;font-size:14px}
+.hubPad .hubStart{display:block;width:100%;margin-top:7px;border:0;border-radius:12px;padding:10px;background:linear-gradient(180deg,#ff5a4f,#d8201a);color:#fff;font:italic 900 15px/1 "Exo 2",system-ui;cursor:pointer}
+.hubChat{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;gap:6px;pointer-events:auto}
+.hubChat input{flex:1;min-width:0;border-radius:14px;border:1.5px solid rgba(120,195,255,.8);background:rgba(255,255,255,.95);color:#13233f;padding:10px 12px;font:600 14px "Exo 2",system-ui}
+.hubChat button{border:0;border-radius:14px;padding:0 14px;background:#e8302a;color:#fff;font:italic 900 13px "Exo 2",system-ui}
+.hubJoy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.45);pointer-events:none;display:none}
+.hubJoy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.75)}
+.hubHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 66px);color:#fff;font:italic 700 11px "Exo 2",system-ui;text-shadow:0 1px 3px #000a;pointer-events:none;white-space:nowrap}
+`;document.head.appendChild(st);
+ const d=document.createElement('div');d.id='hubHud';d.innerHTML=`<div id="hubTouch"></div><div class="hubJoy" id="hubJoy"><i></i></div>
+<div class="hubTop"><span class="hubTitle" id="hubTitle">🌐 LAPANGAN ONLINE</span><button class="hubBtn" id="hubList">📋 ROOM</button><button class="hubBtn" id="hubNew">➕ BUAT ROOM</button><button class="hubBtn" id="hubProf">👤 PROFIL</button><button class="hubBtn" id="hubHome">⌂ MENU</button></div>
+<div class="hubHint" id="hubHint">Geser layar untuk berjalan • masuk ke kotak lomba untuk ikut main</div>
+<div class="hubPad" id="hubPad"></div>
+<form class="hubChat" id="hubChat"><input id="hubMsg" maxlength="80" autocomplete="off" placeholder="Ketik pesan..."><button type="submit">KIRIM</button></form>`;
+ ($('app')||document.body).appendChild(d);
+ const t=$('hubTouch'),joy=$('hubJoy');
+ t.addEventListener('pointerdown',e=>{if(!HUB.on)return;try{t.setPointerCapture(e.pointerId)}catch(_){}const ae=document.activeElement;if(ae&&ae.id==='hubMsg')ae.blur();HUB.joy={id:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0};const r=$('app').getBoundingClientRect();joy.style.left=(e.clientX-r.left)+'px';joy.style.top=(e.clientY-r.top)+'px';joy.style.display='block';joy.firstChild.style.transform='';$('hubHint').style.display='none'});
+ t.addEventListener('pointermove',e=>{const j=HUB.joy;if(!j||j.id!==e.pointerId)return;let dx=e.clientX-j.x0,dy=e.clientY-j.y0;const m=Math.hypot(dx,dy),mx=48;if(m>mx){dx*=mx/m;dy*=mx/m}j.dx=dx/mx;j.dy=dy/mx;joy.firstChild.style.transform=`translate(${dx}px,${dy}px)`});
+ const up=e=>{const j=HUB.joy;if(!j||j.id!==e.pointerId)return;HUB.joy=null;joy.style.display='none'};t.addEventListener('pointerup',up);t.addEventListener('pointercancel',up);
+ addEventListener('keydown',e=>{if(!HUB.on||(e.target&&e.target.tagName==='INPUT'))return;HUB.keys[e.key.toLowerCase()]=1});
+ addEventListener('keyup',e=>{HUB.keys[e.key.toLowerCase()]=0});
+ $('hubChat').addEventListener('submit',e=>{e.preventDefault();const i=$('hubMsg'),t=cleanTxt(i.value,80);if(!t||!lbRoom)return;i.value='';i.blur();
+  HUB.myBub={t,at:Date.now()};lbRoom.presence({b:HUB.myBub});HUB.bub.set('me',{t,until:performance.now()+7000})});
+ $('hubList').onclick=()=>{hubExit();_hubRoomList()};$('hubNew').onclick=()=>{hubExit();createRoomScreen()};
+ $('hubProf').onclick=()=>{hubExit();editProfileScreen()};$('hubHome').onclick=()=>{hubExit(true);menu()};
+})();
+
+/* ---------- masuk / keluar lapangan ---------- */
+const _hubRoomList=roomListScreen;
+roomListScreen=async function(msg){
+ const my=++navSeq;leaveRoom();state='hub';olView='hub';$('overlay').style.display='none';$('dialog').dataset.olhtml='';
+ hubEnter(msg);const ok=await ensureLobby();if(my!==navSeq||state!=='hub')return;
+ if(!ok){HUB.on=false;state='rooms';_hubRoomList('Gagal tersambung ke lobi online ('+(lbErr||'tidak diketahui')+'). Ketuk COBA LAGI.');return}
+ hubPresence(true)};
+/* tombol COBA LAGI & KEMBALI dari daftar room lama tetap bekerja; kembali dari profil masuk lapangan lagi */
+function hubEnter(msg){
+ HUB.on=true;HUB.followed='';HUB.joy=null;HUB.keys={};
+ if(HUB.lastPad){const p=HUB_PADS.find(q=>q.id===HUB.lastPad);if(p){HUB.x=p.x+(Math.random()-.5)*p.w*.5;HUB.z=p.z+(Math.random()-.5)*p.d*.5}}
+ else if(!HUB.placed){HUB.x=(Math.random()-.5)*60;HUB.z=(Math.random()-.5)*30}
+ HUB.placed=true;HUB.pad='';HUB.padT=0;hubClamp();
+ if(msg)setToast&&setToast(String(msg).slice(0,40));
+ const h=$('hubHint');if(h)h.style.display='';}
+function hubExit(toMenu){if(!HUB.on)return;HUB.on=false;HUB.joy=null;const j=$('hubJoy');if(j)j.style.display='none';
+ if(lbRoom){try{lbRoom.presence({h:HUB.startSent&&Date.now()-HUB.startSent.at<20000?{s:HUB.startSent}:null,b:null})}catch(e){}}
+ if(toMenu)HUB.lastPad='';
+ for(const m of HUB.models.values()){GL.sc.remove(m.g);glDisposeSkater(m)}HUB.models.clear();if(HUB.g)HUB.g.visible=false}
+
+function hubAv(){try{return JSON.parse(JSON.stringify(AVATAR))}catch(e){return null}}
+function hubPresence(force){if(!lbRoom||!HUB.on)return;
+ const h={x:Math.round(HUB.x*10)/10,z:Math.round(HUB.z*10)/10,r:Math.round(HUB.h*100)/100,m:HUB.v>.15?1:0,p:HUB.pad,t:HUB.padT,c:olMyColor||COLORS[0],a:hubAv()};
+ if(HUB.startSent&&Date.now()-HUB.startSent.at<20000)h.s=HUB.startSent;
+ const js=JSON.stringify(h),now=performance.now();
+ if(!force&&js===HUB.sent)return;if(!force&&now-HUB.sentAt<140)return;
+ HUB.sent=js;HUB.sentAt=now;lbRoom.presence({u:acct?acct.name:'?',h})}
+
+/* ---------- logika per frame ---------- */
+function hubPeers(){const out=[];if(!lbRoom)return out;
+ for(const p of lbRoom.peers()){if(p.isMe||p.sameTab)continue;const q=p.presence||{};const h=q.h;
+  out.push({id:p.peer,name:cleanTxt(q.u,16)||'Pemain',h:h&&typeof h==='object'?h:null,inRoom:!!q.r,b:q.b})}
+ return out}
+function hubPadMembers(padId,peers){const L=[];
+ if(HUB.pad===padId)L.push({me:true,id:'me',name:acct?acct.name:'Kamu',t:HUB.padT});
+ for(const p of peers)if(p.h&&p.h.p===padId&&!p.inRoom&&typeof p.h.x==='number')L.push({id:p.id,name:p.name,t:+p.h.t||0});
+ return L.sort((a,b)=>a.t-b.t||(String(a.id)<String(b.id)?-1:1))}
+function hubTick(dt){
+ // gerak
+ let ix=0,iz=0;if(HUB.joy){ix=HUB.joy.dx;iz=HUB.joy.dy}
+ const k=HUB.keys;if(k.a||k.arrowleft)ix-=1;if(k.d||k.arrowright)ix+=1;if(k.w||k.arrowup)iz-=1;if(k.s||k.arrowdown)iz+=1;
+ const m=Math.min(1,Math.hypot(ix,iz));const sp=62;
+ if(m>.12){HUB.x+=ix/Math.max(1,Math.hypot(ix,iz))*m*sp*dt;HUB.z+=iz/Math.max(1,Math.hypot(ix,iz))*m*sp*dt;HUB.h=Math.atan2(iz,ix);HUB.v=m}else HUB.v=Math.max(0,HUB.v-dt*4);
+ hubClamp();HUB.ph+=dt*(2.2+HUB.v*7);
+ // kotak lomba
+ const pad=hubPadAt(HUB.x,HUB.z);const id=pad?pad.id:'';
+ if(id!==HUB.pad){HUB.pad=id;HUB.padT=id?Date.now():0;if(id)HUB.lastPad=id}
+ hubPresence(false);
+ // ikut tanding saat host kotakku memulai
+ const peers=hubPeers();
+ if(HUB.pad&&!HUB.followed){for(const p of peers){const s=p.h&&p.h.s;if(!s||s.p!==HUB.pad||typeof s.c!=='string'||!/^[a-z0-9]{3,8}$/.test(s.c))continue;
+   if(Date.now()-(+s.at||0)>25000)continue;if(!Array.isArray(s.who)||!acct||!s.who.includes(acct.name))continue;
+   HUB.followed=s.c;hubExit();joinRoom(s.c,'');return}}
+ hubPadUI(peers)}
+function hubPadUI(peers){const el=$('hubPad');if(!el)return;
+ const t=$('hubTitle');if(t){const n=1+peers.filter(p=>p.h&&typeof p.h.x==='number'&&!p.inRoom).length,r=peers.filter(p=>p.inRoom).length;t.textContent=`🌐 LAPANGAN • ${n} di lapangan${r?` • ${r} bertanding`:''}`+(HUB.watchInfo?'\n'+HUB.watchInfo:'');t.style.whiteSpace='pre-line'}
+ if(!HUB.pad){if(el.style.display!=='none'){el.style.display='none';el.dataset.k=''}return}
+ {const hn=$('hubHint');if(hn)hn.style.display='none'}
+ const pad=HUB_PADS.find(p=>p.id===HUB.pad),L=hubPadMembers(HUB.pad,peers),host=L[0],iHost=!!(host&&host.me),idx=L.findIndex(x=>x.me),cut=idx>=pad.mx;
+ const names=L.slice(0,pad.mx).map((x,i)=>(i===0?'👑 ':'')+escapeHTML(x.name)+(x.me?' (kamu)':'')).join(', ');
+ const k=[HUB.pad,iHost,cut,names,L.length].join('|');if(el.dataset.k===k)return;el.dataset.k=k;el.style.display='block';
+ el.innerHTML=`<b>🏁 ${escapeHTML(pad.lbl)}</b> • ${Math.min(L.length,pad.mx)}/${pad.mx} pemain<div style="opacity:.9;margin-top:3px">${names}</div>`+
+  (cut?`<div style="margin-top:5px;color:#ffd36b">Kotak penuh. Kamu antre, ikut di pertandingan berikutnya.</div>`:
+   iHost?`<button class="hubStart" id="hubGo">▶ MULAI PERTANDINGAN</button><div style="opacity:.8;margin-top:4px;font-size:11px">Kamu host karena pertama masuk kotak ini. Pemain lain di kotak ikut otomatis.</div>`:
+   `<div style="margin-top:5px;color:#bfe0ff">⏳ Menunggu host <b style="font-size:12px">${escapeHTML(host?host.name:'')}</b> memulai…</div>`);
+ if(iHost)$('hubGo').onclick=()=>hubStart(pad,L.slice(0,pad.mx))}
+function hubStart(pad,members){if(!lbRoom||!acct)return;
+ let code='';const used=new Set(lobbyRooms().rooms.map(r=>r.c));do{code=(Math.random().toString(36)+'abcde').replace(/[^a-z0-9]/g,'').slice(1,6)}while(used.has(code));
+ HUB.startSent={p:pad.id,c:code,at:Date.now(),who:members.map(m=>m.me?acct.name:m.name)};
+ hubPresence(true);HUB.followed=code;
+ setTimeout(()=>{if(lbRoom)try{lbRoom.presence({h:{s:HUB.startSent}})}catch(e){}hubExit();joinRoom(code,'',{create:true,nm:'Kotak '+pad.lbl,rc:pad.id})},350)}
+
+/* ---------- 3D: kotak lomba & pemain ---------- */
+function hubPadTex(p){return glCanvasTex(256,212,(x,w,h)=>{x.fillStyle='rgba(255,255,255,.18)';x.fillRect(0,0,w,h);x.lineWidth=14;x.strokeStyle=p.col;x.strokeRect(7,7,w-14,h-14);
+ x.setLineDash([16,12]);x.lineWidth=4;x.strokeStyle='#ffffff';x.strokeRect(22,22,w-44,h-44);x.setLineDash([]);
+ x.fillStyle='#ffffff';x.textAlign='center';x.textBaseline='middle';x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=6;
+ const t=p.lbl;let fs=t.length>12?26:t.length>8?32:40;x.font=`italic 900 ${fs}px "Exo 2",system-ui`;
+ const words=t.split(' ');if(t.length>11&&words.length>1){const a=words.slice(0,Math.ceil(words.length/2)).join(' '),b=words.slice(Math.ceil(words.length/2)).join(' ');x.fillText(a,w/2,h/2-18);x.fillText(b,w/2,h/2+16)}else x.fillText(t,w/2,h/2-6);
+ x.font='italic 800 18px "Exo 2",system-ui';x.fillStyle='#fff6c8';x.fillText('maks '+p.mx+' pemain',w/2,h-42)})}
+function hubBuild(){if(HUB.g)return;const T=THREE,g=new T.Group();
+ for(const p of HUB_PADS){const tex=hubPadTex(p),mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}),mesh=new T.Mesh(new T.PlaneGeometry(p.w,p.d),mat);
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,.6,p.z);mesh.renderOrder=2;g.add(mesh);
+  const post=new T.Mesh(new T.CylinderGeometry(.9,.9,18,6),new T.MeshLambertMaterial({color:p.col}));post.position.set(p.x-p.w/2,9,p.z-p.d/2);g.add(post);
+  const flag=new T.Mesh(new T.PlaneGeometry(10,6),new T.MeshLambertMaterial({color:p.col,side:T.DoubleSide}));flag.position.set(p.x-p.w/2+5,15,p.z-p.d/2);g.add(flag);
+  HUB.padM.push({p,mesh,flag})}
+ GL.sc.add(g);HUB.g=g}
+function hubModel(key,col,av,name){let m=HUB.models.get(key);const k=glSkaterKey(col,av,name);
+ if(m&&m.key!==k){GL.sc.remove(m.g);glDisposeSkater(m);m=null}
+ if(!m){try{m=glMakeSkater(col,av,{name,res:512})}catch(e){m=glMakeSkater(col,avFor(1),{name,res:512})}m.key=k;m.cur={x:0,z:0,h:0,v:0,ph:Math.random()*6};m.fresh=true;GL.sc.add(m.g);HUB.models.set(key,m)}
+ return m}
+function hubDraw(dtc){
+ hubBuild();HUB.g.visible=true;if(GL.bigBoard)GL.bigBoard.visible=false;if(GL.show)GL.show.g.visible=false;if(GL.ringG)GL.ringG.visible=false;if(GL.itemG)GL.itemG.visible=false;
+ const cam=GL.cam,peers=hubPeers(),keep=new Set(['me']);
+ for(const pm of HUB.padM)pm.flag.rotation.y=Math.sin(GL.t*2+pm.p.x)*.35;
+ // aku
+ const myNm=String(AVATAR.name||(acct&&acct.name)||'SKATER').toUpperCase().slice(0,10);
+ const me=hubModel('me',olMyColor||COLORS[0],AVATAR,myNm);
+ me.g.scale.setScalar(.75);me.g.position.set(HUB.x,.35,HUB.z);me.g.rotation.order='YXZ';me.g.rotation.x=0;me.g.rotation.y=-HUB.h;glPose(me,HUB.ph,HUB.v>.15?'skate':'idle',Math.max(.3,HUB.v),0,dtc);me.g.visible=true;
+ const draws=[{x:HUB.x,z:HUB.z,name:acct?acct.name:'Kamu',col:olMyColor||COLORS[0],key:'me'}];
+ for(const p of peers){const h=p.h;if(!h||p.inRoom||typeof h.x!=='number'||!isFinite(h.x)||!isFinite(h.z))continue;
+  const av=h.a&&typeof h.a==='object'?h.a:avFor(1),col=typeof h.c==='string'&&/^#[0-9a-f]{6}$/i.test(h.c)?h.c:COLORS[1],nm=String(p.name).toUpperCase().slice(0,10);
+  const m=hubModel(p.id,col,av,nm);keep.add(p.id);const c=m.cur;
+  if(m.fresh){c.x=h.x;c.z=h.z;c.h=+h.r||0;m.fresh=false}
+  const f=Math.min(1,dtc*8);c.x+=(h.x-c.x)*f;c.z+=(h.z-c.z)*f;let dh=(+h.r||0)-c.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));c.h+=dh*f;
+  const mv=h.m?1:0;c.v+=(mv-c.v)*Math.min(1,dtc*5);c.ph+=dtc*(2.2+c.v*7);
+  m.g.scale.setScalar(.75);m.g.position.set(c.x,.35,c.z);m.g.rotation.order='YXZ';m.g.rotation.x=0;m.g.rotation.y=-c.h;glPose(m,c.ph,c.v>.3?'skate':'idle',Math.max(.3,c.v),0,dtc);m.g.visible=true;
+  draws.push({x:c.x,z:c.z,name:p.name,col,key:p.id});
+  const b=p.b;if(b&&typeof b.t==='string'&&b.at){const prev=HUB.seenB.get(p.id);if(prev!==b.at){HUB.seenB.set(p.id,b.at);HUB.bub.set(p.id,{t:cleanTxt(b.t,80),until:performance.now()+7000})}}}
+ // tonton pertandingan online yang sedang berjalan
+ HUB.liveDraw=[];hubBots(dtc,keep);
+ for(const [k,m] of HUB.models)if(!keep.has(k)){GL.sc.remove(m.g);glDisposeSkater(m);HUB.models.delete(k)}
+ // kamera dari belakang-atas, tidak ikut berputar
+ cam.clearViewOffset();cam.up.set(0,1,0);const portrait=W/H<.9,back=portrait?150:120,hi=portrait?120:95;
+ HUB.cx=(HUB.cx??HUB.x)+(HUB.x-(HUB.cx??HUB.x))*Math.min(1,dtc*4);HUB.cz=(HUB.cz??HUB.z)+(HUB.z-(HUB.cz??HUB.z))*Math.min(1,dtc*4);
+ cam.position.set(HUB.cx,hi,HUB.cz+back);cam.lookAt(HUB.cx,6,HUB.cz-10);cam.fov=portrait?58:48;cam.updateProjectionMatrix();
+ if(GL.sun){GL.sun.position.set(HUB.cx-180,330,HUB.cz+150);GL.sun.target.position.set(HUB.cx,0,HUB.cz);GL.sun.target.updateMatrixWorld()}
+ if(GL.stands)for(const st of GL.stands){st.op=1;for(const m of st.mats){m.opacity=1;m.depthWrite=true}}
+ GL.rnd.render(GL.sc,cam);
+ // nama & balon chat
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);const v=GL._v||(GL._v=new THREE.Vector3()),now=performance.now();
+ for(const d of HUB.liveDraw)draws.push(d);
+ const pts=[];for(const d of draws){v.set(d.x,15.5+(d.y||0),d.z).project(cam);if(v.z>1||v.z<-1)continue;const sx=(v.x+1)/2*W,sy=(1-v.y)/2*H;if(sx<-30||sx>W+30||sy<40||sy>H)continue;pts.push({d,x:sx,y:sy,z:v.z})}
+ pts.sort((a,b)=>b.z-a.z);
+ for(const p of pts){const tx=String(p.d.name).slice(0,12);ctx.font='italic 800 12px "Exo 2",system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const w=ctx.measureText(tx).width+14;
+  ctx.fillStyle='rgba(12,34,84,.8)';ctx.beginPath();ctx.roundRect(p.x-w/2,p.y-9,w,18,9);ctx.fill();ctx.fillStyle=p.d.key==='me'?'#ffe36b':'#fff';ctx.fillText(tx,p.x,p.y+.5)}
+ for(const p of pts){const b=HUB.bub.get(p.d.key);if(!b)continue;if(now>b.until){HUB.bub.delete(p.d.key);continue}hubBubble(p.x,p.y-16,b.t,Math.min(1,(b.until-now)/400))}}
+function hubBubble(x,y,text,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.font='700 13px "Exo 2",system-ui';ctx.textAlign='left';ctx.textBaseline='top';
+ const maxW=Math.min(190,W*.5),words=String(text).split(/\s+/),lines=[];let cur='';
+ for(const wd of words){const t=cur?cur+' '+wd:wd;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=wd}else cur=t}if(cur)lines.push(cur);
+ const ls=lines.slice(0,4),lw=Math.max(...ls.map(l=>ctx.measureText(l).width)),pw=lw+20,ph=ls.length*17+12;
+ let bx=Math.max(6,Math.min(W-pw-6,x-pw/2)),by=y-ph-10;
+ ctx.fillStyle='#fff';ctx.strokeStyle='#13233f';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(bx,by,pw,ph,12);ctx.fill();ctx.stroke();
+ const tx=Math.max(bx+14,Math.min(bx+pw-14,x));ctx.beginPath();ctx.moveTo(tx-7,by+ph-1.5);ctx.lineTo(tx,by+ph+10);ctx.lineTo(tx+7,by+ph-1.5);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(tx-7,by+ph);ctx.lineTo(tx,by+ph+10);ctx.lineTo(tx+7,by+ph);ctx.stroke();
+ ctx.fillStyle='#13233f';ls.forEach((l,i)=>ctx.fillText(l,bx+10,by+7+i*17));ctx.restore()}
+
+/* tontonan: pertandingan online sungguhan yang sedang berjalan (dikirim host lewat lobi) */
+function hubLiveRooms(){const m=new Map();if(!lbRoom)return m;
+ for(const p of lbRoom.peers()){if(p.isMe||p.sameTab)continue;const q=p.presence||{},r=q.rs;
+  if(!r||typeof r.c!=='string'||r.tr!=='oval'||!Array.isArray(r.L)||!r.L.length)continue;if(Date.now()-(p.updatedAt||0)>4000)continue;
+  m.set(r.c,{c:r.c,nm:cleanTxt(r.nm,20)||'Room',lbl:cleanTxt(r.lb,24),L:r.L.slice(0,16)})}
+ return m}
+function hubBots(dt,keep){
+ const live=hubLiveRooms();let w=HUB.watch&&live.get(HUB.watch);
+ if(!w){const all=[...live.values()];w=all.length?all[(Math.random()*all.length)|0]:null;HUB.watch=w?w.c:'';HUB.wS=new Map()}
+ HUB.watchInfo=w?`📺 Menonton: ${w.nm}${w.lbl?' • '+w.lbl:''} (${w.L.length} pembalap)`:'';
+ if(!w)return;
+ w.L.forEach((e,i)=>{if(!Array.isArray(e))return;const nm=cleanTxt(e[0],16)||'Pemain',col=typeof e[1]==='string'&&/^#[0-9a-f]{6}$/i.test(e[1])?e[1]:COLORS[i%COLORS.length],ts=+e[2]||0,td=+e[3]||0,v=+e[4]||0,fin=!!e[5];
+  const key='rc'+w.c+':'+i,m=hubModel(key,col,avFor(i+3),nm.toUpperCase().slice(0,10));keep.add(key);
+  let st=HUB.wS.get(key);if(!st){st={s:ts,d:td,v,ph:Math.random()*6,lean:0};HUB.wS.set(key,st)}
+  st.s+=v*dt;st.s+=(ts-st.s)*Math.min(1,dt*3);st.d+=(td-st.d)*Math.min(1,dt*5);st.v+=(v-st.v)*Math.min(1,dt*4);st.ph+=dt*(3+st.v/MAX_SPEED*7);
+  tpos(st.s,st.d,_t);m.g.scale.setScalar(.75);m.g.position.set(_t.x,contactY(st.s,st.d)+.35,_t.y);m.g.rotation.order='YXZ';m.g.rotation.y=-_t.h;
+  const arc=_t.arc?1:bankF(st.s),tg=-arc*Math.min(.42,st.v/MAX_SPEED*.48);st.lean+=(tg-st.lean)*Math.min(1,dt*5);m.g.rotation.x=st.lean;
+  glPose(m,st.ph,fin?'idle':'skate',Math.min(1,st.v/MAX_SPEED*1.2+.15),0,dt);m.g.visible=true;
+  HUB.liveDraw.push({x:_t.x,z:_t.y,name:nm,key,y:contactY(st.s,st.d)})})}
+
+/* host pertandingan online mengirim posisi pembalap ke lobi supaya bisa ditonton dari lapangan */
+let hubRsAt=0,hubRsOn=false;
+function hubPublishRace(){if(!lbRoom)return;const racing=online&&(state==='race'||state==='count'||state==='runup')&&racers&&racers.length&&typeof iAmHost==='function'&&iAmHost();
+ if(!racing){if(hubRsOn){hubRsOn=false;try{lbRoom.presence({rs:null})}catch(e){}}return}
+ const now=performance.now();if(now-hubRsAt<220)return;hubRsAt=now;hubRsOn=true;
+ const L=racers.slice(0,16).filter(r=>r.alive!==false).map(r=>[String(r.name||'').slice(0,16),r.color,Math.round(r.s*10)/10,Math.round(r.d*10)/10,Math.round((r.v||0)*10)/10,r.finished?1:0]);
+ try{lbRoom.presence({rs:{c:String(typeof olCode==='string'?olCode:''),tr:trackId,nm:olMeta&&olMeta.nm||'Room',lb:OL_LBL[cfg.race]||'',L}})}catch(e){}}
+
+/* pembalap online melihat pemain lapangan berdiri di tengah */
+const HUB_SPEC=new Map();
+function hubSpectators(dt){const keep=new Set();
+ const show=online&&lbRoom&&(state==='race'||state==='count'||state==='runup'||state==='done')&&trackId==='oval';
+ if(show)for(const p of lbRoom.peers()){if(p.isMe||p.sameTab)continue;const q=p.presence||{},h=q.h;if(!h||q.r||typeof h.x!=='number'||!isFinite(h.x)||!isFinite(h.z))continue;
+  const key='sp'+p.peer;keep.add(key);let m=HUB_SPEC.get(key);const nm=(cleanTxt(q.u,16)||'Pemain').toUpperCase().slice(0,10),col=typeof h.c==='string'&&/^#[0-9a-f]{6}$/i.test(h.c)?h.c:COLORS[1],av=h.a&&typeof h.a==='object'?h.a:avFor(1),k=glSkaterKey(col,av,nm);
+  if(m&&m.key!==k){GL.sc.remove(m.g);glDisposeSkater(m);m=null}
+  if(!m){try{m=glMakeSkater(col,av,{name:nm,res:256})}catch(e){m=glMakeSkater(col,avFor(1),{name:nm,res:256})}m.key=k;m.cur={x:h.x,z:h.z,h:+h.r||0,ph:Math.random()*6};GL.sc.add(m.g);HUB_SPEC.set(key,m)}
+  const c=m.cur,f=Math.min(1,dt*6);c.x+=(h.x-c.x)*f;c.z+=(h.z-c.z)*f;c.h=+h.r||0;c.ph+=dt*(h.m?8:2.2);
+  m.g.scale.setScalar(.75);m.g.position.set(c.x,.35,c.z);m.g.rotation.order='YXZ';m.g.rotation.x=0;m.g.rotation.y=-c.h;glPose(m,c.ph,h.m?'skate':'idle',.5,0,dt);m.g.visible=true}
+ for(const [k,m] of HUB_SPEC)if(!keep.has(k)){GL.sc.remove(m.g);glDisposeSkater(m);HUB_SPEC.delete(k)}}
+
+/* ---------- sambungan ke loop gambar & navigasi ---------- */
+{const _d=drawGL;drawGL=function(){
+ const app=$('app');if(app)app.classList.toggle('hub-mode',state==='hub'&&HUB.on);
+ if(state!=='hub'&&HUB.on)hubExit();
+ if(state==='hub'&&HUB.on&&acct){const tn=performance.now();let dtc=(tn-lastDrawT)/1000;lastDrawT=tn;if(!(dtc>0)||dtc>.25)dtc=.016;GL.t+=dtc;
+  glSyncRacers(dtc,false);hubTick(dtc);if(state==='hub'&&HUB.on)hubDraw(dtc);return}
+ if(HUB.g)HUB.g.visible=false;if(GL.bigBoard)GL.bigBoard.visible=true;try{hubPublishRace();hubSpectators(Math.min(.05,Math.max(.001,(performance.now()-lastDrawT)/1000)))}catch(e){}return _d.apply(this,arguments)}}
+{const _b=window.__divaBack;if(typeof _b==='function')window.__divaBack=function(){if(state==='hub'){hubExit(true);menu();return true}return _b.apply(this,arguments)}}
 
 resize();requestAnimationFrame(frame);window.addEventListener('resize',()=>{resize();updateSteerUI()});
 })();
