@@ -3,17 +3,19 @@ plugins {
 }
 
 def vc = (System.getenv("VC") ?: "1") as int
+def play = System.getenv("PLAY") == "1"
 
 android {
     namespace 'com.fakecuan.divaskate'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.fakecuan.divaskate'
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         versionCode vc
         versionName "1." + vc
+        resValue "bool", "play_build", play.toString()
     }
 
     buildTypes {

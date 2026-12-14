@@ -27,6 +27,9 @@ jobs:
       KS_B64: ${{ secrets.RACER_KEYSTORE_BASE64 }}
       KS_PASS_SECRET: ${{ secrets.RACER_KEYSTORE_PASSWORD }}
       KS_ALIAS_SECRET: ${{ secrets.RACER_KEY_ALIAS }}
+      UP_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+      UP_PASS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+      UP_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +40,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
 
       - name: Build APK
         run: |
@@ -73,4 +76,30 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Diva Skate APK 1.${{ github.run_number }}" \
             --notes "APK Android game Diva Skate. Aplikasi memuat https://fakecuan.github.io/web/racer/, jadi fitur ikut ter-update tanpa instal ulang. Pasang di atas versi sebelumnya untuk update. Link tetap: https://github.com/fakecuan/web/releases/download/diva-skate-latest/DivaSkate.apk" \
+            --latest=false
+
+      - name: Buat AAB untuk Google Play
+        if: env.UP_B64 != ''
+        run: |
+          set -o pipefail
+          PLAY=1 gradle --no-daemon bundleRelease 2>&1 | tee play.log || { grep -E "error:|What went wrong" play.log | head -40; exit 1; }
+          echo "$UP_B64" | base64 -d > upload.jks
+          cp app/build/outputs/bundle/release/app-release.aab DivaSkate-play.aab
+          jarsigner -keystore upload.jks -storepass "$UP_PASS" -keypass "$UP_PASS" -sigalg SHA256withRSA -digestalg SHA-256 DivaSkate-play.aab "$UP_ALIAS"
+          jarsigner -verify DivaSkate-play.aab | tail -1
+          rm -f upload.jks
+          ls -la DivaSkate-play.aab
+
+      - name: Unggah AAB
+        if: env.UP_B64 != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="diva-skate-play"
+          gh release delete "$TAG" -y --cleanup-tag || true
+          git push origin ":refs/tags/$TAG" || true
+          gh release create "$TAG" DivaSkate-play.aab \
+            --target "${{ github.sha }}" \
+            --title "Diva Skate untuk Google Play 1.${{ github.run_number }}" \
+            --notes "File .aab untuk diunggah ke Google Play Console (versionCode ${{ github.run_number }}). Tanpa cek update APK, karena update lewat Play Store." \
             --latest=false

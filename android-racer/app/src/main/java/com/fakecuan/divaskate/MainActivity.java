@@ -39,11 +39,27 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        com.fakecuan.updatecheck.UpdateCheck.run(this);
+        if (!getResources().getBoolean(R.bool.play_build)) com.fakecuan.updatecheck.UpdateCheck.run(this);
+        else if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 9303); } catch (Exception e) { }
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0B2A6A);
-        setContentView(web);
+        final android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF000000);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        // Android 15+ memaksa tampilan sampai tepi layar: beri jarak sebesar poni kamera supaya game tidak tertutup
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            int t = 0, bt = 0, l = 0, r = 0;
+            if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
+                android.view.DisplayCutout c = in.getDisplayCutout();
+                t = c.getSafeInsetTop(); bt = c.getSafeInsetBottom(); l = c.getSafeInsetLeft(); r = c.getSafeInsetRight();
+            }
+            v.setPadding(l, t, r, bt);
+            return in;
+        });
+        setContentView(root);
         immersive();
 
         WebSettings s = web.getSettings();
