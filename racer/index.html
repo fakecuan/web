@@ -5370,6 +5370,7 @@ roomListScreen=async function(msg){
  hubPresence(true)};
 /* tombol COBA LAGI & KEMBALI dari daftar room lama tetap bekerja; kembali dari profil masuk lapangan lagi */
 function hubEnter(msg){
+ try{if(TRACK.route&&typeof exitMarathonWorld==='function')exitMarathonWorld();if(trackId!=='oval')setTrack('oval')}catch(e){}
  HUB.on=true;HUB.followed='';HUB.joy=null;HUB.keys={};
  if(HUB.lastPad){const p=HUB_PADS.find(q=>q.id===HUB.lastPad);if(p){HUB.x=p.x+(Math.random()-.5)*p.w*.5;HUB.z=p.z+(Math.random()-.5)*p.d*.5}}
  else if(!HUB.placed){HUB.x=(Math.random()-.5)*60;HUB.z=(Math.random()-.5)*30}
