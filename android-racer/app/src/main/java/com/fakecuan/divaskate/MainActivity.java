@@ -138,6 +138,41 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    void googleSignIn(final String clientId) {
+        runOnUiThread(() -> {
+            try {
+                com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption opt =
+                    new com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(clientId).build();
+                androidx.credentials.GetCredentialRequest req =
+                    new androidx.credentials.GetCredentialRequest.Builder().addCredentialOption(opt).build();
+                androidx.credentials.CredentialManager cm = androidx.credentials.CredentialManager.create(this);
+                java.util.concurrent.Executor ex = r -> runOnUiThread(r);
+                cm.getCredentialAsync(this, req, new android.os.CancellationSignal(), ex,
+                    new androidx.credentials.CredentialManagerCallback<androidx.credentials.GetCredentialResponse, androidx.credentials.exceptions.GetCredentialException>() {
+                        @Override public void onResult(androidx.credentials.GetCredentialResponse res) {
+                            androidx.credentials.Credential c = res.getCredential();
+                            if (c instanceof androidx.credentials.CustomCredential
+                                && com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                try {
+                                    String tok = com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+                                        .createFrom(((androidx.credentials.CustomCredential) c).getData()).getIdToken();
+                                    googleResult(tok, "");
+                                } catch (Exception e) { googleResult("", "parse"); }
+                            } else googleResult("", "type");
+                        }
+                        @Override public void onError(androidx.credentials.exceptions.GetCredentialException e) {
+                            googleResult("", e instanceof androidx.credentials.exceptions.GetCredentialCancellationException ? "cancel" : String.valueOf(e.getType()));
+                        }
+                    });
+            } catch (Throwable t) { googleResult("", "init"); }
+        });
+    }
+
+    void googleResult(String tok, String err) {
+        runOnUiThread(() -> web.evaluateJavascript("window.__divaGoogleResult&&window.__divaGoogleResult("
+            + org.json.JSONObject.quote(tok) + "," + org.json.JSONObject.quote(err) + ")", null));
+    }
+
     void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION

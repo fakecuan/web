@@ -6,7 +6,8 @@ import android.webkit.JavascriptInterface;
 /** Dipanggil dari game (window.DivaApp) untuk sesi akun & notifikasi. */
 public class Bridge {
     final Context c;
-    Bridge(Context c) { this.c = c.getApplicationContext(); }
+    final MainActivity act;
+    Bridge(MainActivity a) { this.c = a.getApplicationContext(); this.act = a; }
 
     @JavascriptInterface public void setSession(String name, String token) {
         Notif.prefs(c).edit().putString("name", name).putString("token", token).apply();
@@ -18,5 +19,7 @@ public class Bridge {
     @JavascriptInterface public void notify(String key, String title, String body, String kind, String sender) {
         Notif.show(c, key, title, body, kind, sender);
     }
-    @JavascriptInterface public int version() { return 2; }
+    @JavascriptInterface public int version() { return 3; }
+    /** Login Google bawaan Android (Credential Manager). Hasil dikirim ke window.__divaGoogleResult(token, err). */
+    @JavascriptInterface public void googleSignIn(String webClientId) { act.googleSignIn(webClientId); }
 }
