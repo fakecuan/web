@@ -20,6 +20,7 @@ pre{white-space:pre-wrap;font:13px/1.5 inherit;background:#f8f8fb;border-radius:
 .edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.edit-grid .field{margin:8px 0}.edit-grid .full{grid-column:1/-1}.edit-items{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.edit-item{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}.edit-item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.edit-item-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.edit-color-row{display:flex;align-items:center;gap:8px}.edit-color-row input[type=color]{width:42px;height:40px;padding:2px;flex:0 0 42px}
 @media(max-width:560px){.edit-grid,.edit-item-grid{grid-template-columns:1fr}.edit-grid .full{grid-column:auto}}
 .s-pending{background:#fff1d6}.s-produksi{background:#dfeaff}.s-selesai{background:#dff6e8}
+.cust-title{margin:8px 0 0;font-size:15px}.cust-title a{color:var(--acc);font-weight:800;font-size:13px}.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;cursor:pointer}.drop.on{border-color:var(--acc);background:#f6f2ff}.steps{background:#fafafe;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.steps ol{margin:6px 0 0;padding-left:20px}.steps li{margin:6px 0}
 .modal{position:fixed;inset:0;background:#0009;z-index:10;display:flex;align-items:center;justify-content:center;padding:14px}.dialog{background:#fff;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px;padding:20px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#181820;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;z-index:20}
 .empty{text-align:center;color:var(--muted);padding:35px}
@@ -49,6 +50,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <section class="panel">
 <div class="toolbar"><input id="search" placeholder="Cari nama, no. HP, alamat, isi pesanan…"><select id="statusFilter"><option value="">Semua status</option><option>Pending</option><option>Produksi</option><option>Selesai</option></select><select id="prodFilter" aria-label="Filter produk"><option value="">Semua produk</option></select><button id="reload" class="btn light" type="button">↻ Muat ulang</button></div>
 <div class="row" style="margin:-4px 0 12px;gap:8px;flex-wrap:nowrap"><details id="dlProd" style="flex:1;min-width:0;position:relative"><summary id="dlSum" class="btn light" style="display:block;list-style:none;cursor:pointer;padding:10px 12px;border:1px solid #ccc;border-radius:10px;background:#fff;color:inherit">Pilih produk…</summary><div id="dlList" class="card" style="position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);padding:6px;max-height:60vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.18)"></div></details><button id="dlProdBtn" class="btn light" type="button" style="white-space:nowrap">⬇️ Unduh Pending</button></div>
+<div class="row" style="margin:-4px 0 12px;gap:8px"><button id="customBtn" class="btn acc" type="button">⭐ Pesanan khusus MakerWorld</button><span class="sub">Untuk pelanggan lama atau baru: jelajah MakerWorld, unduh 3MF, beri judul, simpan.</span></div>
 <div id="list"></div>
 </section>
 </section>
@@ -90,10 +92,11 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <div id="modal" class="modal hidden"><div class="dialog" id="dialog"></div></div>
 <div id="toast" class="hidden"></div>
 <script type="module">
-import { unlock } from "../../form/orders-db.js?v=22";
+import { unlock, submitDsOrder } from "../../form/orders-db.js?v=22";
 const modelUpd=()=>import("./model-update.js?v=1");
 // file pesanan dengan model lama (base Clicker 3×3, body Clover) otomatis diganti model terbaru
-const dsFileNew=async o=>(await (await modelUpd()).updateModels(await store.dsFile(o.id,o.file))).blob;
+// pesanan khusus (file MakerWorld) selalu dipakai apa adanya, tidak ikut pembaruan model
+const dsFileNew=async o=>o.custom?await store.dsFile(o.id,o.file):(await (await modelUpd()).updateModels(await store.dsFile(o.id,o.file))).blob;
 import { saveFile, openPreview, openWith } from "./file-tools.js?v=8";
 import { merge3mf } from "./merge3mf.js?v=3";
 const $=id=>document.getElementById(id);
@@ -138,7 +141,8 @@ function render(){try{fillDlProd()}catch(e){}if(typeof renderCustomers==='functi
 }
 function card(o){
   const wa=waLink(o.customer_phone);
-  return '<div class="card" data-id="'+o.id+'"><div class="card-h"><div><h3>#'+o.order_number+' · '+esc(o.customer_name)+'</h3><div class="sub">'+fdate(o.created_at)+' · <span class="tag">'+esc(o.product||'-')+'</span> '+(o.status==='Pending'?'<span class="tag new">baru</span>':'')+dupBadge(o)+'</div></div><div class="total">'+(isGift(o)?'<span style="text-decoration:line-through;color:var(--muted);font-size:13px;font-weight:600">'+money(o.total)+'</span> 🎁 Rp0':money(o.total))+'</div></div>'
+  return '<div class="card" data-id="'+o.id+'"><div class="card-h"><div><h3>#'+o.order_number+' · '+esc(o.customer_name)+'</h3><div class="sub">'+fdate(o.created_at)+' · '+(o.custom?'<span class="tag" style="background:#fff4d6;color:#8a5a00">⭐ Pesanan khusus</span>':'<span class="tag">'+esc(o.product||'-')+'</span>')+' '+(o.status==='Pending'?'<span class="tag new">baru</span>':'')+dupBadge(o)+'</div></div><div class="total">'+(isGift(o)?'<span style="text-decoration:line-through;color:var(--muted);font-size:13px;font-weight:600">'+money(o.total)+'</span> 🎁 Rp0':money(o.total))+'</div></div>'
+  +(o.custom?'<div class="cust-title"><b>⭐ '+esc(o.custom.title||'(tanpa judul)')+'</b>'+(o.custom.url?' · <a href="'+esc(o.custom.url)+'" target="_blank" rel="noopener">Buka di MakerWorld ↗</a>':'')+'</div>':'')
   +'<pre>'+esc(o.size_details)+'</pre>'
   +'<div class="sub">📞 '+esc(o.customer_phone)+'<br>📍 '+esc(o.shipping_address)+'</div>'
   +'<button class="btn light" data-addr="'+o.id+'" type="button" style="margin-top:8px">📋 Copy alamat</button>'
@@ -223,7 +227,7 @@ function openEdit(id){
  }
  const colorInput=(label,key,val)=>'<div class="field"><label>'+label+'</label><div class="edit-color-row"><input type="color" data-key="'+key+'" value="'+esc(val)+'"><select data-key="'+key+'">'+palette.map(([n,v])=>'<option value="'+v+'" '+(v.toLowerCase()===String(val).toLowerCase()?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div>';
  const itemHtml=items.map((p,i)=>'<div class="edit-item"><div class="edit-item-head"><b>Item '+(i+1)+'</b><button type="button" class="btn danger" data-remove>Hapus</button></div><div class="edit-item-grid"><div class="field"><label>Nama</label><input data-key="name" value="'+esc(p.name)+'"></div><div class="field"><label>Font</label><input data-key="font" value="'+esc(p.font)+'"></div><div class="field"><label>Dasar holder</label><select data-key="flat"><option value="false" '+(!p.flat?'selected':'')+'>Versi 2 — mengikuti font</option><option value="true" '+(p.flat?'selected':'')+'>Versi 1 — dasar datar</option></select></div><div class="field"><label>Ukuran</label><select data-key="size">'+['S','M','L','XL'].map(s=>'<option '+(s===(p.size||'M')?'selected':'')+'>'+s+'</option>').join('')+'</select></div></div>'+colorInput('Warna dasar','base',p.base)+colorInput('Warna tulisan','text',p.text)+'</div>').join('');
- $('dialog').innerHTML='<h2>#'+o.order_number+' · '+esc(o.customer_name)+'</h2><div class="sub">Edit semua detail order</div><div class="edit-grid"><div class="field"><label>Nama pelanggan</label><input id="editCustomer" value="'+esc(o.customer_name)+'"></div><div class="field"><label>No. HP</label><input id="editPhone" value="'+esc(o.customer_phone)+'"></div><div class="field full"><label>Alamat</label><textarea id="editAddress">'+esc(o.shipping_address)+'</textarea></div><div class="field"><label>Status</label><select id="editStatus">'+statuses.map(s=>'<option '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="field"><label>Total tagihan'+(isPen?' (otomatis Rp60.000 × jumlah nama)':'')+'</label><input type="number" id="editTotal" value="'+Number(o.total||0)+'"'+(isPen?' readonly':'')+'></div><div class="field full"><label>Tipe pesanan</label><select id="editType"><option value="Bayar"'+(isGift(o)?'':' selected')+'>💳 Bayar</option><option value="Hadiah"'+(isGift(o)?' selected':'')+'>🎁 Hadiah (gratis)</option></select></div></div>'+(isPen?'<div class="edit-items"><b>Detail Name Pen Holder</b><div id="editItems">'+itemHtml+'</div><button type="button" id="addEditItem" class="btn light">＋ Tambah nama</button></div>':(isRC?rollieColBox():'')+'<div class="field"><label>Detail pesanan</label><textarea id="editDetails">'+esc(details)+'</textarea></div>')+'<div class="field"><label>Catatan admin</label><textarea id="noteIn">'+esc(o.note||'')+'</textarea></div><div class="row" style="justify-content:flex-end"><button id="delBtn" class="btn danger" style="margin-right:auto">Hapus order</button><button id="cancelBtn" class="btn light">Batal</button><button id="saveBtn" class="btn acc">Simpan perubahan</button></div>';
+ $('dialog').innerHTML='<h2>#'+o.order_number+' · '+esc(o.customer_name)+'</h2><div class="sub">Edit semua detail order</div><div class="edit-grid"><div class="field"><label>Nama pelanggan</label><input id="editCustomer" value="'+esc(o.customer_name)+'"></div><div class="field"><label>No. HP</label><input id="editPhone" value="'+esc(o.customer_phone)+'"></div><div class="field full"><label>Alamat</label><textarea id="editAddress">'+esc(o.shipping_address)+'</textarea></div><div class="field"><label>Status</label><select id="editStatus">'+statuses.map(s=>'<option '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="field"><label>Total tagihan'+(isPen?' (otomatis Rp60.000 × jumlah nama)':'')+'</label><input type="number" id="editTotal" value="'+Number(o.total||0)+'"'+(isPen?' readonly':'')+'></div><div class="field full"><label>Tipe pesanan</label><select id="editType"><option value="Bayar"'+(isGift(o)?'':' selected')+'>💳 Bayar</option><option value="Hadiah"'+(isGift(o)?' selected':'')+'>🎁 Hadiah (gratis)</option></select></div></div>'+(o.custom?'<div class="edit-grid"><div class="field full"><label>Judul pesanan khusus</label><input id="editCTitle" value="'+esc(o.custom.title||'')+'"></div><div class="field full"><label>Link MakerWorld</label><input id="editCUrl" value="'+esc(o.custom.url||'')+'" placeholder="https://makerworld.com/..."></div></div>':'')+(isPen?'<div class="edit-items"><b>Detail Name Pen Holder</b><div id="editItems">'+itemHtml+'</div><button type="button" id="addEditItem" class="btn light">＋ Tambah nama</button></div>':(isRC?rollieColBox():'')+'<div class="field"><label>Detail pesanan</label><textarea id="editDetails">'+esc(details)+'</textarea></div>')+'<div class="field"><label>Catatan admin</label><textarea id="noteIn">'+esc(o.note||'')+'</textarea></div><div class="row" style="justify-content:flex-end"><button id="delBtn" class="btn danger" style="margin-right:auto">Hapus order</button><button id="cancelBtn" class="btn light">Batal</button><button id="saveBtn" class="btn acc">Simpan perubahan</button></div>';
  $('modal').classList.remove('hidden');
  const wrap=$('editItems');
  const read=()=>wrap?[...wrap.querySelectorAll('.edit-item')].map(el=>{const d={};el.querySelectorAll('[data-key]').forEach(x=>d[x.dataset.key]=x.value);d.flat=d.flat==='true';return d}):[];
@@ -240,6 +244,9 @@ function openEdit(id){
   delete data.id;delete data.created_at;delete data.order_number;delete data.images;/* file 3MF tetap ikut disimpan */
   if(isPen){const arr=read();if(!arr.length||arr.some(x=>!x.name.trim())){toast('Nama Pen Holder wajib diisi');btn.disabled=false;return}data.size_details=arr.map((p,i)=>(i+1)+'. '+p.name.toUpperCase()+'\n   Dasar: '+(p.flat?'Versi 1 — dasar datar':'Versi 2 — mengikuti font')+'\n   Font: '+p.font+'\n   Warna dasar: '+(palette.find(x=>x[1].toLowerCase()===p.base.toLowerCase())?.[0]||p.base)+'\n   Warna tulisan: '+(palette.find(x=>x[1].toLowerCase()===p.text.toLowerCase())?.[0]||p.text)+'\n   1 pcs — Rp60.000').join('\n\n');data.total=arr.length*PEN_PRICE}
   else data.size_details=isRC?setRollieCols($('editDetails').value):$('editDetails').value;
+  if(o.custom){const t=$('editCTitle').value.trim(),u=$('editCUrl').value.trim();if(!t){toast('Judul pesanan khusus wajib diisi');btn.disabled=false;return}
+   if(u&&!mwUrl(u)){toast('Link harus dari makerworld.com');btn.disabled=false;return}
+   data.custom={...o.custom,title:t,url:mwUrl(u)};data.size_details=customDetails(t,mwUrl(u),stripCustomHead(data.size_details))}
   try{await store.save(o.id,$('editStatus').value,data);Object.assign(o,data,{status:$('editStatus').value});$('modal').classList.add('hidden');render();toast('Revisi order tersimpan')}
   catch(e){toast('Gagal: '+(e.message||e));btn.disabled=false}
  };
@@ -344,13 +351,13 @@ function renderCustomers(){
   if(curTab!=='customers')return;
   const L=custList(),all=customers();
   $('custCount').textContent=all.length+' pelanggan · '+all.filter(c=>c.orders.length>1).length+' pelanggan pesan lebih dari sekali';
-  $('custList').innerHTML=L.length?L.map(c=>{const wa=waLink(c.phone);return '<div class="cust"><div class="cust-h"><div><h3>'+esc(c.name||'(tanpa nama)')+'</h3><div class="sub">📞 '+esc(c.phone||'-')+'<br>📍 '+esc(c.address||'-')+'</div><span class="pill">'+c.orders.length+' pesanan</span><span class="pill">Belanja '+money(c.spend)+'</span><span class="pill">Terakhir '+new Date(c.last).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+'</span></div>'+'<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(wa?'<a class="btn wa" target="_blank" rel="noopener" href="'+wa+'">WhatsApp</a>':'')+'<button class="btn acc" type="button" data-addorder="'+esc(c.phone||c.name||'')+'">➕ Tambah pesanan</button></div></div>'
-    +'<details><summary>Riwayat pesanan</summary><div class="tbl-wrap"><table class="tbl"><tr><th>No</th><th>Tanggal</th><th>Produk</th><th>Status</th><th class="n">Total</th></tr>'+[...c.orders].reverse().map(o=>'<tr class="rp-row" data-od="'+o.id+'" tabindex="0" style="cursor:pointer"><td>#'+o.order_number+'</td><td>'+fdate(o.created_at)+'</td><td><u>'+esc(prodName(o.product))+'</u>'+(qtyOf(o)>1?' ×'+qtyOf(o):'')+' ›</td><td>'+o.status+'</td><td class="n">'+(isGift(o)?'🎁 Rp0':money(o.total))+'</td></tr>').join('')+'</table></div></details></div>'}).join(''):'<div class="empty">Belum ada pelanggan.</div>';
+  $('custList').innerHTML=L.length?L.map(c=>{const wa=waLink(c.phone);return '<div class="cust"><div class="cust-h"><div><h3>'+esc(c.name||'(tanpa nama)')+'</h3><div class="sub">📞 '+esc(c.phone||'-')+'<br>📍 '+esc(c.address||'-')+'</div><span class="pill">'+c.orders.length+' pesanan</span><span class="pill">Belanja '+money(c.spend)+'</span><span class="pill">Terakhir '+new Date(c.last).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+'</span></div>'+'<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(wa?'<a class="btn wa" target="_blank" rel="noopener" href="'+wa+'">WhatsApp</a>':'')+'<button class="btn acc" type="button" data-addorder="'+esc(c.phone||c.name||'')+'">➕ Tambah pesanan</button><button class="btn light" type="button" data-addcustom="'+esc(c.phone||c.name||'')+'">⭐ Pesanan khusus</button></div></div>'
+    +'<details><summary>Riwayat pesanan</summary><div class="tbl-wrap"><table class="tbl"><tr><th>No</th><th>Tanggal</th><th>Produk</th><th>Status</th><th class="n">Total</th></tr>'+[...c.orders].reverse().map(o=>'<tr class="rp-row" data-od="'+o.id+'" tabindex="0" style="cursor:pointer"><td>#'+o.order_number+'</td><td>'+fdate(o.created_at)+'</td><td><u>'+esc(o.custom?'⭐ '+(o.custom.title||'Pesanan khusus'):prodName(o.product))+'</u>'+(qtyOf(o)>1?' ×'+qtyOf(o):'')+' ›</td><td>'+o.status+'</td><td class="n">'+(isGift(o)?'🎁 Rp0':money(o.total))+'</td></tr>').join('')+'</table></div></details></div>'}).join(''):'<div class="empty">Belum ada pelanggan.</div>';
 }
 function openOrderDetail(id){const o=orders.find(x=>x.id===id);if(!o)return;
   const row=(k,v)=>'<tr><th style="text-align:left;white-space:nowrap;padding-right:12px">'+k+'</th><td>'+v+'</td></tr>';
   const ship=+o.shipping_cost||0;
-  $('dialog').innerHTML='<h2 style="margin:0 0 4px">#'+o.order_number+' · '+esc(o.customer_name||'-')+'</h2><div class="sub">'+fdate(o.created_at)+' · <span class="tag">'+esc(o.product||'-')+'</span></div>'
+  $('dialog').innerHTML='<h2 style="margin:0 0 4px">#'+o.order_number+' · '+esc(o.customer_name||'-')+'</h2><div class="sub">'+fdate(o.created_at)+' · '+(o.custom?'<span class="tag" style="background:#fff4d6;color:#8a5a00">⭐ Pesanan khusus</span>':'<span class="tag">'+esc(o.product||'-')+'</span>')+'</div>'
    +'<div class="tbl-wrap" style="margin:12px 0"><table class="tbl">'
    +row('Status',esc(o.status)+(isGift(o)?' · 🎁 Hadiah':' · 💳 Bayar'))
    +row('Produk',esc(prodName(o.product))+(qtyOf(o)>1?' ×'+qtyOf(o):''))
@@ -363,20 +370,79 @@ function openOrderDetail(id){const o=orders.find(x=>x.id===id);if(!o)return;
   $('modal').classList.remove('hidden');
   $('odClose').onclick=()=>$('modal').classList.add('hidden');
   $('odOpen').onclick=()=>{$('modal').classList.add('hidden');$('statusFilter').value='';$('prodFilter').value='';$('search').value='#'+o.order_number;document.querySelector('.tabs [data-tab="orders"]').click();render();window.scrollTo(0,0)}}
-$('custList').addEventListener('click',e=>{const a=e.target.closest('[data-addorder]');if(a){const c=custList().find(x=>(x.phone||x.name||'')===a.dataset.addorder);if(c)openAddOrder(c);return}const r=e.target.closest('[data-od]');if(r)openOrderDetail(r.dataset.od)});
+$('custList').addEventListener('click',e=>{const k=e.target.closest('[data-addcustom]');if(k){const c=custList().find(x=>(x.phone||x.name||'')===k.dataset.addcustom);if(c)openCustomOrder(c);return}const a=e.target.closest('[data-addorder]');if(a){const c=custList().find(x=>(x.phone||x.name||'')===a.dataset.addorder);if(c)openAddOrder(c);return}const r=e.target.closest('[data-od]');if(r)openOrderDetail(r.dataset.od)});
 // Tambah pesanan untuk pelanggan: halaman order dibuka dalam mode admin (tampilan datar 2D, simpan tanpa WhatsApp)
 function openAddOrder(c){
   let ov=document.getElementById('addOrderOv');
   if(!ov){ov=document.createElement('div');ov.id='addOrderOv';ov.style.cssText='position:fixed;inset:0;z-index:60;background:var(--bg,#fff);display:flex;flex-direction:column';
-    ov.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #ddd;padding-top:max(10px,env(safe-area-inset-top))"><button class="btn light" type="button" id="aoClose">✕ Tutup</button><b id="aoTitle" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b></div><iframe id="aoFrame" title="Tambah pesanan" style="flex:1;border:0;width:100%"></iframe>';
+    ov.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #ddd;padding-top:max(10px,env(safe-area-inset-top))"><button class="btn light" type="button" id="aoClose">✕ Tutup</button><b id="aoTitle" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><button class="btn light" type="button" id="aoCustom" style="white-space:nowrap">⭐ Pesanan khusus</button></div><iframe id="aoFrame" title="Tambah pesanan" style="flex:1;border:0;width:100%"></iframe>';
     document.body.appendChild(ov);$('aoClose').onclick=()=>{ov.remove();removeEventListener('message',aoMsg)}}
   $('aoTitle').textContent='Tambah pesanan · '+(c.name||'-')+' · '+(c.phone||'-');
+  $('aoCustom').onclick=()=>{ov.remove();removeEventListener('message',aoMsg);openCustomOrder(c)};
   const send=()=>{try{$('aoFrame').contentWindow.postMessage({type:'ds-admin-customer',name:c.name||'',phone:c.phone||'',address:c.address||''},'*')}catch(e){}};
   window.aoMsg=e=>{const d=e.data||{};if(d.type==='ds-admin-ready')send();
     if(d.type==='ds-admin-saved'){toast('✅ '+(d.count||1)+' pesanan tersimpan untuk '+(c.name||'pelanggan'));ov.remove();removeEventListener('message',aoMsg);load()}};
   addEventListener('message',aoMsg);
   $('aoFrame').onload=send;$('aoFrame').src='../index.html?admin=1&v='+Date.now();
 }
+/* ---------- pesanan khusus (permintaan dari MakerWorld) ---------- */
+// MakerWorld tidak bisa ditampilkan di dalam admin dan unduhannya perlu login, jadi dibuka di tab/browser sendiri;
+// file 3MF hasil unduhan lalu dipilih di sini dan disimpan utuh (tanpa diubah) ke pesanan pelanggan.
+const MW_HOME='https://makerworld.com/';
+const CUSTOM_PROD='PESANAN_KHUSUS';
+const mwUrl=s=>{const m=String(s||'').match(/https?:\/\/(?:[\w-]+\.)*makerworld\.com(?:\/[^\s"'<>]*)?/i);return m?m[0].replace(/#.*$/,'').replace(/[).,]+$/,''):''};
+const mwTitle=u=>{try{const p=new URL(u).pathname.split('/').filter(Boolean);const i=p.indexOf('models');const raw=decodeURIComponent((i>=0?p[i+1]:'')||'');const t=raw.replace(/^\d+-?/,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();return t?t.charAt(0).toUpperCase()+t.slice(1):''}catch{return ''}};
+const stripCustomHead=t=>String(t||'').replace(/^⭐ Pesanan khusus:[^\n]*\n(?:Sumber: MakerWorld[^\n]*\n)?(?:Link: [^\n]*\n)?\n?/,'');
+const customDetails=(title,url,extra)=>'⭐ Pesanan khusus: '+title+'\nSumber: MakerWorld'+(url?'\nLink: '+url:'')+(String(extra||'').trim()?'\n\n'+String(extra).trim():'');
+const safeFile=s=>String(s||'').normalize('NFKD').replace(/[^\w.-]+/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'').slice(0,60)||'pelanggan';
+function openCustomOrder(c){
+  c=c||{};let file=null,busy=false;const docId='dsk_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const cs=customers().filter(x=>x.name||x.phone).sort((a,b)=>String(a.name).localeCompare(String(b.name),'id'));
+  const lbl=x=>(x.name||'(tanpa nama)')+' · '+(x.phone||'-');
+  $('dialog').innerHTML='<h2 style="margin:0 0 4px">⭐ Pesanan khusus MakerWorld</h2><div class="sub">Untuk pelanggan yang minta model tertentu dari MakerWorld. File 3MF disimpan utuh di pesanan ini.</div>'
+   +'<h2 class="sec" style="margin-top:14px">Pelanggan</h2>'
+   +'<div class="field"><label>Cari pelanggan lama <span class="muted" style="font-weight:400">(kosongkan untuk pelanggan baru)</span></label><input id="ckFind" list="ckCust" placeholder="Ketik nama atau no. HP…" autocomplete="off"><datalist id="ckCust">'+cs.map(x=>'<option value="'+esc(lbl(x))+'">').join('')+'</datalist></div>'
+   +'<div class="edit-grid"><div class="field"><label>Nama pelanggan</label><input id="ckName" value="'+esc(c.name||'')+'"></div><div class="field"><label>No. HP / WhatsApp</label><input id="ckPhone" inputmode="tel" value="'+esc(c.phone||'')+'"></div><div class="field full"><label>Alamat</label><textarea id="ckAddr">'+esc(c.address||'')+'</textarea></div></div>'
+   +'<h2 class="sec">Model dari MakerWorld</h2>'
+   +'<div class="field"><label>Link model MakerWorld <span class="muted" style="font-weight:400">(boleh dikosongkan)</span></label><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="ckUrl" style="flex:1;min-width:0" placeholder="https://makerworld.com/en/models/…" autocomplete="off"><button type="button" id="ckPaste" class="btn light" style="white-space:nowrap">📋 Tempel</button></div></div>'
+   +'<div class="field"><label>Judul pesanan khusus</label><input id="ckTitle" placeholder="contoh: Gantungan kunci kucing" maxlength="80"></div>'
+   +'<div class="steps"><b>Cara ambil file 3MF</b><ol><li><a id="ckBrowse" class="btn acc" href="'+MW_HOME+'" target="_blank" rel="noopener">🌐 Jelajah MakerWorld</a> <span class="sub">terbuka di tab atau browser lain</span></li><li>Di MakerWorld, buka modelnya lalu tekan <b>Download</b> → <b>3MF</b> (perlu login akun MakerWorld).</li><li>Kembali ke sini, lalu pilih file yang tadi diunduh (biasanya di folder Download).</li></ol>'
+   +'<label class="drop" id="ckDrop" style="display:block;margin-top:8px"><input id="ckFile" type="file" accept=".3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+zip" hidden><span id="ckFileTxt">📂 Pilih file 3MF hasil unduhan<br><span class="sub">atau seret file ke sini</span></span></label></div>'
+   +'<div class="edit-grid"><div class="field"><label>Harga / total tagihan</label><input id="ckTotal" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></div><div class="field"><label>Tipe pesanan</label><select id="ckType"><option value="Bayar">💳 Bayar</option><option value="Hadiah">🎁 Hadiah (gratis)</option></select></div>'
+   +'<div class="field full"><label>Detail pesanan <span class="muted" style="font-weight:400">(warna, jumlah, ukuran, permintaan lain)</span></label><textarea id="ckDetail" placeholder="contoh: warna pink, 2 pcs"></textarea></div><div class="field full"><label>Catatan admin</label><input id="ckNote"></div></div>'
+   +'<p id="ckMsg" class="sub" style="min-height:1em"></p>'
+   +'<div class="row" style="justify-content:flex-end"><button id="ckCancel" class="btn light" type="button">Batal</button><button id="ckSave" class="btn acc" type="button">💾 Simpan pesanan khusus</button></div>';
+  $('modal').classList.remove('hidden');
+  const msg=t=>{$('ckMsg').textContent=t};
+  $('ckFind').addEventListener('change',()=>{const x=cs.find(y=>lbl(y)===$('ckFind').value);if(!x)return;$('ckName').value=x.name||'';$('ckPhone').value=x.phone||'';$('ckAddr').value=x.address||'';msg('Data '+(x.name||'pelanggan')+' diisi. '+x.orders.length+' pesanan sebelumnya.')});
+  let autoTitle='';
+  const fromUrl=fix=>{const u=mwUrl($('ckUrl').value);$('ckBrowse').href=u||MW_HOME;$('ckBrowse').textContent=u?'🌐 Buka model di MakerWorld':'🌐 Jelajah MakerWorld';if(!u)return;if(fix&&$('ckUrl').value!==u)$('ckUrl').value=u;const t=mwTitle(u);if(t&&(!$('ckTitle').value.trim()||$('ckTitle').value===autoTitle)){$('ckTitle').value=t;autoTitle=t}};
+  $('ckUrl').addEventListener('input',()=>fromUrl(false));$('ckUrl').addEventListener('change',()=>fromUrl(true));
+  $('ckPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();const u=mwUrl(t);if(!u){toast('Di clipboard tidak ada link MakerWorld');return}$('ckUrl').value=u;fromUrl(true)}catch{toast('Tidak bisa membaca clipboard. Tempel manual di kolom link.')}};
+  const setFile=f=>{if(!f)return;if(!/\.3mf$/i.test(f.name)){toast('File harus berformat .3mf');return}if(f.size>50*1024*1024){toast('Ukuran file maksimal 50 MB');return}
+    file=f;$('ckFileTxt').innerHTML='✅ <b>'+esc(f.name)+'</b><br><span class="sub">'+(f.size/1048576).toFixed(2)+' MB · ketuk untuk ganti file</span>';
+    if(!$('ckTitle').value.trim()){const t=f.name.replace(/\.3mf$/i,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();if(t){$('ckTitle').value=t;autoTitle=t}}};
+  $('ckFile').addEventListener('change',e=>setFile(e.target.files[0]));
+  const dz=$('ckDrop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
+  ['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
+  dz.addEventListener('drop',e=>setFile(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]));
+  $('ckCancel').onclick=()=>{if(busy)return;if(file&&!confirm('Batalkan pesanan khusus ini? File yang sudah dipilih tidak disimpan.'))return;$('modal').classList.add('hidden')};
+  $('ckSave').onclick=async()=>{if(busy)return;
+    const name=$('ckName').value.trim(),phone=$('ckPhone').value.trim(),addr=$('ckAddr').value.trim(),title=$('ckTitle').value.trim(),rawUrl=$('ckUrl').value.trim(),url=mwUrl(rawUrl);
+    if(!name||!phone||!addr){msg('Lengkapi nama, no. HP, dan alamat pelanggan.');return}
+    if(!title){msg('Isi judul pesanan khusus.');$('ckTitle').focus();return}
+    if(rawUrl&&!url){msg('Link harus dari makerworld.com, atau kosongkan.');return}
+    if(!file){msg('Pilih file 3MF yang diunduh dari MakerWorld dulu.');return}
+    busy=true;const btn=$('ckSave');btn.disabled=true;btn.textContent='Menyimpan…';msg('Mengunggah file 3MF ('+(file.size/1048576).toFixed(1)+' MB)…');
+    try{const bytes=new Uint8Array(await file.arrayBuffer());
+      const data={customer_name:name,customer_phone:phone,shipping_address:addr,product:CUSTOM_PROD,custom:{title,source:'MakerWorld',url,file_name:file.name,by:store.user.name},size_details:customDetails(title,url,$('ckDetail').value),total:Math.max(0,Math.round(Number($('ckTotal').value||0))),order_type:$('ckType').value,note:$('ckNote').value.trim()};
+      await submitDsOrder(data,bytes,safeFile(name)+'_'+file.name,{strictFile:true,docId});
+      $('modal').classList.add('hidden');toast('⭐ Pesanan khusus "'+title+'" tersimpan untuk '+name);
+      $('statusFilter').value='';$('prodFilter').value='';$('search').value='';document.querySelector('.tabs [data-tab="orders"]').click();await load();window.scrollTo(0,0)}
+    catch(err){msg('Gagal menyimpan: '+(err.message||err)+'. Tekan Simpan lagi untuk mencoba ulang (tidak akan dobel).');btn.disabled=false;btn.textContent='💾 Simpan pesanan khusus'}
+    busy=false};
+}
+$('customBtn').addEventListener('click',()=>openCustomOrder());
 $('custList').addEventListener('keydown',e=>{const r=e.target.closest('[data-od]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openOrderDetail(r.dataset.od)}});
 $('custSearch').addEventListener('input',renderCustomers);$('custSort').addEventListener('change',renderCustomers);
 $('custCsv').addEventListener('click',()=>{csvDl([['Nama','No HP','Alamat','Jumlah pesanan','Total belanja','Selesai (dibayar)','Pesanan pertama','Pesanan terakhir'],...custList().map(c=>[c.name,c.phone,c.address,c.orders.length,c.spend,c.done,fdate(c.first),fdate(c.last)])],'pelanggan-divalicious-'+ymd(new Date())+'.csv')});
@@ -461,7 +527,7 @@ function openMergePending(pred,title){
             if(saveBack&&r.kaki.length===1){try{const {id:_a,status:_b,images:_c,created_at:_d,order_number:_e,...od}=o;const fn=((String(o.file&&o.file.name||'').match(/^(.*?_)ROLLIE-(?:CHARM|ICE)/i)||[])[1]||(String(o.customer_name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')+'_'))+set.filename.replace(/\.3mf$/i,'')+'_1_PCS.3mf';
               const meta=await store.dsReplaceFile(o.id,od,o.file,new Uint8Array(await set.blob.arrayBuffer()),fn);o.file=meta;o.app='ds';saved++}catch(err){notes.push('#'+o.order_number+' gagal disimpan: '+(err.message||err))}}}
           if(r.kaki.length>1)notes.push('#'+o.order_number+' pesanan sepasang lama: dibuat 2 plate (kanan & kiri), file pesanan tidak diganti');
-        }else{$('mgMsg').textContent='Mengambil file '+(i+1)+' dari '+ids.length+' (#'+o.order_number+')…';const u=await (await modelUpd()).updateModels(await store.dsFile(o.id,o.file));if(u.changed.length)upd.push('#'+o.order_number);src.push({blob:u.blob,plateName:base})}}
+        }else{$('mgMsg').textContent='Mengambil file '+(i+1)+' dari '+ids.length+' (#'+o.order_number+')…';const u=o.custom?{blob:await store.dsFile(o.id,o.file),changed:[]}:await (await modelUpd()).updateModels(await store.dsFile(o.id,o.file));if(u.changed.length)upd.push('#'+o.order_number);src.push({blob:u.blob,plateName:base})}}
       const r=await merge3mf(src,(i,n)=>{$('mgMsg').textContent='Menggabungkan '+(i+1)+' dari '+n+'…'});
       const nos=ids.map(id=>(orders.find(x=>x.id===id)||{}).order_number).filter(x=>x!=null).sort((a,b)=>a-b);const nosTxt=nos.length>15?nos.slice(0,15).join('-')+'-dll':nos.join('-');
       const name=(title?String(title).toUpperCase().replace(/[^A-Z0-9×]+/g,'-').replace(/×/g,'x')+'_PENDING_':'PENDING_GABUNGAN_')+ymd(new Date())+'_ORDER-'+nosTxt+'_'+r.plates+'-plate.3mf';
@@ -527,7 +593,7 @@ function openRolliePending(pred,title,colSet){
     catch(err){$('rqMsg').textContent='Gagal: '+(err.message||err)}b.disabled=false}}
 const isCharm=o=>/ROLLIE/i.test(o.product||'')&&!/ROLLIE[_ -]?ICE/i.test(o.product||'');
 const baseColor=o=>{const t=String(o.size_details||'');for(const re of [/^\s*Base\s*:\s*([^\n]+)/im,/^\s*Body\s*:\s*([^\n]+)/im,/^\s*Warna dasar\s*:\s*([^\n]+)/im,/^\s*Warna\s*:\s*([^\n]+)/im]){const m=t.match(re);if(m){const v=m[1].replace(/\(.*?\)|#[0-9a-f]{3,8}/gi,'').trim();if(v)return v.charAt(0).toUpperCase()+v.slice(1)}}return ''};
-const dlKey=o=>{const k=prodName(o.product);if(/ROLLIE[_ -]?ICE/i.test(o.product||'')||(!isCharm(o)&&/ROLLIE/i.test(o.product||'')))return k;if(!isCharm(o)){const b=baseColor(o);return b?k+' · '+b:k}return dlKeys(o)[0]};
+const dlKey=o=>{const k=prodName(o.product);if(o.custom)return k+' · '+(o.custom.title||'tanpa judul');if(/ROLLIE[_ -]?ICE/i.test(o.product||'')||(!isCharm(o)&&/ROLLIE/i.test(o.product||'')))return k;if(!isCharm(o)){const b=baseColor(o);return b?k+' · '+b:k}return dlKeys(o)[0]};
 const isRollieKey=k=>/ROLLIE/i.test(k);
 function dlChecked(){return [...$('dlList').querySelectorAll('input:checked')].map(x=>x.value)}
 function fillDlProd(){const box=$('dlList');if(!box)return;const prev=new Set(dlChecked()),m=new Map();
@@ -543,7 +609,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>dlKeys(o).some(k=>keys.includes(k));const cs=keys.filter(k=>/^ROLLIE CHARM · /.test(k));const colSet=cs.length?new Set(cs.map(k=>rcNorm(k.split(' · ')[1]))):null;const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title,colSet);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.13-1';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
+<script>const APP_VER='2026.12.14-1';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';
