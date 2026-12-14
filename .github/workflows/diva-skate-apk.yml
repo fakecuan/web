@@ -83,7 +83,10 @@ jobs:
         run: |
           set -o pipefail
           PLAY=1 gradle --no-daemon bundleRelease 2>&1 | tee play.log || { grep -E "error:|What went wrong" play.log | head -40; exit 1; }
-          echo "$UP_B64" | base64 -d > upload.jks
+          UP_PASS="$(printf %s "$UP_PASS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          UP_ALIAS="$(printf %s "$UP_ALIAS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          printf %s "$UP_B64" | tr -d ' \r\n\t' | base64 -d > upload.jks
+          keytool -list -keystore upload.jks -storepass "$UP_PASS" >/dev/null 2>&1 || { echo "::error::Kata sandi atau isi keystore di secret tidak cocok (cek PLAY_UPLOAD_KEYSTORE_PASSWORD dan PLAY_UPLOAD_KEYSTORE_BASE64)"; exit 1; }
           cp app/build/outputs/bundle/release/app-release.aab DivaSkate-play.aab
           jarsigner -keystore upload.jks -storepass "$UP_PASS" -keypass "$UP_PASS" -sigalg SHA256withRSA -digestalg SHA-256 DivaSkate-play.aab "$UP_ALIAS"
           jarsigner -verify DivaSkate-play.aab | tail -1
