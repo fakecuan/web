@@ -5415,7 +5415,7 @@ function hubTick(dt){
  const peers=hubPeers();
  if(HUB.pad&&!HUB.followed){for(const p of peers){const s=p.h&&p.h.s;if(!s||s.p!==HUB.pad||typeof s.c!=='string'||!/^[a-z0-9]{3,8}$/.test(s.c))continue;
    if(Date.now()-(+s.at||0)>25000)continue;if(!Array.isArray(s.who)||!acct||!s.who.includes(acct.name))continue;
-   HUB.followed=s.c;hubExit();joinRoom(s.c,'');return}}
+   HUB.followed=s.c;HUB.padRoom=s.c;hubExit();joinRoom(s.c,'');return}}
  // hitung mundur host
  if(HUB.cd){if(HUB.cd.p!==HUB.pad){HUB.cd=null;hubPresence(true)}else if(Date.now()>=HUB.cd.end){const pad=HUB_PADS.find(p=>p.id===HUB.pad);HUB.cd=null;
    const L=hubPadMembers(pad.id,peers);if(L[0]&&L[0].me){hubStart(pad,L.slice(0,pad.mx));return}}}
@@ -5441,7 +5441,7 @@ function hubStart(pad,members){if(!lbRoom||!acct)return;
  let code='';const used=new Set(lobbyRooms().rooms.map(r=>r.c));do{code=(Math.random().toString(36)+'abcde').replace(/[^a-z0-9]/g,'').slice(1,6)}while(used.has(code));
  HUB.startSent={p:pad.id,c:code,at:Date.now(),who:members.map(m=>m.me?acct.name:m.name)};
  HUB.autoStart={c:code,want:members.length,at:Date.now()};
- hubPresence(true);HUB.followed=code;
+ hubPresence(true);HUB.followed=code;HUB.padRoom=code;
  setTimeout(()=>{if(lbRoom)try{lbRoom.presence({h:{s:HUB.startSent}})}catch(e){}hubExit();joinRoom(code,'',{create:true,nm:'Kotak '+pad.lbl,rc:pad.id})},350)}
 
 /* ---------- 3D: kotak lomba & pemain ---------- */
@@ -5588,6 +5588,12 @@ function rollieGeos(G){const T=THREE;
  const hb=[],ax=[];for(const x of WX){hb.push({g:new T.CylinderGeometry(.72,.72,.5,16),m:glMat4(x,WY,0,Math.PI/2)});ax.push({g:new T.CylinderGeometry(.22,.22,1.12,10),m:glMat4(x,WY,0,Math.PI/2)})}
  G.hubs=glMergeGeos(hb);G.axles=glMergeGeos(ax)}
 
+/* room dari kotak lomba: selesai main kembali ke lapangan (di kotak yang sama), bukan ke lobby room */
+const hubIsPadRoom=()=>!!(HUB.padRoom&&online&&olCode===HUB.padRoom);
+{const _b=backToLobby;backToLobby=function(){if(hubIsPadRoom()){try{RM.on=false;clearInterval(RM.tm)}catch(e){}try{if(typeof TAGX!=='undefined'&&TAGX.on)tagClose()}catch(e){}HUB.padRoom='';roomListScreen();return}return _b.apply(this,arguments)}}
+{const _r=rmToLobby;rmToLobby=function(){if(hubIsPadRoom()){RM.on=false;clearInterval(RM.tm);HUB.padRoom='';roomListScreen();return}return _r.apply(this,arguments)}}
+{const _l=renderLobby;renderLobby=function(){if(hubIsPadRoom()&&state==='lobby'&&olView==='lobby'&&!HUB.autoStart&&HUB.padSeenRace){HUB.padRoom='';HUB.padSeenRace=false;roomListScreen();return}return _l.apply(this,arguments)}}
+{const _s=startOnlineRace;startOnlineRace=function(){if(hubIsPadRoom())HUB.padSeenRace=true;return _s.apply(this,arguments)}}
 resize();requestAnimationFrame(frame);window.addEventListener('resize',()=>{resize();updateSteerUI()});
 })();
 </script></body></html>
