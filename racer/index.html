@@ -5573,8 +5573,8 @@ function rollieGeos(G){const T=THREE;
  const V=[];for(const r of ring)for(const p of r)V.push(p[0],p[1],p[2]);
  const capI=[];for(const [ri,dir] of [[0,-1],[ns-1,1]]){const r=ring[ri];V.push(r[0][0]+dir*.12,r.reduce((s,p)=>s+p[1],0)/RN,r.reduce((s,p)=>s+p[2],0)/RN);capI.push(V.length/3-1)}
  const idx=[[],[],[]],reg=(t,v)=>v<.13?2:(t>.82||(t<.2&&v<.78)||(t>.36&&t<.48&&v>.35)||(v>.9&&t<.5))?1:0,id=(i,j)=>i*RN+((j%RN)+RN)%RN;
- for(let i=0;i<ns-1;i++){const t=(i+.5)/(ns-1);for(let j=0;j<RN;j++){const k=reg(t,(ring[i][j][3]+ring[i+1][(j+1)%RN][3])/2);idx[k].push(id(i,j),id(i+1,j+1),id(i+1,j),id(i,j),id(i,j+1),id(i+1,j+1))}}
- for(let j=0;j<RN;j++){const k0=ring[0][j][3]<.13?2:1,k1=ring[ns-1][j][3]<.13?2:1;idx[k0].push(capI[0],id(0,j),id(0,j+1));idx[k1].push(capI[1],id(ns-1,j+1),id(ns-1,j))}
+ for(let i=0;i<ns-1;i++){const t=(i+.5)/(ns-1);for(let j=0;j<RN;j++){const k=reg(t,(ring[i][j][3]+ring[i+1][(j+1)%RN][3])/2);idx[k].push(id(i,j),id(i+1,j),id(i+1,j+1),id(i,j),id(i+1,j+1),id(i,j+1))}}
+ for(let j=0;j<RN;j++){const k0=1,k1=1;idx[k0].push(capI[0],id(0,j),id(0,j+1));idx[k1].push(capI[1],id(ns-1,j+1),id(ns-1,j))}
  const boot=new T.BufferGeometry();boot.setAttribute('position',new T.Float32BufferAttribute(V,3));boot.setIndex([].concat(idx[0],idx[1],idx[2]));
  let off=0;idx.forEach((ix,i)=>{boot.addGroup(off,ix.length,i);off+=ix.length});boot.computeVertexNormals();
  G.boot=boot;G.rollie=true;G.cuff=new T.BufferGeometry();G.bstripe=new T.BufferGeometry();
