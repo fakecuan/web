@@ -319,7 +319,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.6.2';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -1137,6 +1137,39 @@ function arrange() {
     it.o.pos.x += x - it.b.min.x; it.o.pos.y += y - it.b.min.y; it.o.pos.z -= it.b.min.z; x += w + gap; rh = Math.max(rh, d); }
   refresh(false); camView('fit'); toast('Objek diatur otomatis');
 }
+// atur otomatis per warna: objek dengan warna (filamen) sama disusun rapat membentuk kotak,
+// kelompok warna berbeda diberi jarak lebih lebar
+const COL_GAP_IN = 2, COL_GAP_OUT = 12;
+const colKey = o => [...new Set(solidParts(o).map(p => p.extruder || 1))].sort((a, b) => a - b);
+function packBox(items, gap, maxW) {
+  // susun item (w,d) jadi blok mendekati persegi, baris demi baris
+  const area = items.reduce((a, x) => a + (x.w + gap) * (x.d + gap), 0);
+  let W = Math.max(Math.sqrt(area) * 1.15, ...items.map(x => x.w)); if (maxW) W = Math.min(W, Math.max(maxW, ...items.map(x => x.w)));
+  items.sort((a, b) => b.d - a.d || b.w - a.w);
+  let x = 0, y = 0, rh = 0, bw = 0;
+  for (const it of items) { if (x > 0 && x + it.w > W + 0.01) { x = 0; y += rh + gap; rh = 0; } it.x = x; it.y = y; x += it.w + gap; rh = Math.max(rh, it.d); bw = Math.max(bw, it.x + it.w); }
+  return { w: bw, d: y + rh };
+}
+function arrangeColor() {
+  const objs = visObjs(); if (!objs.length) return; push();
+  const S = state.plate, M = 6;
+  const groups = new Map();
+  for (const o of objs) { const k = colKey(o); const id = k.join(','); if (!groups.has(id)) groups.set(id, { k, items: [] }); const b = worldBox(o); groups.get(id).items.push({ o, b, w: b.max.x - b.min.x, d: b.max.y - b.min.y }); }
+  const gs = [...groups.values()].sort((a, b) => a.k.length - b.k.length || a.k[0] - b.k[0] || String(a.k).localeCompare(String(b.k)));
+  gs.forEach(g => Object.assign(g, packBox(g.items, COL_GAP_IN, S - 2 * M)));
+  // blok warna disusun di plate baris demi baris, jarak antar warna lebih lebar
+  let x = 0, y = 0, rh = 0, tw = 0;
+  for (const g of gs) { if (x > 0 && x + g.w > S - 2 * M + 0.01) { x = 0; y += rh + COL_GAP_OUT; rh = 0; } g.x = x; g.y = y; x += g.w + COL_GAP_OUT; rh = Math.max(rh, g.d); tw = Math.max(tw, g.x + g.w); }
+  const th = y + rh; const ox = Math.max(M, (S - tw) / 2), oy = Math.max(M, (S - th) / 2);
+  // baris pertama di belakang (Y besar), seperti membaca dari atas
+  for (const g of gs) for (const it of g.items) {
+    const X = ox + g.x + it.x, Y = oy + th - (g.y + it.y) - it.d;
+    it.o.pos.x += X - it.b.min.x; it.o.pos.y += Y - it.b.min.y; it.o.pos.z -= it.b.min.z;
+  }
+  refresh(false); camView('fit');
+  const fit = tw <= S - 2 * M + 0.01 && th <= S - 2 * M + 0.01;
+  toast(fit ? `Diatur per warna: ${gs.length} kelompok warna` : `Diatur per warna, tapi ${gs.length} kelompok tidak muat di 1 plate. Pindahkan sebagian ke plate lain`);
+}
 function arrangeSel(mode) {
   const ts = tgts().filter(t => !t.part); const objs = (ts.length > 1 ? ts.map(t => t.obj) : visObjs());
   if (objs.length < 2) { toast('Pilih minimal 2 objek'); return; }
@@ -1844,7 +1877,7 @@ function renderPanel() {
   } else if (tool === 'more') {
     h += `<div class="ph"><h3>Lainnya</h3><span>${headTxt(ts)}</span></div>
       <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="dup" ${ts.length ? '' : 'disabled'}>${svg('copy')} Duplikat</button><button class="btn danger" data-a="del" ${ts.length ? '' : 'disabled'}>${svg('trash')} Hapus</button>
-      <button class="btn" data-a="arrange">Atur otomatis</button><button class="btn" data-a="addfile">+ Tambah STL/3MF</button></div>
+      <button class="btn" data-a="arrange">Atur otomatis</button><button class="btn" data-a="arrcol" ${visObjs().length ? '' : 'disabled'}>Atur per warna</button><button class="btn" data-a="addfile" style="grid-column:1/-1">+ Tambah STL/3MF</button></div>
       <div class="sub">Tambah bentuk</div>
       <div class="row"><div class="seg" id="shAs"><button data-as="object" class="on">Objek baru</button><button data-as="part" ${ts.length ? '' : 'disabled'}>Part</button><button data-as="neg" ${ts.length ? '' : 'disabled'}>Lubang</button></div></div>
       <div class="grid3"><button class="btn" data-a="shape" data-k="cube">Kubus</button><button class="btn" data-a="shape" data-k="cyl">Silinder</button><button class="btn" data-a="shape" data-k="sph">Bola</button></div>
@@ -1957,6 +1990,7 @@ $('#panel').addEventListener('click', e => {
     case 'dup': duplicate(); break;
     case 'del': remove(); break;
     case 'arrange': arrange(); break;
+    case 'arrcol': arrangeColor(); break;
     case 'addfile': $('#fileAdd').click(); break;
     case 'shape': addShape(b.dataset.k, $('#shAs .on')?.dataset.as || 'object'); break;
   }
@@ -3601,6 +3635,7 @@ function ctxItems(onObj) {
     { l: 'Tambah STL/3MF…', k: 'Ctrl+I', act: () => $('#fileAdd').click() },
     '-',
     { l: 'Atur otomatis', act: arrange, dis: !visObjs().length },
+    { l: 'Atur per warna', act: arrangeColor, dis: !visObjs().length },
     { l: 'Lihat semua', k: 'F', act: () => camView('fit') },
   ];
   return [
@@ -3653,6 +3688,7 @@ const MENUS = {
     { l: 'Taruh di plate', act: dropSel, dis: !sel.length },
     { l: 'Pusatkan di plate', act: centerSel, dis: !sel.length || isPartSel() },
     { l: 'Atur otomatis', act: arrange, dis: !visObjs().length },
+    { l: 'Atur per warna', act: arrangeColor, dis: !visObjs().length },
   ],
   view: () => [
     { l: 'Lihat semua', k: 'F', act: () => camView('fit') },
