@@ -245,7 +245,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.5.2';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -327,7 +327,7 @@ const ICON = {
 const svg = (k, sw=2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
 // ================= STATE =================
-const state = { objects: [], filaments: ['#FFFFFF', '#222222'], plate: 256, filSrc: [] }; // filSrc[i] = {proj, i}: asal setelan filamen slot i (file yang ditambahkan)
+const state = { objects: [], filaments: ['#FFFFFF', '#222222'], plate: 256 };
 let src = null;
 let curFile = null; // file yang sedang dibuka & bisa ditimpa: {kind:'apk',token,name} | {kind:'fs',handle,name}
 let nid = 1;
@@ -363,10 +363,10 @@ function isSelMesh(oid, pid) { return sel.some(s => s.oid === oid && (!s.pid || 
 // ================= UNDO =================
 const cloneP = p => ({ ...p, pos: p.pos.clone(), quat: p.quat.clone(), scl: p.scl.clone() });
 function snap() {
-  return { filaments: [...state.filaments], filSrc: [...(state.filSrc || [])], plate: state.plate, sel: sel.map(s => ({ ...s })),
+  return { filaments: [...state.filaments], plate: state.plate, sel: sel.map(s => ({ ...s })),
     objects: state.objects.map(o => ({ ...cloneP(o), parts: o.parts.map(cloneP) })) };
 }
-function restore(s) { state.objects = s.objects; state.filaments = s.filaments; state.filSrc = s.filSrc || []; state.plate = s.plate; sel = s.sel; }
+function restore(s) { state.objects = s.objects; state.filaments = s.filaments; state.plate = s.plate; sel = s.sel; }
 function push() { undoS.push(snap()); if (undoS.length > 60) undoS.shift(); redoS.length = 0; }
 function undo() { if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); buildPlate(); refresh(true); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); buildPlate(); refresh(true); }
@@ -763,64 +763,33 @@ function parseSTL(buf) {
 }
 async function openFiles(files, add, handle) {
   busy(true, 'Membuka file…');
-  const added = [];
   try {
-    if (!add) { push(); state.objects = []; state.filSrc = []; src = null; curPlate = 0; }
-    else push();
-    let first = !add;
+    if (!add) { push(); state.objects = []; src = null; curPlate = 0; }
     for (const f of files) {
       const buf = await f.arrayBuffer(); const n = f.name.toLowerCase();
       if (n.endsWith('.stl')) {
         const nm = f.name.replace(/\.stl$/i, '');
         const o = { id: nid++, name: nm, ...T0(), parts: [{ id: nid++, name: nm, data: parseSTL(buf), extruder: 1, subtype: 'normal_part', ...T0() }] };
-        if (first) { placeNew(o); state.objects.push(o); } else { placeGroup([o]); state.objects.push(o); added.push(o); }
-        if (first && !src) src = { name: nm, proj: null, meta: {} };
+        placeNew(o); state.objects.push(o);
+        if (!add && !src) src = { name: nm, proj: null, meta: {} };
       } else {
         const r = await load3MF(buf);
-        if (first) { state.filaments = r.fil; state.filSrc = []; src = { name: f.name.replace(/\.3mf$/i, ''), proj: r.proj, meta: r.meta }; if (r.plate) state.plate = r.plate; state.objects.push(...r.objs); }
-        else { addFrom3MF(r); placeGroup(r.objs); state.objects.push(...r.objs); added.push(...r.objs); }
+        if (!add) { state.filaments = r.fil; src = { name: f.name.replace(/\.3mf$/i, ''), proj: r.proj, meta: r.meta }; if (r.plate) state.plate = r.plate; state.objects.push(...r.objs); }
+        else { const map = {};
+          r.fil.forEach((c, i) => { let j = state.filaments.findIndex(x => x.toUpperCase() === c); if (j < 0) { state.filaments.push(c); j = state.filaments.length - 1; } map[i + 1] = j + 1; });
+          r.objs.forEach(o => { o.parts.forEach(p => p.extruder = map[p.extruder] || 1); placeNew(o); state.objects.push(o); }); }
       }
-      first = false;
     }
     if (!add) curFile = handle && /\.3mf$/i.test(handle.name || '') ? handle : null;
-    else if (!added.length) undoS.pop();
     showFname();
-    if (added.length) { sel = added.map(o => ({ oid: o.id, pid: null })); selMode = 'object'; multi = added.length > 1; } else sel = [];
-    buildPlate(); refresh(true); camView('fit');
-    if (add) toast(`${added.length} objek ditambahkan` + (files.some(f => /\.3mf$/i.test(f.name)) ? ' · warna filamennya tetap seperti di file asal' : ''));
+    sel = []; buildPlate(); refresh(true); camView('fit');
+    if (add) toast('Model ditambahkan');
   } catch (e) { console.error(e); busy(false);
-    if (undoS.length) { restore(undoS.pop()); buildPlate(); refresh(true); }
+    if (!add && undoS.length) { restore(undoS.pop()); refresh(true); }
     const nm = files.map(f => f.name).join(', ');
     modal(`<h3>File tidak bisa dibuka</h3><p><b>${esc(nm)}</b><br><br>Alasan: <code style="color:#ff8a8a">${esc(e && e.message || String(e))}</code><br><br>Pastikan file berakhiran <b>.3mf</b> atau <b>.stl</b> dan tidak rusak. Kalau masih gagal, kirim screenshot pesan ini.</p><div class="acts"><button class="btn" data-close>Tutup</button></div>`);
   }
   busy(false);
-}
-// Gabungkan filamen file yang ditambahkan ke proyek TANPA mengubah warnanya:
-// slot dipakai ulang hanya bila warna (dan jenis filamen, bila diketahui) sama persis; selain itu dibuat slot baru
-// dengan warna & setelan filamen dari file asalnya. Nomor filamen tiap part lalu dipetakan ke slot itu.
-function addFrom3MF(r) {
-  const fs = state.filSrc || (state.filSrc = []); const base = src && src.proj;
-  const typeOf = (pr, i) => pr && Array.isArray(pr.filament_type) && pr.filament_type.length > i ? String(pr.filament_type[i]) : null;
-  const slotType = j => { const s = fs[j]; return s && s.proj ? typeOf(s.proj, s.i) : typeOf(base, j); };
-  const nf = r.fil.length || 1;
-  const map = {};
-  for (let i = 0; i < nf; i++) {
-    const c = normCol(r.fil[i] || '#FFFFFF'), t = typeOf(r.proj, i);
-    let j = state.filaments.findIndex((x, k) => normCol(x) === c && (!t || !slotType(k) || slotType(k) === t));
-    if (j < 0) { state.filaments.push(c); j = state.filaments.length - 1; fs[j] = r.proj ? { proj: r.proj, i } : undefined; }
-    map[i + 1] = j + 1;
-  }
-  // nomor filamen di luar daftar file asal: Bambu memakai filamen 1
-  r.objs.forEach(o => o.parts.forEach(p => { p.extruder = map[p.extruder] || map[1]; }));
-}
-// taruh beberapa objek sekaligus di tempat kosong plate yang sedang dibuka, susunan aslinya tetap
-function placeGroup(objs) {
-  const others = state.objects.filter(q => onPlate(q) && !objs.includes(q));
-  const b = new THREE.Box3(); objs.forEach(o => b.union(worldBox(o)));
-  const S = state.plate, w = b.max.x - b.min.x, d = b.max.y - b.min.y; let cx = S / 2, cy = S / 2;
-  if (others.length) { const all = new THREE.Box3(); others.forEach(q => all.union(worldBox(q))); cx = all.max.x + 8 + w / 2; cy = (all.min.y + all.max.y) / 2; if (cx + w / 2 > S) { cx = S / 2; cy = Math.min(S - 10, all.max.y + 8 + d / 2); } }
-  const dx = cx - (b.min.x + b.max.x) / 2, dy = cy - (b.min.y + b.max.y) / 2;
-  objs.forEach(o => { o.pos.x += dx; o.pos.y += dy; o.pos.z -= worldBox(o).min.z; o.plate = curPlate; });
 }
 
 // ================= TRANSFORMS =================
@@ -1275,32 +1244,17 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
 const xe = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;' }[c]));
 const PER_FIL = new Set(['nozzle_temperature','nozzle_temperature_initial_layer','nozzle_temperature_range_low','nozzle_temperature_range_high','hot_plate_temp','hot_plate_temp_initial_layer','cool_plate_temp','cool_plate_temp_initial_layer','eng_plate_temp','eng_plate_temp_initial_layer','textured_plate_temp','textured_plate_temp_initial_layer','supertack_plate_temp','supertack_plate_temp_initial_layer','textured_cool_plate_temp','textured_cool_plate_temp_initial_layer','fan_max_speed','fan_min_speed','fan_cooling_layer_time','slow_down_layer_time','slow_down_min_speed','overhang_fan_speed','overhang_fan_threshold','close_fan_the_first_x_layers','full_fan_speed_layer','additional_cooling_fan_speed','reduce_fan_stop_start_freq','temperature_vitrification','required_nozzle_HRC','activate_air_filtration','during_print_exhaust_fan_speed','complete_print_exhaust_fan_speed','default_filament_colour','chamber_temperatures','enable_pressure_advance','pressure_advance','slow_down_for_layer_cooling','dont_slow_down_outer_wall','cool_special_cds_fan_speed','first_x_layer_fan_speed','idle_temperature','ironing_fan_speed','support_material_interface_fan_speed']);
 function buildProject() {
-  const fs = state.filSrc || [];
-  const base = src && src.proj ? src.proj : (fs.find(x => x && x.proj) || {}).proj;
-  if (!base) return null;
-  const P = JSON.parse(JSON.stringify(base)); const nOf = pr => (pr && pr.filament_colour || []).length; const n0 = nOf(base), n = state.filaments.length;
-  if (n0) {
-    // asal setelan tiap slot: slot file utama, atau slot dari file yang ditambahkan (warna & setelannya ikut)
-    const org = state.filaments.map((_, i) => { const x = fs[i]; return x && x.proj && nOf(x.proj) ? x : { proj: base, i: Math.min(i, n0 - 1) }; });
-    for (const [k, v] of Object.entries(P)) {
-      if (!Array.isArray(v)) continue;
-      if (k === 'flush_volumes_matrix' && v.length === n0 * n0) { const out = [];
-        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = org[i], b = org[j], m = a.proj[k], na = nOf(a.proj);
-          out.push(a.proj === b.proj && Array.isArray(m) && m.length === na * na && (i === j || a.i !== b.i) ? m[a.i * na + b.i] : (i === j ? '0' : '280')); }
-        P[k] = out; }
-      else if (k === 'flush_volumes_vector' && v.length === 2 * n0) { const out = [];
-        org.forEach(o => { const m = o.proj[k], no = nOf(o.proj); const ok = Array.isArray(m) && m.length === 2 * no; out.push(ok ? m[2 * o.i] : v[2 * (n0 - 1)], ok ? m[2 * o.i + 1] : v[2 * (n0 - 1) + 1]); });
-        P[k] = out; }
-      else if ((k === 'different_settings_to_system' || k === 'inherits_group') && v.length === n0 + 2) {
-        P[k] = [v[0], ...org.map(o => { const m = o.proj[k]; return Array.isArray(m) && m.length === nOf(o.proj) + 2 ? m[1 + o.i] : v[1 + Math.min(o.i, n0 - 1)]; }), v[n0 + 1]]; }
-      else if (v.length === n0 && (k.startsWith('filament_') || PER_FIL.has(k))) {
-        P[k] = org.map(o => { const m = o.proj[k]; return Array.isArray(m) && m.length === nOf(o.proj) ? m[o.i] : v[Math.min(o.i, n0 - 1)]; }); }
-    }
+  if (!src || !src.proj) {
+    return null;
+  }
+  const P = JSON.parse(JSON.stringify(src.proj)); const n0 = (P.filament_colour || []).length, n = state.filaments.length;
+  if (n0 && n !== n0) for (const [k, v] of Object.entries(P)) {
+    if (!Array.isArray(v)) continue;
+    if (k === 'flush_volumes_matrix' && v.length === n0 * n0) { const out = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push(i < n0 && j < n0 ? v[i * n0 + j] : (i === j ? '0' : '280')); P[k] = out; }
+    else if (k === 'flush_volumes_vector' && v.length === 2 * n0) { const out = []; for (let i = 0; i < n; i++) out.push(v[2 * Math.min(i, n0 - 1)], v[2 * Math.min(i, n0 - 1) + 1]); P[k] = out; }
+    else if (v.length === n0 && (k.startsWith('filament_') || PER_FIL.has(k))) P[k] = n > n0 ? v.concat(Array(n - n0).fill(v[n0 - 1])) : v.slice(0, n);
   }
   P.filament_colour = state.filaments.map(c => c.toUpperCase());
-  // Bambu Studio 2.x juga membaca filament_multi_colour; samakan dengan warna slot supaya tidak berubah
-  if (Array.isArray(P.filament_multi_colour) && P.filament_multi_colour.length === n)
-    P.filament_multi_colour = P.filament_multi_colour.map((v, i) => normCol(String(v || '').trim().split(/\s+/)[0]) === normCol(state.filaments[i]) ? v : state.filaments[i].toUpperCase());
   return JSON.stringify(P, null, 4);
 }
 async function thumb() {
@@ -1713,9 +1667,7 @@ function renderPanel() {
       <div class="grid2" style="margin-top:10px"><button class="btn" data-a="fadd">+ Filamen</button><button class="btn" data-a="fdel" ${state.filaments.length < 2 ? 'disabled' : ''}>− Filamen terakhir</button></div>
       <p class="hint">Untuk mewarnai per huruf/bagian: <b>Pecah ke part</b>, pakai mode <b>Part</b>, pilih bagiannya (bisa banyak sekaligus), lalu ketuk warna.${src && src.proj ? '' : '<br>File ini tidak membawa setelan filamen Bambu; nomor filamen tetap tersimpan, warnanya mengikuti slot di Bambu Studio.'}</p>`;
   } else if (tool === 'objects') {
-    h += `<div class="ph"><h3>Daftar objek</h3><span>${visObjs().length} objek di plate ${curPlate + 1}${multi ? ' · ketuk untuk centang' : ''}</span></div>
-      <button class="btn pri" data-a="addfile" style="width:100%;margin-bottom:6px">+ Tambah objek dari file lain (3MF / STL)</button>
-      <p class="hint" style="margin-top:0">Objek dari file lain ditaruh di plate ${curPlate + 1}. Warna filamennya tetap seperti di file asal (ditambah sebagai slot filamen baru bila warnanya belum ada).</p>`;
+    h += `<div class="ph"><h3>Daftar objek</h3><span>${visObjs().length} objek di plate ${curPlate + 1}${multi ? ' · ketuk untuk centang' : ''}</span></div>`;
     if (!state.objects.length) h += '<p class="hint">Belum ada objek.</p>';
     h += '<div class="list">' + visObjs().map(o => {
       const oon = sel.some(s => s.oid === o.id && !s.pid);
@@ -1727,7 +1679,7 @@ function renderPanel() {
   } else if (tool === 'more') {
     h += `<div class="ph"><h3>Lainnya</h3><span>${headTxt(ts)}</span></div>
       <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="dup" ${ts.length ? '' : 'disabled'}>${svg('copy')} Duplikat</button><button class="btn danger" data-a="del" ${ts.length ? '' : 'disabled'}>${svg('trash')} Hapus</button>
-      <button class="btn" data-a="arrange">Atur otomatis</button><button class="btn" data-a="addfile">+ Tambah objek dari file</button></div>
+      <button class="btn" data-a="arrange">Atur otomatis</button><button class="btn" data-a="addfile">+ Tambah STL/3MF</button></div>
       <div class="sub">Tambah bentuk</div>
       <div class="row"><div class="seg" id="shAs"><button data-as="object" class="on">Objek baru</button><button data-as="part" ${ts.length ? '' : 'disabled'}>Part</button><button data-as="neg" ${ts.length ? '' : 'disabled'}>Lubang</button></div></div>
       <div class="grid3"><button class="btn" data-a="shape" data-k="cube">Kubus</button><button class="btn" data-a="shape" data-k="cyl">Silinder</button><button class="btn" data-a="shape" data-k="sph">Bola</button></div>
@@ -1822,7 +1774,7 @@ $('#panel').addEventListener('click', e => {
     case 'fil': if (!e.target.closest('.ed')) assignFil(+b.dataset.i); break;
     case 'fedit': { e.stopPropagation(); const i = +b.dataset.i; const ci = $('#colIn'); const br = b.getBoundingClientRect(); ci.style.left = br.left + 'px'; ci.style.top = br.bottom + 'px'; ci.style.width = br.width + 'px'; ci.style.height = '1px'; ci.value = state.filaments[i]; push(); ci.oninput = () => { state.filaments[i] = ci.value.toUpperCase(); rebuild(); }; ci.onchange = () => renderPanel(); ci.click(); break; }
     case 'fadd': push(); state.filaments.push(['#FF6B6B', '#4F9DFF', '#FFD23F', '#2EC27E', '#B57EDC', '#000000', '#FF8C42'][state.filaments.length % 7]); refresh(true); break;
-    case 'fdel': { if (state.filaments.length < 2) break; push(); const n = state.filaments.length; state.filaments.pop(); if (state.filSrc) state.filSrc.length = Math.min(state.filSrc.length, state.filaments.length); state.objects.forEach(o => o.parts.forEach(p => { if (p.extruder >= n) p.extruder = 1; })); refresh(true); break; }
+    case 'fdel': { if (state.filaments.length < 2) break; push(); const n = state.filaments.length; state.filaments.pop(); state.objects.forEach(o => o.parts.forEach(p => { if (p.extruder >= n) p.extruder = 1; })); refresh(true); break; }
     case 'pick': { if (e.target.closest('.mini') || e.target.closest('select')) break; const s = { oid: +b.dataset.o, pid: b.dataset.p ? +b.dataset.p : null }; selMode = s.pid ? 'part' : 'object'; toggleSel(s); break; }
     case 'ren': { const o = getObj(+b.dataset.o); const p = b.dataset.p ? o.parts.find(q => q.id === +b.dataset.p) : null; const t = p || o;
       modal(`<h3>Ubah nama</h3><div class="fld"><input id="rnIn" value="${esc(t.name)}" style="padding:12px"></div><div class="acts"><button class="btn" data-close>Batal</button><button class="btn pri" id="rnGo">Simpan</button></div>`);

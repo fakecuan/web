@@ -2674,7 +2674,7 @@ function onlineTick(now){
  }
  if(now-olSyncAt>400){olSyncAt=now;olSync()}
  if(state==='lobby'){const ps=olViewers(),h=olHostP(ps),g=h&&h.presence.go;
-  if(g&&g.id!==olLastGo){olLastGo=g.id;const me=myPeer();if(!h.sameTab&&h.presence.ph==='race'&&Array.isArray(g.parts)&&g.parts.some(x=>x[0]===me)&&(olView==='lobby'||olView==='rematch'))startOnlineRace(g)}return}
+  if(g&&g.id!==olLastGo){olLastGo=g.id;const me=myPeer();if(!h.sameTab&&h.presence.ph==='race'&&Array.isArray(g.parts)&&g.parts.some(x=>x[0]===me)&&(olView==='lobby'||olView==='rematch'||olView==='champ'))startOnlineRace(g)}return}
  if((state==='count'||state==='race'||state==='runup'||state==='done')&&player&&now-olLastSend>70){olLastSend=now;const patch={};
   if(state!=='done'){patch.s=+player.s.toFixed(1);patch.d=+player.d.toFixed(1);patch.v=Math.round(player.v);patch.f=player.fall>0?1:0;if(ITEMS_ON)patch.x=p2Bits(player);if(spec().battle){patch.hp=Math.ceil(player.hp??100);patch.ko=player.alive?0:1}}
   if(racers.some(r=>r.bot)&&iAmHost()){patch.b=racers.filter(r=>r.bot).map(r=>[+r.s.toFixed(1),+r.d.toFixed(1),Math.round(r.v),r.fall>0?1:0,r.finished&&r.finishTime?+r.finishTime.toFixed(2):0,ITEMS_ON?p2Bits(r):0,spec().battle?Math.ceil(r.hp??100):0]);patch.eo=olElims.length?olElims:null}
@@ -5033,9 +5033,10 @@ setInterval(()=>{if(!online||!olRoom||state!=='done')return;const ag=$('again'),
  if(ch.textContent.indexOf('KELUAR')<0)ch.textContent='KELUAR'},250);
 
 /* ===== VERSI GAME + FRAME PEMBERITAHUAN DI HALAMAN UTAMA ===== */
-const GAME_VER='1.48';
+const GAME_VER='1.49';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-14',i:'🏆',t:'Kejuaraan online',b:'Kotak 300/500/1000/Elim diganti dua kejuaraan. Kejuaraan Pendek: 300 M, 500 M, Team Sprint. Kejuaraan Panjang: 1.000 M, Elimination, Relay. Poin tiap nomor, klasemen sementara, lalu podium di akhir.'},
  {d:'2026-12-14',i:'🛼',t:'Sepatu baru gaya Rollie Charm',b:'Semua pemain kini memakai sepatu speed skate rendah ala Rollie Charm dengan paduan warna: ujung, tumit, dan strap memakai warna aksen, frame hitam, roda putih.'},
  {d:'2026-12-14',i:'🏟️',t:'Lapangan online & kotak lomba',b:'MAIN ONLINE kini membawamu ke tengah lapangan bersama pemain lain. Masuk ke kotak lomba untuk ikut main; yang pertama masuk jadi host dan bisa memulai. Ketik pesan untuk balon chat di atas kepala, dan tonton pertandingan yang sedang berjalan di trek.'},
  {d:'2026-12-14',i:'🔐',t:'Masuk dengan akun Google',b:'Sekarang bisa masuk dengan Google di aplikasi Android dan fakecuan.github.io/web/racer. Pemain lama: tekan Masuk dengan Google, pilih SAYA PEMAIN LAMA, isi nama & password sekali saja. Rekor, teman, dan chat tetap ada.'},
@@ -5316,6 +5317,131 @@ async function gProfileBox(note){
 /* ===== LAPANGAN ONLINE: pemain berkumpul di tengah lapangan, kotak lomba, balon chat ===== */
 const HUB_CD=5000;
 const HUB={cd:null,cdSeen:new Map(),on:false,x:0,z:0,h:-Math.PI/2,v:0,ph:0,pad:'',padT:0,lastPad:'',joy:null,keys:{},sentAt:0,sent:'',models:new Map(),view:new Map(),bub:new Map(),seenB:new Map(),followed:'',startSent:null,g:null,padM:[]};
+
+/* ===== KEJUARAAN ONLINE: Pendek (300, 500, Team Sprint) & Panjang (1.000, Elimination, Relay) ===== */
+const CHAMP_EV={cjp:['300','500','ts'],cjl:['1000','elim','relay']};
+const CHAMP_PTS=[10,8,6,5,4,3,2,1];
+const isChampRc=rc=>!!CHAMP_EV[rc];
+OL_MAX.cjp=4;OL_MAX.cjl=6;OL_LBL.cjp='KEJUARAAN PENDEK';OL_LBL.cjl='KEJUARAAN PANJANG';
+raceSpecs.cjp=Object.assign({},raceSpecs['300'],{label:'KEJUARAAN PENDEK'});
+raceSpecs.cjl=Object.assign({},raceSpecs['1000'],{label:'KEJUARAAN PANJANG'});
+const CH={active:false,k:'',ev:[],idx:0,tot:{},wins:{},lastRank:{},last:{},seq:0,stage:'',running:false,nextAt:0,seenSeq:-1,seenAt:0,view:'',evStart:0};
+const champLbl=rc=>rc==='ts'?'TEAM SPRINT':rc==='relay'?'RELAY':rc==='elim'?'ELIMINATION':(OL_LBL[rc]||rc);
+
+(()=>{const st=document.createElement('style');st.textContent=`
+#app.champ-on #again,#app.champ-on #rmLobbyW,#app.champ-on #rmAgainW{display:none!important}
+.chTbl{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.chTbl td,.chTbl th{padding:6px 5px;border-bottom:1px solid rgba(150,205,255,.25);text-align:left}
+.chTbl th{font-size:10px;letter-spacing:.6px;color:#cfe2ff;font-weight:900}
+.chTbl td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:900}
+.chTbl tr.me td{background:rgba(255,210,63,.18)}
+.chPlus{color:#7dffb0;font-weight:900}
+.chSteps{display:flex;gap:6px;margin:6px 0 2px}
+.chSteps span{flex:1;text-align:center;font:italic 900 11px/1.2 "Exo 2",system-ui;padding:6px 2px;border-radius:10px;background:rgba(255,255,255,.1);border:1px solid rgba(150,205,255,.3)}
+.chSteps span.done{background:linear-gradient(180deg,#2fd17f,#0f8a4e)}
+.chSteps span.now{background:linear-gradient(180deg,#ff4a3d,#c8141c)}
+.chCd{margin-top:10px;text-align:center;font:italic 900 20px "Exo 2",system-ui;color:#ffe36b}
+.chPod{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:14px 0 6px;height:190px}
+.chPod .col{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.chPod .nm{font:italic 900 14px/1.1 "Exo 2",system-ui;text-align:center;overflow-wrap:anywhere}
+.chPod .pt{font-size:11px;color:#cfe2ff;font-weight:800}
+.chPod .blk{width:100%;border-radius:10px 10px 4px 4px;display:flex;align-items:flex-start;justify-content:center;padding-top:6px;font:italic 900 30px "Exo 2",system-ui;color:#fff;text-shadow:0 2px 0 #0006;box-shadow:inset 0 2px 0 #ffffff66,0 4px 12px #0005;animation:chUp .7s cubic-bezier(.2,1.4,.4,1) both}
+.chPod .g{height:120px;background:linear-gradient(180deg,#ffe680,#d99a00)}
+.chPod .s{height:86px;background:linear-gradient(180deg,#ffffff,#9aa7b5);color:#3b4656}
+.chPod .b{height:62px;background:linear-gradient(180deg,#ffd0a0,#a8622b)}
+.chPod .crown{font-size:26px;animation:chPop .8s .4s both}
+@keyframes chUp{0%{transform:scaleY(0);transform-origin:bottom}100%{transform:scaleY(1)}}
+@keyframes chPop{0%{opacity:0;transform:scale(.2)}100%{opacity:1;transform:scale(1)}}
+`;document.head.appendChild(st)})();
+
+/* ---------- daftar kotak & pilihan room: 300/500/1000/elim diganti kejuaraan ---------- */
+for(const k of ['300','500','1000','elim']){const i=OL_FORMATS.indexOf(k);if(i>=0)OL_FORMATS.splice(i,1)}
+OL_FORMATS.unshift('cjp','cjl');
+
+/* ---------- host: menjalankan kejuaraan ---------- */
+function champSorted(){return Object.keys(CH.tot).sort((a,b)=>CH.tot[b]-CH.tot[a]||(CH.wins[b]||0)-(CH.wins[a]||0)||(CH.lastRank[a]||99)-(CH.lastRank[b]||99))}
+function champPublish(){if(!olRoom)return;const ord=champSorted();
+ const ch={k:CH.k,seq:CH.seq,i:CH.idx,ev:CH.ev,stage:CH.stage,tot:ord.map(n=>[n,CH.tot[n],CH.wins[n]||0,CH.last[n]??null,CH.lastNote&&CH.lastNote[n]||'']),nx:CH.stage==='stand'?Math.max(0,CH.nextAt-Date.now()):0};
+ try{olRoom.presence({ch})}catch(e){}}
+function champStartEvent(){
+ const rc=CH.ev[CH.idx],team=rc==='ts'||rc==='relay',meta=olMeta,_v=olViewers;
+ CH.stage='run';CH.running=true;CH.evStart=Date.now();CH.seq++;champPublish();
+ olMeta=Object.assign({},meta,{rc,fill:true});
+ if(team){const rank=champSorted();olViewers=function(){const ps=_v.apply(this,arguments);const pos=p=>{const i=rank.indexOf(olNameOf(p));return i<0?99:i};
+   const s=ps.slice().sort((a,b)=>pos(a)-pos(b)),A=[],B=[];s.forEach((p,i)=>{const r=Math.floor(i/2),first=(r%2===0)?A:B,second=(r%2===0)?B:A;(i%2===0?first:second).push(p)});
+   const out=[];for(let i=0;i<Math.max(A.length,B.length);i++){if(A[i])out.push(A[i]);if(B[i])out.push(B[i])}return out}}
+ try{_champHostStart(true)}finally{olMeta=meta;olViewers=_v}}
+function champAward(list){ // list: [{name, pts, rank, note}]
+ CH.last={};CH.lastNote={};
+ for(const e of list){CH.tot[e.name]=(CH.tot[e.name]||0)+e.pts;CH.last[e.name]=e.pts;CH.lastNote[e.name]=e.note||'';if(e.rank===1)CH.wins[e.name]=(CH.wins[e.name]||0)+1;CH.lastRank[e.name]=e.rank}
+ for(const n of Object.keys(CH.tot))if(!(n in CH.last)){CH.last[n]=0;CH.lastRank[n]=99}
+ CH.running=false;CH.seq++;
+ if(CH.idx>=CH.ev.length-1){CH.stage='podium';CH.nextAt=0}else{CH.stage='stand';CH.nextAt=Date.now()+10000}
+ champPublish()}
+function champCommitIndividual(){const rc=CH.ev[CH.idx],rk=ranking().filter(r=>!r.bot),elim=rc==='elim';
+ const list=rk.map((r,i)=>{const ok=elim||r.finished;return{name:r.name,rank:i+1,pts:ok?(CHAMP_PTS[i]||0):0,note:ok?'#'+(i+1):'DNF'}});
+ for(const n of Object.keys(CH.tot))if(!list.some(e=>e.name===n))list.push({name:n,rank:99,pts:0,note:'keluar'});
+ champAward(list)}
+function champCommitTeam(){const k=tsK(),sp=spec(),prog=T=>{if(T.finT!=null)return 1e9-T.finT;const r=tsAct(T);return tsM(r)};
+ let win;if(TM.dq)win=TM.teams.find(T=>T.id!==TM.dq.team);else{const [A,B]=TM.teams;win=prog(A)>=prog(B)?A:B}
+ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,list=[];
+ for(const T of TM.teams){const dq=TM.dq&&TM.dq.team===T.id,w=T===win,q=avg(T.q),bonus=dq?0:q>=.9?2:q>=.65?1:0,base=dq?0:w?10:6;
+  for(const r of T.order)if(!r.bot)list.push({name:r.name,rank:w?1:2,pts:base+bonus,note:(dq?'DQ':w?'MENANG':'KALAH')+(bonus?' +'+bonus+' dorongan':'')})}
+ for(const n of Object.keys(CH.tot))if(!list.some(e=>e.name===n))list.push({name:n,rank:99,pts:0,note:'keluar'});
+ champAward(list)}
+function champHostTick(){
+ if(!CH.active||!online||!olRoom||!iAmHost())return;
+ const rc=CH.ev[CH.idx],team=rc==='ts'||rc==='relay';
+ if(CH.stage==='run'&&CH.running&&Date.now()-CH.evStart>4000){
+  if(team){if(TM.ended)champCommitTeam()}
+  else if(state==='done'||state==='race'){const rk=ranking(),hum=rk.filter(r=>!r.bot),done=hum.every(r=>r.finished||!r.alive);
+   if(state==='done'&&(done||Date.now()-olFinAt>60000))champCommitIndividual()}}
+ else if(CH.stage==='stand'&&Date.now()>=CH.nextAt){CH.idx++;champStartEvent()}}
+
+/* host memulai: kalau room kejuaraan, mulai nomor pertama */
+const _champHostStart=hostStart;
+hostStart=function(force){
+ if(olMeta&&isChampRc(olMeta.rc)&&iAmHost()){
+  if(!CH.active||CH.stage==='podium'||CH.k!==olMeta.rc){Object.assign(CH,{active:true,k:olMeta.rc,ev:CHAMP_EV[olMeta.rc].slice(),idx:0,tot:{},wins:{},lastRank:{},last:{},lastNote:{},stage:'',running:false})
+   for(const p of olViewers()){if(p.sameTab||(p.presence.rd===true&&p.presence.ph==='lobby')){CH.tot[olNameOf(p)]=0}}}
+  if(!force){const wait=olViewers().filter(p=>!p.sameTab&&p.presence.ph==='lobby'&&p.presence.rd!==true);if(wait.length){showReadyPrompt(wait.map(olNameOf),()=>hostStart(true));return}}
+  champStartEvent();return}
+ return _champHostStart.apply(this,arguments)};
+
+/* ---------- semua pemain: tampilan klasemen & podium dari data host ---------- */
+function champHostCh(){if(!online||!olRoom)return null;const h=olHostP(olViewers());const ch=h&&h.presence&&h.presence.ch;return ch&&CHAMP_EV[ch.k]?ch:null}
+function champRender(ch){
+ const mp=olViewers().find(p=>p.sameTab),me=mp?olNameOf(mp):'',rows=ch.tot||[],done=ch.stage==='podium',evi=ch.i;
+ const steps=`<div class="chSteps">${ch.ev.map((e,i)=>`<span class="${i<evi||(i===evi&&ch.stage!=='run')?'done':i===evi?'now':''}">${i+1}. ${escapeHTML(champLbl(e))}</span>`).join('')}</div>`;
+ const tbl=`<table class="chTbl"><tr><th>#</th><th>PEMAIN</th><th>${done?'':'NOMOR INI'}</th><th style="text-align:right">TOTAL</th></tr>`+rows.map((r,i)=>`<tr class="${r[0]===me?'me':''}"><td><b>${i+1}</b></td><td>${escapeHTML(r[0])}${r[0]===me?' (kamu)':''}</td><td>${done?'':`<span class="chPlus">+${r[3]??0}</span> <span class="mini">${escapeHTML(r[4]||'')}</span>`}</td><td class="n">${r[1]}</td></tr>`).join('')+'</table>';
+ let body;
+ if(done){const p=[rows[1],rows[0],rows[2]],cls=['s','g','b'],num=[2,1,3];
+  body=`<h1>🏆 PODIUM ${escapeHTML(OL_LBL[ch.k])}</h1><div class="chPod">${p.map((r,i)=>r?`<div class="col">${num[i]===1?'<div class="crown">👑</div>':''}<div class="nm">${escapeHTML(r[0])}</div><div class="pt">${r[1]} poin</div><div class="blk ${cls[i]}">${num[i]}</div></div>`:'<div class="col"></div>').join('')}</div>
+  ${tbl}<button class="primary" id="chBack">KEMBALI</button>`}
+ else body=`<h1>📊 KLASEMEN SEMENTARA</h1><p>${escapeHTML(OL_LBL[ch.k])} • setelah ${escapeHTML(champLbl(ch.ev[evi]))} (${evi+1}/${ch.ev.length})</p>${steps}${tbl}<div class="chCd" id="chCd"></div><button class="secondary" id="chQuit">KELUAR KEJUARAAN</button>`;
+ olDialog(body,true);
+ const b=$('chBack');if(b)b.onclick=()=>{audioReady();champLeave()};
+ const q=$('chQuit');if(q)q.onclick=()=>confirmExit('Kamu akan keluar dari kejuaraan. Poinmu tetap tercatat di klasemen.',()=>{CH.view='';$('app').classList.remove('champ-on');roomListScreen()});
+ if(done){sfx('finish');const c=document.createElement('div');c.className='finConf';c.innerHTML=Array.from({length:40},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#ffd23f','#ff4a3d','#3fb2ff','#2fd17f','#fff'][i%5]};animation-duration:${2.5+Math.random()*2.5}s;animation-delay:${Math.random()*2}s"></i>`).join('');c.style.pointerEvents='none';$('overlay').appendChild(c);setTimeout(()=>c.remove(),9000)}}
+function champLeave(){const host=iAmHost();CH.view='';$('app').classList.remove('champ-on');document.querySelectorAll('#overlay .finConf').forEach(e=>e.remove());
+ if(host){Object.assign(CH,{active:false,stage:'',running:false});try{olRoom&&olRoom.presence({ch:null})}catch(e){}}
+ state='done';backToLobby()}
+function champTick(){
+ const ch=champHostCh(),app=$('app');
+ if(!ch){if(CH.view){CH.view='';if(app)app.classList.remove('champ-on')}return}
+ if(app)app.classList.toggle('champ-on',ch.stage!=='podium'||CH.view==='podium');
+ if(ch.stage==='run'){CH.view='run';return}
+ if(ch.seq!==CH.seenSeq){CH.seenSeq=ch.seq;CH.seenAt=Date.now();
+  if(!CH.view||CH.view==='run'){ // pindah dari layar finish ke klasemen
+   if(olRes){clearInterval(olRes);olRes=null}
+   state='lobby';olView='champ';steer=0;CH.view=ch.stage;$('overlay').style.display='flex';
+   try{olRoom.presence({ph:'lobby',rd:true,rm:null,fn:null,s:null,d:null,v:null,f:null,tg:null,cr:null})}catch(e){}
+   champRender(ch)}
+  else{CH.view=ch.stage;champRender(ch)}}
+ const cd=$('chCd');if(cd&&ch.stage==='stand'){const left=Math.max(0,Math.ceil(((+ch.nx||0)-(Date.now()-CH.seenAt))/1000));cd.textContent=`⏱ ${champLbl(ch.ev[ch.i+1]||'')} dimulai dalam ${left}`}}
+setInterval(()=>{try{champHostTick();champTick()}catch(e){console.warn('champ',e)}},300);
+/* kalau sedang di layar klasemen, aba-aba nomor berikutnya diterima */
+
 const HUB_PADS=(()=>{const f=OL_FORMATS.slice(0,10),cols=5,out=[];
  f.forEach((k,i)=>{const r=Math.floor(i/cols),c=i%cols;out.push({id:k,x:(c-(cols-1)/2)*96,z:r?78:-78,w:70,d:58,
   lbl:(OL_LBL[k]||(raceSpecs[k]&&raceSpecs[k].label)||k).replace('ELIMINATION 2,5 KM','ELIMINATION'),mx:OL_MAX[k]||8,
