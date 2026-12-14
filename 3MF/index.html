@@ -319,7 +319,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.6.2';
+const APP_VERSION = '1.7.0';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -461,6 +461,8 @@ const dl1 = new THREE.DirectionalLight(0xffffff, 1.6); dl1.position.set(150, -20
 const dl2 = new THREE.DirectionalLight(0xffffff, 0.6); dl2.position.set(-200, 200, 150); scene.add(dl2);
 const plateG = new THREE.Group(); scene.add(plateG);
 const root = new THREE.Group(); scene.add(root);
+// objek di plate lain (plate yang tidak aktif), digambar di sebelah plate aktif
+const ghostG = new THREE.Group(); scene.add(ghostG);
 const selBox = new THREE.Box3Helper(new THREE.Box3(), 0x0bd35a); selBox.visible = false; scene.add(selBox);
 // lingkaran putar (tab Putar): seret objek terpilih ke kiri/kanan untuk memutar
 const rotRing = (() => { const pts = []; for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2; pts.push(Math.cos(a), Math.sin(a), 0); }
@@ -469,23 +471,42 @@ const rotRing = (() => { const pts = []; for (let i = 0; i <= 120; i++) { const 
   const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x0bd35a, transparent: true, opacity: .85, depthTest: false })); ln.renderOrder = 6; ln.visible = false; return ln; })();
 scene.add(rotRing);
 
+// semua plate digambar bersebelahan (sumbu X). Plate aktif selalu di titik 0; plate lain digeser sejauh platePitch().
+// Plate yang tidak aktif tampil setengah transparan, objek di atasnya tetap terlihat.
+const plateGap = () => Math.max(20, Math.round(state.plate * 0.12));
+const platePitch = () => state.plate + plateGap();
+const plateOff = i => (i - curPlate) * platePitch();
+function plateLabelTex(txt, on) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.font = '600 34px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = on ? '#0bd35a' : '#9aa3ad'; x.fillText(txt, 128, 34);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+}
 function buildPlate() {
-  plateG.clear(); const S = state.plate;
-  const pm = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .9 }));
-  pm.position.set(S/2, S/2, -0.05); plateG.add(pm);
-  const pts = []; for (let i = 0; i <= S; i += 10) pts.push(i,0,0, i,S,0, 0,i,0, S,i,0);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  plateG.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x50565e })));
-  const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, S,0,0, S,0,0, S,S,0, S,S,0, 0,S,0, 0,S,0, 0,0,0], 3));
-  plateG.add(new THREE.LineSegments(b, new THREE.LineBasicMaterial({ color: 0x00ae42 })));
-  const ax = new THREE.BufferGeometry(); ax.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0.1, 25,0,0.1, 0,0,0.1, 0,25,0.1], 3));
-  ax.setAttribute('color', new THREE.Float32BufferAttribute([1,.35,.35, 1,.35,.35, .3,.85,.4, .3,.85,.4], 3));
-  plateG.add(new THREE.LineSegments(ax, new THREE.LineBasicMaterial({ vertexColors: true })));
+  plateG.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } });
+  plateG.clear(); const S = state.plate, n = plateCount();
+  for (let i = 0; i < n; i++) {
+    const on = i === curPlate, ox = plateOff(i), op = on ? 1 : .5;
+    const g0 = new THREE.Group(); g0.position.x = ox; g0.userData.plate = i;
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .9, transparent: !on, opacity: op, depthWrite: on }));
+    pm.position.set(S/2, S/2, -0.05); pm.userData = { plateMesh: true, plate: i }; g0.add(pm);
+    const pts = []; for (let k = 0; k <= S; k += 10) pts.push(k,0,0, k,S,0, 0,k,0, S,k,0);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    g0.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x50565e, transparent: !on, opacity: op })));
+    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, S,0,0, S,0,0, S,S,0, S,S,0, 0,S,0, 0,S,0, 0,0,0], 3));
+    g0.add(new THREE.LineSegments(b, new THREE.LineBasicMaterial({ color: on ? 0x00ae42 : 0x6b737c, transparent: !on, opacity: op })));
+    if (on) { const ax = new THREE.BufferGeometry(); ax.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0.1, 25,0,0.1, 0,0,0.1, 0,25,0.1], 3));
+      ax.setAttribute('color', new THREE.Float32BufferAttribute([1,.35,.35, 1,.35,.35, .3,.85,.4, .3,.85,.4], 3));
+      g0.add(new THREE.LineSegments(ax, new THREE.LineBasicMaterial({ vertexColors: true }))); }
+    if (n > 1) { const lw = Math.min(60, S * 0.3), lh = lw / 4;
+      const lb = new THREE.Mesh(new THREE.PlaneGeometry(lw, lh), new THREE.MeshBasicMaterial({ map: plateLabelTex('Plate ' + (i + 1), on), transparent: true, depthWrite: false }));
+      lb.position.set(S / 2, -lh * 0.9, 0); lb.userData = { plateMesh: true, plate: i }; g0.add(lb); }
+    plateG.add(g0);
+  }
 }
 function camView(kind) {
   const S = state.plate; let c = V(S/2, S/2, 0), r = S * 0.75;
-  if (kind === 'fit' && state.objects.length) {
-    const b = new THREE.Box3(); state.objects.forEach(o => b.union(worldBox(o)));
+  if (kind === 'fit' && visObjs().length) {
+    const b = new THREE.Box3(); (visObjs().length ? visObjs() : state.objects).forEach(o => b.union(worldBox(o)));
     b.getCenter(c); r = Math.max(25, b.getSize(V()).length() * 0.75);
   }
   controls.target.copy(c);
@@ -693,6 +714,7 @@ function rebuild() {
   root.children.forEach(g => g.children.forEach(m => m.material.dispose()));
   root.clear();
   for (const o of state.objects) { if (o.plate == null) o.plate = curPlate; }
+  buildPlate(); buildGhosts();
   sel = sel.filter(s => { const o = getObj(s.oid); return !o || onPlate(o); });
   for (const o of visObjs()) {
     const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(tM(o)); g.userData.oid = o.id;
@@ -708,6 +730,42 @@ function rebuild() {
   scene.updateMatrixWorld(true);
   updateSelBox();
   if (typeof updateFaceMesh === 'function') try { updateFaceMesh(); } catch (e) {}
+}
+function buildGhosts() {
+  ghostG.children.forEach(g => g.children.forEach(m => m.material.dispose())); ghostG.clear();
+  for (const o of state.objects) { if (onPlate(o)) continue;
+    const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.makeTranslation(plateOff(o.plate || 0), 0, 0).multiply(tM(o)); g.userData = { oid: o.id, plate: o.plate || 0 };
+    for (const p of o.parts) { if (p.subtype !== 'normal_part') continue;
+      const m = new THREE.Mesh(cutGeomFor(o, p) || geomFor(p.data), matFor(p, false)); m.matrixAutoUpdate = false; m.matrix.copy(tM(p)); m.userData = { oid: o.id, pid: p.id, ghost: true, plate: o.plate || 0 }; g.add(m); }
+    ghostG.add(g);
+  }
+}
+// ketukan/seretan di plate lain: objek di plate lain, atau area kosong plate lain
+function ghostAt(ev) {
+  rayAt(ev); scene.updateMatrixWorld(); const prev = ray.firstHitOnly; ray.firstHitOnly = false;
+  const hr = ray.intersectObjects(root.children, true)[0], hg = ray.intersectObjects(ghostG.children, true)[0];
+  let res = null;
+  if (hg && (!hr || hg.distance < hr.distance)) res = { plate: hg.object.userData.plate, oid: hg.object.userData.oid };
+  else if (!hr && !hg) { const hp = ray.intersectObjects(plateG.children, true).find(h => h.object.userData.plateMesh); if (hp && hp.object.userData.plate !== curPlate) res = { plate: hp.object.userData.plate }; }
+  ray.firstHitOnly = prev; return res;
+}
+// pindah plate aktif tanpa menggeser pandangan (kamera ikut bergeser bersama gambar plate)
+function goPlate(i, keepView) {
+  if (i === curPlate || i < 0 || i >= plateCount()) return;
+  if (keepView) { const dx = plateOff(i); camera.position.x -= dx; controls.target.x -= dx; controls.update(); camera.updateMatrixWorld(); }
+  curPlate = i;
+}
+// selesai menyeret: objek yang ditaruh di atas plate lain pindah ke plate itu
+function rehomeDragged() {
+  const objs = [...new Set(tgts().filter(t => !t.part).map(t => t.obj))]; if (!objs.length) return false;
+  const S = state.plate, P = platePitch(), n = plateCount(); const went = [];
+  for (const o of objs) { const b = worldBox(o); const cx = (b.min.x + b.max.x) / 2; const k = Math.round((cx - S / 2) / P); const t = curPlate + k;
+    if (k && t >= 0 && t < n && cx >= plateOff(t) - plateGap() / 2 && cx <= plateOff(t) + S + plateGap() / 2) { o.plate = t; o.pos.x -= k * P; went.push(t); } }
+  if (!went.length) return false;
+  const t = went[0];
+  if (went.length === objs.length && went.every(x => x === t)) { goPlate(t, true); sel = objs.map(o => ({ oid: o.id, pid: null })); }
+  else sel = sel.filter(s => { const o = getObj(s.oid); return o && onPlate(o); });
+  refresh(true); toast(went.length > 1 ? `${went.length} objek dipindah ke plate lain` : `Dipindah ke plate ${t + 1}`); return true;
 }
 function syncMatrices() {
   for (const g of root.children) { const o = getObj(g.userData.oid); if (!o) continue; g.matrix.copy(tM(o));
@@ -879,7 +937,8 @@ async function openFiles(files, add, handle) {
 function dropObj(o) { const b = worldBox(o); o.pos.z -= b.min.z; }
 function placeNew(o) {
   const b = worldBox(o); const S = state.plate; let cx = S / 2, cy = S / 2;
-  if (state.objects.length) { const all = new THREE.Box3(); state.objects.forEach(q => all.union(worldBox(q))); cx = all.max.x + 8 + (b.max.x - b.min.x) / 2; cy = (all.min.y + all.max.y) / 2; if (cx + (b.max.x - b.min.x) / 2 > S) { cx = S / 2; cy = Math.min(S - 10, all.max.y + 8 + (b.max.y - b.min.y) / 2); } }
+  const here = state.objects.filter(q => q !== o && (q.plate == null || q.plate === curPlate));
+  if (here.length) { const all = new THREE.Box3(); here.forEach(q => all.union(worldBox(q))); cx = all.max.x + 8 + (b.max.x - b.min.x) / 2; cy = (all.min.y + all.max.y) / 2; if (cx + (b.max.x - b.min.x) / 2 > S) { cx = S / 2; cy = Math.min(S - 10, all.max.y + 8 + (b.max.y - b.min.y) / 2); } }
   o.pos.x += cx - (b.min.x + b.max.x) / 2; o.pos.y += cy - (b.min.y + b.max.y) / 2; o.pos.z -= b.min.z;
 }
 function moveT(t, d) {
@@ -2029,8 +2088,8 @@ const onPlate = o => (o.plate || 0) === curPlate;
 const visObjs = () => state.objects.filter(onPlate);
 const plateCount = () => Math.max(curPlate + 1, ...state.objects.map(o => (o.plate || 0) + 1));
 function plateNums() { return [...new Set(state.objects.map(o => o.plate || 0))].sort((a, b) => a - b); }
-function setPlate(i) { curPlate = Math.max(0, Math.min(i, plateCount() - 1)); sel = []; refresh(true); camView('fit'); }
-function newPlate() { curPlate = plateCount(); sel = []; refresh(true); camView('fit'); toast(`Plate ${curPlate + 1} kosong — tambah objek di sini`); }
+function setPlate(i, keepView) { const t = Math.max(0, Math.min(i, plateCount() - 1)); if (keepView) goPlate(t, true); else curPlate = t; sel = []; refresh(true); if (!keepView) camView('fit'); }
+function newPlate() { curPlate = plateCount(); sel = []; refresh(true); camView('fit'); toast(`Plate ${curPlate + 1} kosong — tambah objek di sini, atau seret objek dari plate lain ke sini`); }
 $('#plPrev').onclick = () => setPlate(curPlate - 1);
 $('#plNext').onclick = () => setPlate(curPlate + 1);
 $('#plAdd').onclick = newPlate;
@@ -2089,6 +2148,8 @@ cvs.addEventListener('pointerdown', ev => {
     if (!tap || pointers.size !== 1 || (drag && drag.moved) || (xd && xd.moved)) return; const t0 = tap; tap = null;
     if (drag) endDrag(); if (xd) endXd(); cancelBox(); openCtx(t0.ev); }, 550);
   if (pickMode) return;
+  if (!(tool === 'join' && jnDraw) && !ev.shiftKey) { const gh = ghostAt(ev); // objek di plate lain: plate itu jadi aktif dan objeknya terpilih (bisa langsung diseret)
+    if (gh && gh.oid != null) { goPlate(gh.plate, true); sel = [{ oid: gh.oid, pid: null }]; selMode = 'object'; multi = false; refresh(true); if (tap) tap.ghost = true; } }
   if (ev.pointerType === 'mouse' && ev.shiftKey && tool !== 'vector' && !(tool === 'join' && jnDraw)) { // Shift+seret = kotak pilih, Shift+klik = tambah pilihan
     tap = null; boxSel = { x0: ev.clientX, y0: ev.clientY, x1: ev.clientX, y1: ev.clientY, id: ev.pointerId, add: true, ev0: { clientX: ev.clientX, clientY: ev.clientY } };
     controls.enabled = false; cvs.setPointerCapture(ev.pointerId); ev.stopImmediatePropagation(); return; }
@@ -2142,7 +2203,7 @@ cvs.addEventListener('pointermove', ev => {
   const d = p.clone().sub(drag.last); if (!drag.moved) { if (d.length() < 0.05) return; push(); drag.moved = true; }
   drag.last.copy(p); moveAll(V(d.x, d.y, 0), true);
 });
-function endDrag() { if (!drag) return; const m = drag.moved; drag = null; controls.enabled = true; if (m) { tap = null; refresh(false); } }
+function endDrag() { if (!drag) return; const m = drag.moved; drag = null; controls.enabled = true; if (m) { tap = null; if (!rehomeDragged()) refresh(false); } }
 cvs.addEventListener('pointerup', ev => {
   pointers.delete(ev.pointerId); clearTimeout(lpTimer);
   if (ev.pointerType === 'mouse' && ev.button === 2) { const r = rc; rc = null; if (r && Math.hypot(ev.clientX - r.x, ev.clientY - r.y) < 6) openCtx(ev); return; }
@@ -2151,14 +2212,15 @@ cvs.addEventListener('pointerup', ev => {
   if (boxSel && ev.pointerId === boxSel.id) { finishBox(); return; }
   const wasDrag = drag && drag.moved; if (drag && ev.pointerId === drag.id) endDrag();
   if (wasDrag || !tap) return;
-  const dx = ev.clientX - tap.x, dy = ev.clientY - tap.y; const quick = performance.now() - tap.t < 500; tap = null;
+  const dx = ev.clientX - tap.x, dy = ev.clientY - tap.y; const quick = performance.now() - tap.t < 500; const wasGhost = tap.ghost; tap = null;
+  if (wasGhost) return;
   if (Math.hypot(dx, dy) > 8 || !quick) return;
   if (pickMode === 'lay') { const h = hitAt(ev); if (h) layFace(h); return; }
   if (pickMode === 'tsurf') { const et4 = editingText(); const h = hitAt(ev, u => et4 && u.pid === et4.part.id); if (et4 && h && h.face && h.object.userData.oid === et4.obj.id) { liveText({ mode: 'surf', surf: frameFromHit(et4.obj, h) }); setPick(null); toast('Tulisan dipindah ke titik itu'); } else toast('Ketuk permukaan objek yang sama'); return; }
   if (pickMode === 'face') { const h = hitAt(ev); if (h && h.object.userData.solid) pickFace(h); else toast('Ketuk sisi part yang solid'); return; }
   if (pickMode === 'stick') { const t = prim(); const h = hitAt(ev, u => t && u.pid === t.part?.id); if (h && h.face) stickToHit(h); return; }
   const h = hitAt(ev); const add = addKey(ev);
-  if (!h) { if (!add) clearSel(); return; }
+  if (!h) { const gp = ghostAt(ev); if (gp) { setPlate(gp.plate, true); toast(`Plate ${gp.plate + 1} aktif`); return; } if (!add) clearSel(); return; }
   const { oid, pid } = h.object.userData;
   (add ? addSel : toggleSel)({ oid, pid: selMode === 'part' ? pid : null });
 });
