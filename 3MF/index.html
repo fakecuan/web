@@ -254,6 +254,7 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
 .stepper .btn{width:64px;font-size:22px;min-height:56px}
 .stepper .fld{flex:1}
 .stepper .fld input{text-align:center;font-size:22px;font-weight:700;padding:10px 0}
+#mbox .ochoice{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}#mbox .ochoice .btn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 14px;min-height:56px;width:100%}#mbox .ochoice .btn span{font-size:12px;font-weight:400;opacity:.8}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
@@ -319,7 +320,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -1447,7 +1448,7 @@ async function gdPick() {
     if (!r.ok) throw new Error('Drive ' + r.status);
     const f = new File([await r.blob()], doc.name);
     busy(false);
-    await openFiles([f], false, { kind: 'gdrive', id: doc.id, name: doc.name });
+    openChoice([f], { kind: 'gdrive', id: doc.id, name: doc.name });
   } catch (e) {
     busy(false); console.error(e);
     modal(`<h3>Tidak bisa membuka dari Google Drive</h3><p>Alasan: <code style="color:#ff8a8a">${esc(e && e.message || String(e))}</code><br><br>Coba lagi, atau pilih <b>Perangkat ini</b>.</p><div class="acts"><button class="btn pri" data-close>Tutup</button></div>`);
@@ -1455,6 +1456,17 @@ async function gdPick() {
 }
 if (GD_OK && !IS_APK) gdInit().catch(() => {});
 
+// buka file: kalau proyek sudah berisi objek, tanya mau jadi proyek baru atau ditambahkan ke proyek ini
+function openChoice(files, handle) {
+  if (!files || !files.length) return;
+  const n = state.objects.length;
+  if (!n) return openFiles(files, false, handle);
+  const nm = files.length === 1 ? '<b>' + esc(files[0].name) + '</b>' : '<b>' + files.length + ' file</b>';
+  modal(`<h3>Buka ${nm}</h3><p>Proyek ini sudah berisi ${n} objek. Pilih cara membukanya.</p><div class="ochoice"><button class="btn" id="ocNew"><b>Proyek baru</b><span>Tutup proyek sekarang, buka file ini saja</span></button><button class="btn pri" id="ocAdd"><b>Tambah ke proyek ini</b><span>Objek dari file ini ditaruh di plate bersama objek yang ada</span></button></div><div class="acts"><button class="btn" data-close>Batal</button></div>`);
+  $('#ocNew').onclick = () => { closeModal(); openFiles(files, false, handle); };
+  $('#ocAdd').onclick = () => { closeModal(); openFiles(files, true); };
+  if (LAY === 'pc') setTimeout(() => $('#ocAdd')?.focus(), 30);
+}
 // tombol buka: pilih sumber file
 async function pickOpenFile() {
   if (APK2 && APK.pickOpen) { APK.pickOpen(); return; }
@@ -1467,7 +1479,7 @@ async function localOpen() {
   if (!FSA) { $('#fileIn').click(); return; }
   try {
     const [h] = await showOpenFilePicker({ types: FTYPES, excludeAcceptAllOption: false });
-    const f = await h.getFile(); openFiles([f], false, { kind: 'fs', handle: h, name: f.name });
+    const f = await h.getFile(); openChoice([f], { kind: 'fs', handle: h, name: f.name });
   } catch (e) {
     if (e && e.name === 'AbortError') return;
     console.warn('showOpenFilePicker', e);
@@ -1480,7 +1492,7 @@ async function apkOpenToken(o) {
   try { busy(true, 'Membuka ' + o.name + '…');
     const res = await fetch(location.origin + '/web/3MF/__3mf/f/' + o.token); if (!res.ok) throw new Error('tidak bisa dibaca');
     const f = new File([await res.blob()], o.name); busy(false);
-    await openFiles([f], false, o.writable === false || !APK2 ? null : { kind: 'apk', token: o.token, name: o.name });
+    openChoice([f], o.writable === false || !APK2 ? null : { kind: 'apk', token: o.token, name: o.name });
   } catch (e) { busy(false); toast('Gagal membuka file: ' + e.message); }
 }
 async function blobB64Chunks(blob, fn) {
@@ -3708,7 +3720,7 @@ document.addEventListener('keydown', e => {
 $('#bOpen').onclick = $('#bOpen2').onclick = pickOpenFile;
 $('#bLib').onclick = $('#bLib2').onclick = openLibrary;
 $('#bNewText').onclick = () => { tool = 'text'; collapsed = false; renderTabs(); renderPanel(); setTimeout(() => $('#tstr')?.focus(), 50); };
-$('#fileIn').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openFiles(f.slice(0, 1), false, null); };
+$('#fileIn').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openChoice(f.slice(0, 1), null); };
 $('#fileAdd').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openFiles(f, true); };
 $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bSave').onclick = () => save(false); $('#bSaveAs').onclick = () => save(true);
 $('#vHole').onclick = () => { showHoles = !showHoles; $('#vHole').classList.toggle('on', showHoles); rebuild(); schedHoles(); toast(showHoles ? 'Lubang ditampilkan langsung' : 'Lubang ditampilkan sebagai bentuk transparan'); };
@@ -3716,9 +3728,9 @@ $('#vFit').onclick = () => camView('fit'); $('#vTop').onclick = () => camView('t
 view.addEventListener('dragover', e => e.preventDefault());
 view.addEventListener('drop', async e => {
   e.preventDefault(); const f = [...e.dataTransfer.files]; if (!f.length) return;
-  const add = state.objects.length > 0; let h = null;
-  if (!add && FSA && f.length === 1) { const it = e.dataTransfer.items?.[0]; const hp = it && it.getAsFileSystemHandle ? it.getAsFileSystemHandle() : null; try { const fh = hp && await hp; if (fh && fh.kind === 'file') h = { kind: 'fs', handle: fh, name: fh.name }; } catch (_) {} }
-  openFiles(f, add, h);
+  let h = null;
+  if (FSA && f.length === 1) { const it = e.dataTransfer.items?.[0]; const hp = it && it.getAsFileSystemHandle ? it.getAsFileSystemHandle() : null; try { const fh = hp && await hp; if (fh && fh.kind === 'file') h = { kind: 'fs', handle: fh, name: fh.name }; } catch (_) {} }
+  openChoice(f, h);
 });
 
 buildPlate(); applyLayout(true); refresh(true); resize(); camView('iso');
