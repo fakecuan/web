@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        if (b != null) web.restoreState(b); else web.loadUrl(GameFiles.START);
+        if (b != null) web.restoreState(b); else GameFiles.migrateOld(this, () -> web.loadUrl(GameFiles.START));
         GameFiles.checkUpdate(this);
         pending = getIntent();
         cekUpdate();

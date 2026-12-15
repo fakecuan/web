@@ -10,7 +10,7 @@ RULES = [
     ('<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,600;0,800;1,700;1,800;1,900&display=swap" rel="stylesheet">', '<link href="fonts/exo2.css" rel="stylesheet">'),
     ('<link rel="preconnect" href="https://fonts.googleapis.com">', ''),
     ('<link rel=manifest href="manifest.webmanifest">', ''),
-    ('<head>', '<head><script>try{if(!localStorage.getItem("skate_session")&&window.DivaApp&&DivaApp.savedSession){var s=DivaApp.savedSession();if(s)localStorage.setItem("skate_session",s)}}catch(e){}</script>'),
+    ('<head>', '<head><script>try{if(window.DivaApp&&DivaApp.takeMigration){var m=DivaApp.takeMigration();if(m){m=JSON.parse(m);for(var k in m)if(localStorage.getItem(k)===null)localStorage.setItem(k,m[k])}}if(!localStorage.getItem("skate_session")&&window.DivaApp&&DivaApp.savedSession){var s=DivaApp.savedSession();if(s)localStorage.setItem("skate_session",s)}}catch(e){}</script>'),
 ]
 s = open(src, encoding='utf-8').read()
 for a, b in RULES:

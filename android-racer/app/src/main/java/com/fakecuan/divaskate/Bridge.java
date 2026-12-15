@@ -20,6 +20,13 @@ public class Bridge {
         Notif.show(c, key, title, body, kind, sender);
     }
     @JavascriptInterface public int version() { return 4; }
+    /** Data lama (localStorage alamat web lama) untuk dipindahkan sekali ke game tertanam. */
+    @JavascriptInterface public String takeMigration() {
+        android.content.SharedPreferences p = c.getSharedPreferences("migrasi", 0);
+        String d = p.getString("data", "");
+        if (!d.isEmpty()) p.edit().remove("data").putBoolean("imported", true).apply();
+        return d;
+    }
     /** Sesi akun yang tersimpan di aplikasi (untuk memulihkan login setelah game pindah ke aset tertanam). */
     @JavascriptInterface public String savedSession() {
         android.content.SharedPreferences p = Notif.prefs(c);

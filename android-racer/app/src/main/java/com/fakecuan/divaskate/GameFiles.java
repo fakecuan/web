@@ -35,8 +35,39 @@ public class GameFiles {
         {"<link href=\"https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,600;0,800;1,700;1,800;1,900&display=swap\" rel=\"stylesheet\">", "<link href=\"fonts/exo2.css\" rel=\"stylesheet\">"},
         {"<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">", ""},
         {"<link rel=manifest href=\"manifest.webmanifest\">", ""},
-        {"<head>", "<head><script>try{if(!localStorage.getItem(\"skate_session\")&&window.DivaApp&&DivaApp.savedSession){var s=DivaApp.savedSession();if(s)localStorage.setItem(\"skate_session\",s)}}catch(e){}</script>"},
+        {"<head>", "<head><script>try{if(window.DivaApp&&DivaApp.takeMigration){var m=DivaApp.takeMigration();if(m){m=JSON.parse(m);for(var k in m)if(localStorage.getItem(k)===null)localStorage.setItem(k,m[k])}}if(!localStorage.getItem(\"skate_session\")&&window.DivaApp&&DivaApp.savedSession){var s=DivaApp.savedSession();if(s)localStorage.setItem(\"skate_session\",s)}}catch(e){}</script>"},
     };
+
+    /**
+     * Sekali saja: ambil localStorage dari alamat lama (fakecuan.github.io, dipakai aplikasi versi lama)
+     * lewat WebView tersembunyi, lalu disimpan agar game tertanam bisa memakainya. Selesai -> callback.
+     */
+    static void migrateOld(final android.app.Activity a, final Runnable done) {
+        final android.content.SharedPreferences p = a.getSharedPreferences("migrasi", 0);
+        if (p.getBoolean("checked", false)) { done.run(); return; }
+        final android.webkit.WebView w = new android.webkit.WebView(a);
+        w.getSettings().setJavaScriptEnabled(true);
+        w.getSettings().setDomStorageEnabled(true);
+        final boolean[] fin = {false};
+        final Runnable finish = () -> { if (fin[0]) return; fin[0] = true; try { w.destroy(); } catch (Exception e) { } done.run(); };
+        w.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public void onPageFinished(android.webkit.WebView v, String url) {
+                v.evaluateJavascript("(function(){try{var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k)}return JSON.stringify(o)}catch(e){return ''}})()", res -> {
+                    try {
+                        String js = res == null ? "" : new org.json.JSONArray("[" + res + "]").getString(0);
+                        if (js.length() > 2) p.edit().putString("data", js).apply();
+                        p.edit().putBoolean("checked", true).apply();
+                    } catch (Exception e) { }
+                    finish.run();
+                });
+            }
+            @Override public void onReceivedError(android.webkit.WebView v, android.webkit.WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r.isForMainFrame()) finish.run(); // tanpa internet: coba lagi lain kali
+            }
+        });
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(finish, 6000);
+        w.loadUrl("https://fakecuan.github.io/web/racer/privacy.html");
+    }
 
     static File ota(Context c) { return new File(c.getFilesDir(), "game_ota/index.html"); }
 
