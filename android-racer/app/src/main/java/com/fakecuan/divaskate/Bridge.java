@@ -19,7 +19,14 @@ public class Bridge {
     @JavascriptInterface public void notify(String key, String title, String body, String kind, String sender) {
         Notif.show(c, key, title, body, kind, sender);
     }
-    @JavascriptInterface public int version() { return 3; }
+    @JavascriptInterface public int version() { return 4; }
+    /** Sesi akun yang tersimpan di aplikasi (untuk memulihkan login setelah game pindah ke aset tertanam). */
+    @JavascriptInterface public String savedSession() {
+        android.content.SharedPreferences p = Notif.prefs(c);
+        String n = p.getString("name", null), t = p.getString("token", null);
+        if (n == null || t == null) return "";
+        try { return new org.json.JSONObject().put("name", n).put("token", t).toString(); } catch (Exception e) { return ""; }
+    }
     /** Login Google bawaan Android (Credential Manager). Hasil dikirim ke window.__divaGoogleResult(token, err). */
     @JavascriptInterface public void googleSignIn(String webClientId) { act.googleSignIn(webClientId); }
 }
