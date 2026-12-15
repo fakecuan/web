@@ -1045,7 +1045,7 @@ if(r===player){
  else if(Math.abs(r.d)>=redLine){
    r.fall=1.65;r.v*=.12;r.d=Math.sign(r.d)*(redLine-6);r.crashCooldown=.55;
    steerValue=0;steer=0;updateSteerUI();
-   setToast('MENABRAK GARIS MERAH!','SKATER TERJATUH');sfx('red');
+   setToast('MENABRAK GARIS MERAH!','SKATER TERJATUH');sfx('red');fxCrash(3,r);
  }
 }else{const accelFactor=.58;const target=MAX_SPEED;botEnergyStep(r,dt);applyCentrifugal(r,dt);const ahead=racers.find(o=>o!==r&&o.alive&&!o.finished&&o.s>r.s&&o.s-r.s<48&&Math.abs(o.d-r.d)<10);
 let desired=r.d;
@@ -1078,7 +1078,7 @@ if(state==='race')for(let i=0;i<racers.length;i++)for(let j=i+1;j<racers.length;
   }
  }
 }
-if(collisionSound){sfx('crash');if(playerHit)setToast('TABRAKAN BERANTAI!','SKATER YANG TERKENA IKUT TERJATUH')}
+if(collisionSound){sfx('crash');if(playerHit){setToast('TABRAKAN BERANTAI!','SKATER YANG TERKENA IKUT TERJATUH');fxCrash(2,player)}}
 if(sp.elim&&state==='race'){
  if(online){if(iAmHost()){const al=racers.filter(r=>r.alive&&!r.finished);if(al.length){const lead=Math.max(...al.map(r=>r.s)),lap=Math.floor(Math.max(0,lead-raceStartS)/TRACK.perimeter);if(lap>eliminations)eliminateLap(lap)}}}
  else{const lap=Math.floor(Math.max(0,player.s-raceStartS)/TRACK.perimeter);if(lap>eliminations)eliminateLap(lap)}
@@ -1802,7 +1802,7 @@ function fxWind2D(dt){const p=player,on=!!(p&&p.alive&&!p.finished&&state==='rac
  if(fxRich()){const t=performance.now()/1000;ctx.lineCap='round';for(let sd=-1;sd<=1;sd+=2)for(let i=0;i<9;i++){const ph=(t*1.9+i*.37+(sd>0?.18:0))%1,y=H*(.2+((i*37)%9)/9*.62),x0=sd<0?W*(.17-ph*.17):W*(.83+ph*.17),len=(26+((i*13)%5)*10)*(.6+ph),a=A*(1-ph)*.75;
   ctx.strokeStyle='rgba(190,240,255,'+a.toFixed(3)+')';ctx.lineWidth=1.5+(i%3)*.6;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+sd*len,y+len*.12);ctx.stroke()}}
  const fs=Math.round(Math.min(13,Math.max(10,W*.028))),tx=TRACK.route?'💨 SLIPSTREAM':'💨 SLIPSTREAM +5%';ctx.font='italic 900 '+fs+'px "Exo 2",system-ui';ctx.textAlign='left';ctx.textBaseline='middle';
- const w=ctx.measureText(tx).width+16,x=10,y=H*.46;ctx.globalAlpha=Math.min(1,A);ctx.fillStyle='rgba(13,42,102,.72)';ctx.beginPath();ctx.roundRect(x,y-12,w,24,12);ctx.fill();ctx.fillStyle='#bff0ff';ctx.fillText(tx,x+8,y+1);ctx.restore()}
+ const w=ctx.measureText(tx).width+16,x=10,y=H*.46;ctx.globalAlpha=Math.min(1,A);ctx.fillStyle='rgba(13,42,102,.72)';ctx.beginPath();ctx.roundRect(x,y-12,w,24,12);ctx.fill();ctx.fillStyle='#bff0ff';ctx.fillText(tx,x+8,y+1);ctx.restore()} function fxCrash(lvl,r){GL.hitShakeT=Math.max(GL.hitShakeT||0,lvl===3?.42:lvl===2?.3:.18);GL.hitShakeM=Math.max(GL.hitShakeM||0,lvl===3?2.8:lvl===2?1.8:.9);GL.hitFlash=Math.max(GL.hitFlash||0,lvl===3?.65:lvl===2?.45:.22);GL.hitWave={t:0,d:lvl===3?.45:lvl===2?.35:.25,lvl};if(lvl>=2)GL.hitStop=Math.max(GL.hitStop||0,lvl===3?.075:.045);const S=GL.spk;if(GL.ok&&S&&fxRich()&&r){tpos(r.s,r.d,FXP);const y0=elevU(r.s,r.d)+1.2,p=S.pts.geometry.attributes.position.array,n=lvl===3?22:lvl===2?14:7;for(let k=0;k<n;k++){const i=S.i;S.i=(S.i+1)%S.n;const q=i*3,ang=Math.random()*Math.PI*2,sp=12+Math.random()*28;p[q]=FXP.x+(Math.random()-.5)*2;p[q+1]=y0+Math.random()*1.2;p[q+2]=FXP.y+(Math.random()-.5)*2;S.vel[q]=Math.cos(ang)*sp;S.vel[q+1]=12+Math.random()*22;S.vel[q+2]=Math.sin(ang)*sp;S.life[i]=S.l0[i]=.28+Math.random()*.28}S.pts.visible=true;S.pts.geometry.attributes.position.needsUpdate=true}} function fxCrash2D(dt){if((GL.hitFlash||0)>0){ctx.save();ctx.fillStyle='rgba(232,48,42,'+(GL.hitFlash*.45).toFixed(3)+')';ctx.fillRect(0,0,W,H);ctx.restore();GL.hitFlash=Math.max(0,GL.hitFlash-dt*2.4)}if(GL.hitWave){const w=GL.hitWave;w.t+=dt;const k=w.t/w.d;if(k>=1)GL.hitWave=null;else{ctx.save();const r0=Math.min(W,H)*(.08+k*.48),a=(1-k)*(w.lvl===3?.75:w.lvl===2?.55:.35);ctx.strokeStyle='rgba(255,190,110,'+a.toFixed(3)+')';ctx.lineWidth=(1-k)*(w.lvl*4+2);ctx.beginPath();ctx.arc(W/2,H*.56,r0,0,Math.PI*2);ctx.stroke();ctx.restore()}}}
 /* tangan ikut ritme TAP: tiap ketukan memajukan ayunan tangan seperempat putaran + dorongan kecil */
 function fxArms(m,r,me,dt){const lt=me?(lastTapAt||0):(r.lastTap!=null?r.lastTap:null);if(lt==null){m.armPh=null;return}
  if(m.armPh==null){m.armPh=m.armT=r.phase||0;m.pump=0;m.act=0;m._lt=lt}
@@ -1872,7 +1872,7 @@ function drawGL(){
   }else{
    cam.up.set(0,1,0);
    const height=mode===1?17:mode===2?22:mode===3?28:17;
-   cam.position.set(cx,height-spd*2+shake+GL.camY,cz);cam.lookAt(_t.x,(mode===1?5.5:mode===2?5:4)+GL.tgY,_t.y);
+   let hsx=0,hsy=0;if((GL.hitShakeT||0)>0){GL.hitShakeT=Math.max(0,GL.hitShakeT-dtc);const hm=(GL.hitShakeM||0)*Math.min(1,GL.hitShakeT*3);hsx=(Math.random()-.5)*hm;hsy=(Math.random()-.5)*hm}cam.position.set(cx+hsx,height-spd*2+shake+GL.camY+hsy,cz);cam.lookAt(_t.x,(mode===1?5.5:mode===2?5:4)+GL.tgY,_t.y);
    const asp=W/H,base=asp<1?70:54;cam.fov=(mode===1?base:mode===2?base+2:base+4)+spd*6+fxFov(dtc,CTg);
   }
   if(!tsFenceCam(dtc,cam))tsFenceCamOff();
@@ -1905,14 +1905,14 @@ function drawGL(){
   for(const st of GL.stands){let blocked=false;if(raceView&&state!=='done'&&dl>1){const p=ray.intersectBox(st.box,hit);blocked=!!p&&a.distanceTo(p)<dl-4}
    st.op+=((blocked?.1:1)-st.op)*Math.min(1,dtc*7);const o=st.op;for(const m of st.mats){m.opacity=o;m.depthWrite=o>.95}}}
  if(GL.sun){const sh=qual>1;GL.sun.castShadow=sh;GL.rnd.shadowMap.enabled=sh;{const so=GL.sunOff||[-180,330,150];GL.sun.position.set(fx0+so[0],so[1],fz0+so[2])}GL.sun.target.position.set(fx0,0,fz0);GL.sun.target.updateMatrixWorld()}
- fxFrame(dtc,raceView);if(typeof itemsRender==='function')itemsRender();if(TRACK.route)marathonRender();GL.rnd.render(GL.sc,cam);
+ if((GL.hitStop||0)>0){GL.hitStop=Math.max(0,GL.hitStop-dtc)}else{fxFrame(dtc,raceView);if(typeof itemsRender==='function')itemsRender();if(TRACK.route)marathonRender()}GL.rnd.render(GL.sc,cam);
  // ---- lapisan 2D di atas (hitung mundur, toast, nama, garis kecepatan) ----
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
  if(raceView){const spd=Math.min(1,player.v/MAX_SPEED),CX=W/2,CY=H*.5,Fv=Math.min(W,H);
   if(spd>.6&&qual>0){ctx.strokeStyle='rgba(255,255,255,'+((spd-.6)*1.2).toFixed(2)+')';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();const tm=tn*.004;for(let i=0;i<14;i++){const ang=i*.449+((i*7)%3)*.1,ph=(tm+i*.37)%1,r1=Fv*(.42+ph*.55),r2=r1+Fv*.16,cs=Math.cos(ang),sn=Math.sin(ang);ctx.moveTo(CX+cs*r1,CY+sn*r1*.85);ctx.lineTo(CX+cs*r2,CY+sn*r2*.85)}ctx.stroke()}
   if(qual===2){const v=GL._v||(GL._v=new THREE.Vector3());ctx.textAlign='center';ctx.font='italic 800 12px "Exo 2",system-ui';for(const r of racers){if(r===player||!r.alive)continue;tpos(r.s,r.d,_t);const dx=_t.x-cam.position.x,dz=_t.y-cam.position.z;if(dx*dx+dz*dz>320*320)continue;v.set(_t.x,23+elevU(r.s,r.d),_t.y).project(cam);if(v.z>1||v.z<-1)continue;const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(y<70)continue;const tx=String(r.name).slice(0,10);const w=ctx.measureText(tx).width+12;ctx.fillStyle='rgba(12,34,84,.78)';ctx.beginPath();ctx.roundRect(x-w/2,y-15,w,17,8);ctx.fill();ctx.fillStyle=r.color;ctx.fillRect(x-w/2+5,y-10,3,7);ctx.fillStyle='#fff';ctx.fillText(tx,x+3,y-2.5)}}
  }
- if(raceView)fxWind2D(dtc);
+ if(raceView){fxWind2D(dtc);fxCrash2D(dtc);}
  if(state==='count'){const n=Math.ceil(countdown);ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';const sz=Math.min(140,W*.28),k=1+(countdown%1)*.25;ctx.translate(W/2,H*.42);ctx.scale(k,k);ctx.font='italic 900 '+sz+'px "Exo 2",system-ui';ctx.lineJoin='round';ctx.lineWidth=sz*.12;ctx.strokeStyle='#0d2a66';ctx.shadowColor='rgba(232,48,42,.8)';ctx.shadowBlur=24;ctx.strokeText(n,0,0);ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.fillText(n,0,0);ctx.restore()}
  if(toast&&performance.now()<toastUntil){const [a,b]=toast.split('|');ctx.save();ctx.textAlign='center';const tf=Math.round(Math.min(34,W*.06));ctx.font='italic 900 '+tf+'px "Exo 2",system-ui';const TY=raceView&&state==='race'?Math.max(150,H*.25):H*.43;const w=Math.max(ctx.measureText(a).width+40,160);ctx.fillStyle=raceView&&state==='race'?'rgba(13,42,102,.42)':'rgba(13,42,102,.85)';ctx.beginPath();ctx.roundRect(W/2-w/2,TY-36,w,b?72:52,16);ctx.fill();ctx.fillStyle='rgba(232,48,42,.8)';ctx.fillRect(W/2-w/2+16,TY+(b?32:12),w-32,4);ctx.fillStyle='#fff';ctx.shadowColor='rgba(8,25,70,.85)';ctx.shadowBlur=6;ctx.fillText(a,W/2,TY);if(b){ctx.font='italic 800 '+Math.min(13,Math.round(W*.028))+'px "Exo 2",system-ui';ctx.fillStyle='#e6f0ff';ctx.fillText(b,W/2,TY+22)}ctx.restore()}
 }
@@ -3080,7 +3080,7 @@ function marathonStep(dt){const R=TRACK.route;if(!R||!player)return;const hz=R.h
   if(r.fall<=0&&!(r.wingT>0)&&!(r.invT>0)&&!(r.airT>0)){
    // lubang jalan
    for(const h of hz.holes){if(Math.abs(r.s-h.s)<6&&Math.abs(r.d-h.d)<6.5){if(r._hole!==h){r._hole=h;
-      if(me){if(r.v>.6*lim){r.fall=1.15;r.v*=.25;r.crashCooldown=.6;steerValue=0;steer=0;updateSteerUI();MS.toastAt=0;maraToast('MASUK LUBANG!','KECEPATAN TERLALU TINGGI');sfx('fall')}else{r.v*=.72;maraToast('GOYAH!','PELAN-PELAN DI JALAN RUSAK');sfx('tap')}}
+      if(me){if(r.v>.6*lim){r.fall=1.15;r.v*=.25;r.crashCooldown=.6;steerValue=0;steer=0;updateSteerUI();MS.toastAt=0;maraToast('MASUK LUBANG!','KECEPATAN TERLALU TINGGI');sfx('fall');fxCrash(3,r)}else{r.v*=.72;maraToast('GOYAH!','PELAN-PELAN DI JALAN RUSAK');sfx('tap');fxCrash(1,r)}}
       else r.v*=.7}
      break}}
    // polisi tidur
@@ -3108,7 +3108,7 @@ function marathonStep(dt){const R=TRACK.route;if(!R||!player)return;const hz=R.h
    if(-sp.side*sp.d>HW+10){sp.st='done'}
    for(const r of racers){if(r.remote||!r.alive||r.finished||r.fall>0||r._spHit===sp||r.wingT>0||r.invT>0||r.airT>0)continue;
     if(Math.abs(r.s-sp.s)<rad+1&&Math.abs(r.d-sp.d)<rad){r._spHit=sp;
-     if(r===player){r.fall=1.4;r.v*=.15;r.crashCooldown=.8;steerValue=0;steer=0;updateSteerUI();MS.toastAt=0;maraToast('TERTABRAK '+who+'!','SKATER TERJATUH');sfx('crash')}else r.v*=.4}}}}
+     if(r===player){r.fall=1.4;r.v*=.15;r.crashCooldown=.8;steerValue=0;steer=0;updateSteerUI();MS.toastAt=0;maraToast('TERTABRAK '+who+'!','SKATER TERJATUH');sfx('crash');fxCrash(3,r)}else r.v*=.4}}}}
 }
 // binatang lari dari arah depan (berlawanan arah balap). Kena pembalap: pembalap jatuh, binatang hilang.
 function maraAnimalStep(sp,A,dt,near){
@@ -3123,7 +3123,7 @@ function maraAnimalStep(sp,A,dt,near){
   if(r.fall>0||r.invT>0||r.airT>0)continue;
   if(Math.abs(ds)<A.r+2&&Math.abs(r.d-sp.d)<A.r+1){
    if(r.wingT>0){maraAnimalSound(sp.kind,Math.max(.3,near(sp)));sp.st='poof';sp.t=0;if(typeof fxPoof==='function'){tpos(sp.s,sp.d,_t);fxPoof(_t.x,elevU(sp.s,sp.d)+3,_t.y)}return}
-   if(r===player){r.fall=1.4;r.v*=.12;r.crashCooldown=.8;steerValue=0;steer=0;updateSteerUI();MS.toastAt=0;maraToast('TERTABRAK '+A.name+'!','SKATER TERJATUH');sfx('crash')}
+   if(r===player){r.fall=1.4;r.v*=.12;r.crashCooldown=.8;steerValue=0;steer=0;updateSteerUI();MS.toastAt=0;maraToast('TERTABRAK '+A.name+'!','SKATER TERJATUH');sfx('crash');fxCrash(3,r)}
    else{r.fall=1.1;r.v*=.15;r.crashCooldown=.6}
    maraAnimalSound(sp.kind,Math.max(.3,near(sp)));sp.st='poof';sp.t=0;
    if(typeof fxPoof==='function'){tpos(sp.s,sp.d,_t);fxPoof(_t.x,elevU(sp.s,sp.d)+3,_t.y)}
