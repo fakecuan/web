@@ -5190,9 +5190,10 @@ setInterval(()=>{if(!online||!olRoom||state!=='done')return;const ag=$('again'),
  if(ch.textContent.indexOf('KELUAR')<0)ch.textContent='KELUAR'},250);
 
 /* ===== VERSI GAME + FRAME PEMBERITAHUAN DI HALAMAN UTAMA ===== */
-const GAME_VER='1.53';
+const GAME_VER='1.54';
 /* catatan versi / mode baru (terbaru di atas) */
-const NEWS_BUILTIN=[
+const NEWS_BUILTIN=[ 
+ {d:'2026-12-15',i:'⚡',t:'v1.54: Efek tabrakan & kamera dinamis',b:'Efek tabrakan & kamera dinamis.'},
  {d:'2026-12-15',i:'🌇',t:'Grafis balapan lebih hidup',b:'Kamera melebar saat mendekati top speed, slipstream, nitro atau turbo. Ada jejak roda tipis, percikan di roda luar saat mulai selip di tikungan, dan garis angin plus tanda SLIPSTREAM +5% saat menempel lawan. Skater miring lebih dalam di tikungan dan ayunan tangannya ikut ketukan TAP. Lintasan punya tekstur dan marka lebih tegas. Pilih suasana siang, senja, malam atau otomatis lewat tombol matahari di atas. Jejak, percikan, lampu stadion dan bintang hanya di MID/HIGH, jadi LOW tetap ringan.'},
  {d:'2026-12-14',i:'📏',t:'Lintasan standar World Skate',b:'Lintasan kini 200 m diukur di tepi dalam dan lebarnya 6 m, sesuai aturan World Skate. Garis finis pindah ke 3/4 lurusan, 500 M jadi 500 M +D dengan start di tengah lurusan seberang, DTT 200 M start dan finis di tengah lurusan, dan baris start lebih rapat. Satu putaran kini lebih panjang di jalur dalam, jadi waktu baru tidak sebanding dengan rekor lama.'},
  {d:'2026-12-14',i:'⚖️',t:'Bot lebih adil + slipstream',b:'Bot kini memakai aturan kecepatan dan energi yang sama denganmu. Tertinggal? Menempel di belakang lawan untuk slipstream (+5% top speed) lalu salip. Grafis lebih ringan di HP, tulisan HUD lebih besar di layar kecil.'},
