@@ -336,7 +336,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -896,7 +896,7 @@ async function load3MF(buf) {
     if (o.mesh && o.mesh.idx.length) out.push({ data: o.mesh, M: M.clone(), oid, type: o.type, pid: o.pid, pindex: o.pindex, name: o.name, base: md.base });
     for (const c of o.comps) await leaves(c.path ? c.path.replace(/^\//, '') : path, c.oid, M.clone().multiply(m3mf(c.tr)), out, depth + 1);
   }
-  const cfg = {}; const cf = findF('Metadata/model_settings.config');
+  const cfg = {}, plateOf = {}; let nPlates = 0; const cf = findF('Metadata/model_settings.config');
   if (cf) {
     const doc = new DOMParser().parseFromString(await cf.async('string'), 'application/xml');
     for (const oe of doc.getElementsByTagName('object')) {
@@ -909,6 +909,14 @@ async function load3MF(buf) {
         ent.parts[pe.getAttribute('id')] = p;
       }
       cfg[oe.getAttribute('id')] = ent;
+    }
+    // plate Bambu Studio: <plate><metadata key="plater_id"/>…<model_instance><metadata key="object_id"/></model_instance></plate>
+    for (const pe of doc.getElementsByTagName('plate')) {
+      if (pe.parentNode.nodeName !== 'config') continue;
+      let id = 0; for (const md of pe.children) if (md.nodeName === 'metadata' && md.getAttribute('key') === 'plater_id') id = +md.getAttribute('value') || 0;
+      if (id < 1) continue; nPlates = Math.max(nPlates, id);
+      for (const mi of pe.getElementsByTagName('model_instance')) for (const md of mi.children)
+        if (md.nodeName === 'metadata' && md.getAttribute('key') === 'object_id') { const k = md.getAttribute('value'); if (!(k in plateOf)) plateOf[k] = id - 1; }
     }
   }
   let proj = null; const pf = findF('Metadata/project_settings.config');
@@ -927,11 +935,23 @@ async function load3MF(buf) {
       const st = pc.subtype || (l.type === 'other' ? 'negative_part' : 'normal_part');
       obj.parts.push({ id: nid++, name: pc.name || l.name || ('Part ' + (i + 1)), data: l.data, extruder: ex, subtype: st, ...fromM(l.M) });
     });
-    objs.push(obj);
+    objs.push(obj); obj._oid = it.oid;
   }
   if (!objs.length) throw new Error('Tidak ada objek di file ini');
+  // proyek multi-plate: posisi di file memakai koordinat dunia Bambu (plate digeser dalam grid) -> ubah ke koordinat plate masing-masing
+  const plate = proj && Array.isArray(proj.printable_area) ? plateFrom(proj.printable_area) : null;
+  if (nPlates > 1) {
+    const wd = bedWD(proj, plate || state.plate), c = bbCols(nPlates), sx = wd[0] * 1.2, sy = wd[1] * 1.2;
+    for (const o of objs) {
+      let pi = plateOf[o._oid];
+      if (!(pi >= 0 && pi < nPlates)) { const b = worldBox(o), cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2;
+        const col = Math.floor((cx + wd[0] * 0.1) / sx), row = Math.floor((wd[1] * 1.1 - cy) / sy); pi = row * c + col; if (!(col >= 0 && col < c && pi >= 0 && pi < nPlates)) pi = 0; }
+      const org = bbOrigin(pi, nPlates, wd); o.pos.x -= org.x; o.pos.y -= org.y; o.plate = pi;
+    }
+  }
+  objs.forEach(o => delete o._oid);
   if (!fil) fil = baseCols ? baseCols.map(normCol) : ['#FFFFFF'];
-  return { objs, fil, proj, meta: main.meta, plate: proj && Array.isArray(proj.printable_area) ? plateFrom(proj.printable_area) : null };
+  return { objs, fil, proj, meta: main.meta, plate, nPlates };
 }
 function plateFrom(area) { try { const xs = area.map(s => +s.split('x')[0]), ys = area.map(s => +s.split('x')[1]); const S = Math.round(Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))); return S > 50 ? S : null; } catch (e) { return null; } }
 function parseSTL(buf) {
@@ -961,7 +981,7 @@ async function openFiles(files, add, handle) {
         if (!add) { state.filaments = r.fil; src = { name: f.name.replace(/\.3mf$/i, ''), proj: r.proj, meta: r.meta }; if (r.plate) state.plate = r.plate; state.objects.push(...r.objs); }
         else { const map = {};
           r.fil.forEach((c, i) => { let j = state.filaments.findIndex(x => x.toUpperCase() === c); if (j < 0) { state.filaments.push(c); j = state.filaments.length - 1; } map[i + 1] = j + 1; });
-          r.objs.forEach(o => { o.parts.forEach(p => p.extruder = map[p.extruder] || 1); placeNew(o); state.objects.push(o); }); }
+          r.objs.forEach(o => { o.plate = null; o.parts.forEach(p => p.extruder = map[p.extruder] || 1); placeNew(o); state.objects.push(o); }); }
       }
     }
     if (!add) curFile = handle && /\.3mf$/i.test(handle.name || '') ? handle : null;
@@ -1482,7 +1502,39 @@ async function thumb() {
   x.drawImage(s, (s.width - m) / 2, (s.height - m) / 2, m, m, 0, 0, 512, 512); selBox.visible = sb;
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
-async function build3MF(objs = state.objects, plateNo = 1) {
+// Tata letak plate ala Bambu Studio (PartPlate.cpp): kolom = compute_colum_count(jumlah plate),
+// jarak antar plate = lebar/dalam bed x (1 + 1/5). Baris berikutnya ke arah -Y. Bambu menentukan plate tiap objek dari posisinya.
+const bbCols = n => { const v = Math.sqrt(n), r = Math.round(v); return v > r ? r + 1 : r; };
+function bedWD(proj = src?.proj, S = state.plate) {
+  const a = proj && proj.printable_area;
+  if (Array.isArray(a) && a.length >= 3) { const xs = a.map(t => +String(t).split('x')[0]), ys = a.map(t => +String(t).split('x')[1]);
+    const w = Math.round(Math.max(...xs) - Math.min(...xs)), d = Math.round(Math.max(...ys) - Math.min(...ys)); if (w > 20 && d > 20) return [w, d]; }
+  return [S, S];
+}
+function bbOrigin(i, n, wd) { const c = bbCols(Math.max(1, n)); return { x: (i % c) * wd[0] * 1.2, y: -Math.floor(i / c) * wd[1] * 1.2 }; }
+// gambar kecil tiap plate (plate_N.png): plate dijadikan aktif sebentar, plate & objek lain disembunyikan
+async function plateThumbs(list) {
+  const keep = { cur: curPlate, sel: sel.map(x => ({ ...x })), cp: camera.position.clone(), tg: controls.target.clone() };
+  const out = [];
+  try {
+    for (const i of list) {
+      curPlate = i; rebuild(); ghostG.visible = false; plateG.children.forEach(g => g.visible = g.userData.plate === i);
+      camView(visObjs().length ? 'fit' : 'home'); camera.updateMatrixWorld();
+      try { out.push(await thumb()); } catch (e) { out.push(null); }
+    }
+  } finally {
+    ghostG.visible = true; curPlate = keep.cur; sel = keep.sel; rebuild();
+    camera.position.copy(keep.cp); controls.target.copy(keep.tg); controls.update();
+  }
+  return out;
+}
+// opt.single = nomor plate aplikasi (0, 1, ...) bila hanya satu plate yang disimpan jadi file sendiri.
+// Tanpa opt.single: semua plate masuk SATU file 3MF multi-plate yang dibaca Bambu Studio.
+async function build3MF(objs = state.objects, opt = {}) {
+  const single = Number.isInteger(opt.single) ? opt.single : null;
+  const pOf = o => single != null ? 0 : (o.plate || 0);
+  const nPl = single != null ? 1 : Math.max(1, ...objs.map(o => (o.plate || 0) + 1));
+  const wd = bedWD();
   const zip = new JSZip();
   const NS = 'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"';
   const rels = [], mainObjs = [], items = [], cfg = [], inst = []; let nextSid = Math.max(1000, objs.length + 1);
@@ -1506,26 +1558,29 @@ async function build3MF(objs = state.objects, plateNo = 1) {
     zip.file(path, `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>${subs.join('')}</resources>\n <build/>\n</model>`);
     rels.push(`<Relationship Target="/${path}" Id="rel-${oid}" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>`);
     mainObjs.push(`  <object id="${oid}" p:UUID="${uuid()}" type="model">\n   <components>${comps.join('')}</components>\n  </object>`);
-    items.push(`  <item objectid="${oid}" p:UUID="${uuid()}" transform="1 0 0 0 1 0 0 0 1 ${+C.x.toFixed(5)} ${+C.y.toFixed(5)} ${+C.z.toFixed(5)}" printable="1"/>`);
+    const org = bbOrigin(pOf(o), nPl, wd);
+    items.push(`  <item objectid="${oid}" p:UUID="${uuid()}" transform="1 0 0 0 1 0 0 0 1 ${+(C.x + org.x).toFixed(5)} ${+(C.y + org.y).toFixed(5)} ${+C.z.toFixed(5)}" printable="1"/>`);
     const extra = Object.entries(o.cfg || {}).map(([k, v]) => `    <metadata key="${xe(k)}" value="${xe(v)}"/>\n`).join('');
     cfg.push(`  <object id="${oid}">\n    <metadata key="name" value="${xe(o.name)}"/>\n    <metadata key="extruder" value="${oex}"/>\n${extra}${cps.join('\n')}\n  </object>`);
-    inst.push(`    <model_instance>\n      <metadata key="object_id" value="${oid}"/>\n      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${1000 + oid}"/>\n    </model_instance>`);
+    (inst[pOf(o)] = inst[pOf(o)] || []).push(`    <model_instance>\n      <metadata key="object_id" value="${oid}"/>\n      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${1000 + oid}"/>\n    </model_instance>`);
   });
   const meta = Object.assign({}, src?.meta || {});
   if (!meta.Application) meta.Application = 'BambuStudio-02.08.02.61';
   meta['BambuStudio:3mfVersion'] = '1';
   const today = new Date().toISOString().slice(0, 10); meta.ModificationDate = today; if (!meta.CreationDate) meta.CreationDate = today;
   if (!meta.Title) meta.Title = src?.name || 'Model';
-  meta.Thumbnail_Middle = `/Metadata/plate_${plateNo}.png`; meta.Thumbnail_Small = `/Metadata/plate_${plateNo}.png`;
+  meta.Thumbnail_Middle = '/Metadata/plate_1.png'; meta.Thumbnail_Small = '/Metadata/plate_1.png';
   const metaXml = Object.entries(meta).map(([k, v]) => ` <metadata name="${xe(k)}">${xe(v)}</metadata>`).join('\n');
-  const png = await thumb();
+  const pngs = await plateThumbs(single != null ? [single] : [...Array(nPl).keys()]); const png = pngs[0];
   zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>\n <Default Extension="png" ContentType="image/png"/>\n <Default Extension="gcode" ContentType="text/x.gcode"/>\n</Types>');
-  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n ' + (png ? `<Relationship Target="/Metadata/plate_${plateNo}.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>\n` : '') + '</Relationships>');
+  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n ' + (png ? `<Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>\n` : '') + '</Relationships>');
   zip.file('3D/_rels/3dmodel.model.rels', `<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n ${rels.join('\n ')}\n</Relationships>`);
   zip.file('3D/3dmodel.model', `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n${metaXml}\n <resources>\n${mainObjs.join('\n')}\n </resources>\n <build p:UUID="${uuid()}">\n${items.join('\n')}\n </build>\n</model>`);
-  zip.file('Metadata/model_settings.config', `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${cfg.join('\n')}\n  <plate>\n    <metadata key="plater_id" value="${plateNo}"/>\n    <metadata key="plater_name" value="${plateNo > 1 ? 'Plate ' + plateNo : ''}"/>\n    <metadata key="locked" value="false"/>\n    <metadata key="thumbnail_file" value="Metadata/plate_${plateNo}.png"/>\n${inst.join('\n')}\n  </plate>\n</config>`);
+  const plates = []; for (let k = 0; k < nPl; k++) plates.push(`  <plate>\n    <metadata key="plater_id" value="${k + 1}"/>\n    <metadata key="plater_name" value=""/>\n    <metadata key="locked" value="false"/>\n` +
+    (pngs[k] ? `    <metadata key="thumbnail_file" value="Metadata/plate_${k + 1}.png"/>\n` : '') + (inst[k] || []).join('\n') + (inst[k] ? '\n' : '') + '  </plate>');
+  zip.file('Metadata/model_settings.config', `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${cfg.join('\n')}\n${plates.join('\n')}\n</config>`);
   const proj = buildProject(); if (proj) zip.file('Metadata/project_settings.config', proj);
-  if (png) zip.file(`Metadata/plate_${plateNo}.png`, png);
+  pngs.forEach((b, k) => { if (b) zip.file(`Metadata/plate_${k + 1}.png`, b); });
   return await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
 }
 
@@ -1683,7 +1738,6 @@ function askNewName() {
 }
 async function save(asNew) {
   if (!state.objects.length) return;
-  if (plateNums().length > 1) return savePlates(asNew);
   if (!asNew && !curFile) { toast('Belum ada file untuk ditimpa — simpan sebagai file baru'); asNew = true; }
   let name = curFile?.name || (src?.name || 'model') + '.3mf', target = null;
   if (!asNew && curFile && curFile.kind === 'gdrive') { // login dulu selagi masih dalam klik
@@ -1694,7 +1748,7 @@ async function save(asNew) {
     if (!ok) { toast('Izin menimpa ditolak — simpan sebagai baru'); asNew = true; }
   }
   if (asNew) { target = await askNewName(); if (!target) return; name = target.name; }
-  busy(true, 'Membuat file 3MF…');
+  const nPl = plateCount(); busy(true, nPl > 1 ? `Membuat file 3MF (${nPl} plate)…` : 'Membuat file 3MF…');
   let blob; try { blob = await build3MF(); } catch (e) { busy(false); console.error(e); return toast('Gagal membuat file: ' + e.message); }
   busy(false);
   if (!asNew) {
@@ -1704,18 +1758,18 @@ async function save(asNew) {
   }
   return saveNew(blob, name, target && target.handle);
 }
-async function savePlates(asNew) {
-  const nums = plateNums();
-  let base = curFile ? curFile.name.replace(/\.3mf$/i, '') : (src?.name || 'model');
-  if (asNew) { const t = await askNewName(); if (!t) return; base = t.name.replace(/\.3mf$/i, ''); }
+// pilihan terpisah (menu File / Lainnya): tiap plate jadi file 3MF sendiri. Simpan biasa = satu file berisi semua plate.
+async function saveEachPlate() {
+  const nums = plateNums(); if (nums.length < 2) return toast('Hanya ada satu plate berisi objek');
+  const base = curFile ? curFile.name.replace(/\.3mf$/i, '') : (src?.name || 'model'); const keepFile = curFile, keepName = src?.name;
   for (const p of nums) {
-    busy(true, `Membuat plate ${p + 1} dari ${nums.length}…`);
-    let blob; try { blob = await build3MF(state.objects.filter(o => (o.plate || 0) === p), p + 1); }
+    busy(true, `Membuat plate ${p + 1} (${nums.indexOf(p) + 1} dari ${nums.length})…`);
+    let blob; try { blob = await build3MF(state.objects.filter(o => (o.plate || 0) === p), { single: p }); }
     catch (e) { busy(false); console.error(e); return toast('Gagal membuat plate ' + (p + 1)); }
     busy(false);
     await saveNew(blob, `${base}_plate${p + 1}.3mf`, null);
   }
-  curFile = null; showFname(); toast(`${nums.length} plate disimpan sebagai file terpisah`);
+  curFile = keepFile; if (src && keepName != null) src.name = keepName; showFname(); toast(`${nums.length} plate disimpan sebagai file terpisah`);
 }
 async function saveNew(blob, name, handle) {
   const done = f => { curFile = f; src && (src.name = name.replace(/\.3mf$/i, '')); showFname(); toast('Disimpan: ' + name); };
@@ -1982,7 +2036,7 @@ function renderPanel() {
   } else if (tool === 'more') {
     h += `<div class="ph"><h3>Lainnya</h3><span>${headTxt(ts)}</span></div>
       <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="dup" ${ts.length ? '' : 'disabled'}>${svg('copy')} Duplikat</button><button class="btn danger" data-a="del" ${ts.length ? '' : 'disabled'}>${svg('trash')} Hapus</button>
-      <button class="btn" data-a="arrange">Atur otomatis</button><button class="btn" data-a="arrcol" ${visObjs().length ? '' : 'disabled'}>Atur per warna</button><button class="btn" data-a="addfile" style="grid-column:1/-1">+ Tambah STL/3MF</button></div>
+      <button class="btn" data-a="arrange">Atur otomatis</button><button class="btn" data-a="arrcol" ${visObjs().length ? '' : 'disabled'}>Atur per warna</button><button class="btn" data-a="addfile" style="grid-column:1/-1">+ Tambah STL/3MF</button>${plateNums().length > 1 ? '<button class="btn" data-a="splitsave" style="grid-column:1/-1">Simpan tiap plate jadi file sendiri</button>' : ''}</div>
       <div class="sub">Tambah bentuk</div>
       <div class="row"><div class="seg" id="shAs"><button data-as="object" class="on">Objek baru</button><button data-as="part" ${ts.length ? '' : 'disabled'}>Part</button><button data-as="neg" ${ts.length ? '' : 'disabled'}>Lubang</button></div></div>
       <div class="grid3"><button class="btn" data-a="shape" data-k="cube">Kubus</button><button class="btn" data-a="shape" data-k="cyl">Silinder</button><button class="btn" data-a="shape" data-k="sph">Bola</button></div>
@@ -2097,6 +2151,7 @@ $('#panel').addEventListener('click', e => {
     case 'arrange': arrange(); break;
     case 'arrcol': arrangeColor(); break;
     case 'addfile': $('#fileAdd').click(); break;
+    case 'splitsave': saveEachPlate(); break;
     case 'shape': addShape(b.dataset.k, $('#shAs .on')?.dataset.as || 'object'); break;
   }
 });
@@ -3781,6 +3836,7 @@ const MENUS = {
     '-',
     { l: 'Simpan', k: 'Ctrl+S', act: () => save(false), dis: !state.objects.length },
     { l: 'Simpan sebagai…', k: 'Ctrl+Shift+S', act: () => save(true), dis: !state.objects.length },
+    { l: 'Simpan tiap plate jadi file sendiri…', act: saveEachPlate, dis: plateNums().length < 2 },
   ],
   edit: () => [
     { l: 'Undo', k: 'Ctrl+Z', act: undo, dis: !undoS.length },
