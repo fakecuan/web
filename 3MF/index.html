@@ -14,7 +14,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-famil
 header{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 header .title{font-weight:700;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .title .vtag{font-size:10.5px;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:2px}
-#updbar,#glbar{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:60;background:var(--acc);color:#fff;padding:8px 10px 8px 14px;border-radius:12px;font:600 13px Inter;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #0008}#glbar{background:#b3261e;max-width:92vw}#updbar button,#glbar button{border:0;border-radius:8px;padding:6px 10px;font:700 12.5px Inter;background:#fff;color:#0a6b2e;cursor:pointer}
+#updbar,#glbar{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:60;background:var(--acc);color:#fff;padding:8px 10px 8px 14px;border-radius:12px;font:600 13px Inter;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #0008}#glbar{background:#b3261e;max-width:92vw}#updbar button,#glbar button{border:0;border-radius:8px;padding:6px 10px;font:700 12.5px Inter;background:#fff;color:#0a6b2e;cursor:pointer}#updbar button.x{color:#fff}#glbar button{color:#b3261e}
 @media(max-width:440px){header{gap:5px;padding:8px}header .title .tl{display:none}header .title small{font-size:13px!important;font-weight:600!important;color:var(--text)!important;white-space:nowrap}}
 header .title small{display:block;font-weight:500;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .ib.lib{color:var(--acc,#00ae42)}
@@ -319,7 +319,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.7.2';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
