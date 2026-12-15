@@ -1849,7 +1849,7 @@ function drawGL(){
  if(raceView){if(GL.show)GL.show.g.visible=false;GL.ringG.visible=false;cam.clearViewOffset();
   const CTg=(typeof tsCamTarget==='function'?tsCamTarget():player)||player,ps=CTg.s,pd=CTg.d,spd=Math.min(1,CTg.v/MAX_SPEED);
   GL.camD+=(pd*.92-GL.camD)*Math.min(1,dtc*6);
-  const mode=GL.cameraMode||3,back=mode===1?33+spd*7:mode===2?51+spd*7:mode===3?76+spd*8:mode===4?175+spd*10:76+spd*8;
+  const mode=GL.cameraMode||3,backT=(mode===1?33+spd*7:mode===2?51+spd*7:mode===3?76+spd*8:mode===4?175+spd*10:76+spd*8)+((CTg.boostT||0)>0||(CTg.wingT||0)>0||CTg.slip||(CTg.draftB||0)>0?5:0);GL.camBack=(GL.camBack??backT)+(backT-(GL.camBack??backT))*Math.min(1,dtc*4.5);const back=GL.camBack;
   tpos(ps-back,GL.camD,_t);const cx=_t.x,cz=_t.y,cy0=elevU(ps-back,GL.camD);tpos(ps+58,GL.camD*.85,_t);const ty0=elevU(ps+58,GL.camD*.85);GL.camY=(GL.camY??cy0)+(cy0-(GL.camY??cy0))*Math.min(1,dtc*5);GL.tgY=(GL.tgY??ty0)+(ty0-(GL.tgY??ty0))*Math.min(1,dtc*5);
   const shake=spd>.75?(Math.sin(GL.t*41)*.16*(spd-.75)*4):0;
   if(mode===4){
@@ -1870,9 +1870,9 @@ function drawGL(){
    cam.lookAt(_t.x,0,_t.y);
    cam.fov=fov;
   }else{
-   cam.up.set(0,1,0);
+   const fx=Math.cos(_t.h),fz=Math.sin(_t.h),rx=-fz,rz=fx,sway=Math.sin(GL.t*8.5)*spd*.65;
    const height=mode===1?17:mode===2?22:mode===3?28:17;
-   let hsx=0,hsy=0;if((GL.hitShakeT||0)>0){GL.hitShakeT=Math.max(0,GL.hitShakeT-dtc);const hm=(GL.hitShakeM||0)*Math.min(1,GL.hitShakeT*3);hsx=(Math.random()-.5)*hm;hsy=(Math.random()-.5)*hm}cam.position.set(cx+hsx,height-spd*2+shake+GL.camY+hsy,cz);cam.lookAt(_t.x,(mode===1?5.5:mode===2?5:4)+GL.tgY,_t.y);
+   let hsx=0,hsy=0;if((GL.hitShakeT||0)>0){GL.hitShakeT=Math.max(0,GL.hitShakeT-dtc);const hm=(GL.hitShakeM||0)*(back/42)*Math.min(1,GL.hitShakeT*3);hsx=(Math.random()-.5)*hm;hsy=(Math.random()-.5)*hm}const rollT=(bankF(ps)*-.06*spd)+((pd-GL.camD)*.0045)+(hsx*.02);GL.camRoll=(GL.camRoll??0)+(rollT-(GL.camRoll??0))*Math.min(1,dtc*6);const roll=GL.camRoll;cam.up.set(rx*Math.sin(roll),Math.cos(roll),rz*Math.sin(roll));cam.position.set(cx+rx*(sway+hsx),height-spd*2+shake+GL.camY+hsy,cz+rz*(sway+hsx));cam.lookAt(_t.x+rx*hsx*.35,(mode===1?5.5:mode===2?5:4)+GL.tgY+hsy*.35,_t.y+rz*hsx*.35);
    const asp=W/H,base=asp<1?70:54;cam.fov=(mode===1?base:mode===2?base+2:base+4)+spd*6+fxFov(dtc,CTg);
   }
   if(!tsFenceCam(dtc,cam))tsFenceCamOff();
