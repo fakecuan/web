@@ -223,7 +223,7 @@ body.fsmode #fsw{padding-left:0!important}
 #libg .it .tg{position:absolute;left:4px;bottom:4px;background:#000a;color:#fff;font:700 10px system-ui,sans-serif;padding:2px 6px;border-radius:6px}
 #libg .it .tn{object-fit:contain!important;background:#2a2a30}
 #txsv{width:100%;margin-top:6px}
-body.pemode #mfb{z-index:320}body.pemode>*:not(#pe):not(#mfb):not(#busy):not(#toast):not(script):not(style):not(input){display:none!important}
+body.pemode #mfb{z-index:320}body.pemode #ied,body.pemode #iesheet{z-index:720}body.pemode>*:not(#pe):not(#mfb):not(#ied):not(#iesheet):not(#busy):not(#toast):not(script):not(style):not(input){display:none!important}
 #pe{position:fixed;inset:0;z-index:300;background:#eef0f3;display:flex;flex-direction:column;font:14px system-ui,sans-serif;color:#20242b}
 #pe[hidden]{display:none!important}
 body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
@@ -353,7 +353,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-15 r131</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-16 r132</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -401,7 +401,7 @@ body.pemode #busy{z-index:500}body.pemode #toast{z-index:600}
 <label>Offset <input type="text" id="peoff" value="10" inputmode="decimal"> mm</label><button id="pedoff">Offset Pattern Outline</button><button id="pecut">Offset Internal Line + Cut</button><button id="pestr">Delete All Curve Points</button><button id="peunf">Unfold</button><span class="sep"></span>
 <span id="pegrctl" class="dis" title="Arah serat pola terpilih — dipakai Nesting" style="display:inline-flex;gap:5px;align-items:center;font-size:13px"><b>Arah serat:</b><select id="pegrmode" style="height:32px;border-radius:8px;border:1px solid #d5d9e0;font-weight:600"><option value="2">Two way</option><option value="4">Four way</option></select><input type="text" id="pegrang" value="0" inputmode="decimal" style="width:42px">°<button id="pegrrot" title="Putar arah serat 90° (berlawanan jarum jam)">↺ 90°</button><button id="pegrrot2" title="Putar arah serat 15° (berlawanan jarum jam)">↺ 15°</button></span><span class="sep"></span><button id="pemot">🖼 Atur motif</button><button id="perul">📏 Penggaris</button>
 <label><input type="checkbox" id="pemulti"> Pilih banyak</label><button id="peselnone">Batal pilih</button><button id="peundo">Undo</button><button id="pefit">Pas layar</button><button id="pe3dbtn" title="Lihat bentuk jadi 3D semua skinsuit (acuan penjahit)">👕 Preview 3D</button></div>
-<div class="pebar" id="pemotbar" hidden style="background:#eaf6ff"><b style="font-size:13px">Atur motif:</b><button id="peaddimg" title="PNG, JPG, WEBP atau PDF">+ Gambar / motif (PNG/JPG/PDF)</button><button id="peaddtxt">+ Teks</button><button id="pelogo">Logo DIVA</button><button id="pecopy" title="Ctrl+C">Salin</button><button id="pepaste" title="Klik pola tujuan dulu · Ctrl+V">Tempel</button><button id="pegdel">Hapus gambar</button><label style="display:none;gap:5px;align-items:center">Ulang <select id="perep" style="height:32px;border-radius:8px;border:1px solid #d5d9e0;font-weight:600"><option value="0">Tidak</option><option value="1">X &amp; Y</option><option value="2">X (mendatar)</option><option value="3">Y (tegak)</option><option value="4">X cermin</option><option value="5">Y cermin</option><option value="6">X &amp; Y cermin</option></select></label><label><input type="checkbox" id="pesnap" checked> Snap</label><label title="Lepas kaitan motif badan depan kiri-kanan"><input type="checkbox" id="peunl"> Lepas kaitan</label>
+<div class="pebar" id="pemotbar" hidden style="background:#eaf6ff"><b style="font-size:13px">Atur motif:</b><button id="peaddimg" title="PNG, JPG, WEBP atau PDF">+ Gambar / motif (PNG/JPG/PDF)</button><button id="peaddtxt">+ Teks</button><button id="pelogo">Logo DIVA</button><button id="pecopy" title="Ctrl+C">Salin</button><button id="pepaste" title="Klik pola tujuan dulu · Ctrl+V">Tempel</button><button id="peedimg" title="Edit gambar yang dipilih: hapus latar, kuas, potong, warna — seperti di editor skinsuit" disabled>✎ Edit gambar</button><button id="pegdel">Hapus gambar</button><label style="display:none;gap:5px;align-items:center">Ulang <select id="perep" style="height:32px;border-radius:8px;border:1px solid #d5d9e0;font-weight:600"><option value="0">Tidak</option><option value="1">X &amp; Y</option><option value="2">X (mendatar)</option><option value="3">Y (tegak)</option><option value="4">X cermin</option><option value="5">Y cermin</option><option value="6">X &amp; Y cermin</option></select></label><label><input type="checkbox" id="pesnap" checked> Snap</label><label title="Lepas kaitan motif badan depan kiri-kanan"><input type="checkbox" id="peunl"> Lepas kaitan</label>
 <span id="petxtctl" style="display:none;flex-wrap:wrap;gap:6px;align-items:center"><span class="sep"></span><b style="font-size:13px">Teks:</b><input id="petxi" type="text" maxlength="60" placeholder="Tulis teks" style="width:150px;text-align:left"><select id="petxf" style="height:32px;border-radius:8px;border:1px solid #d5d9e0;max-width:170px"></select><label title="Warna teks">Warna <input type="color" id="petxc"></label><label title="Warna stroke">Stroke <input type="color" id="petxs"></label><input type="range" id="petxw" min="0" max="30" step="1" style="width:90px"><output id="petxwv">0</output><small id="petxg" style="display:none;color:#a05a00">font/warna asli tidak terbaca — atur ulang</small></span><span id="pelogoctl" hidden style="display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="sep"></span><b style="font-size:13px">Logo:</b><span id="pelogosw" style="display:inline-flex;gap:4px;align-items:center"></span><label>Tinggi <input type="text" id="pelogoh" value="2" inputmode="decimal" style="width:44px"> cm</label><button data-lp="b">Bawah</button><button data-lp="m">Tengah</button><button data-lp="t">Atas</button></span></div>
 <canvas id="pecv"></canvas><div id="peinfo">Tambah file .zprj untuk mulai</div><div style="padding:3px 10px 6px;font-size:11px;color:#7a828e;background:#fff">Mouse: klik garis/pola untuk memilih, seret kotak (klik kiri) untuk memilih banyak pola — pola yang bagian tengahnya masuk kotak terpilih utuh; saat Atur motif aktif, tahan Shift sambil menyeret, tombol tengah atau Spasi+seret untuk menggeser, scroll untuk zoom, klik kanan untuk menu. Ekspor PDF: lebar 146 cm, dipecah per 550 cm.</div></div>
 <div id="pemenu" hidden><button data-pa="off">Offset Pattern Outline</button><button data-pa="cut">Offset as Internal Line + Cut</button><button data-pa="str">Delete All Curve Points</button><button data-pa="unf">Unfold</button><div class="hr"></div><button data-pa="undo">Undo</button></div>
@@ -2399,6 +2399,17 @@ function peUnprepUI(){const b=$('#peunprep');if(b)b.disabled=!PE.groups.some((gr
 function peDelPats(){const pis=Object.keys(peSelLines()).map(Number).filter(i=>PE.pats[i]&&!PE.pats[i].del);if(!pis.length){toast('Klik pola yang mau dihapus dulu (centang Pilih banyak untuk beberapa pola)');return}
   const nm=pis.map(i=>PE.pats[i].name).slice(0,4).join(', ')+(pis.length>4?' …':'');if(!confirm('Hapus '+pis.length+' pola dari susunan?\n'+nm+'\n\nBisa dikembalikan dengan Undo.'))return;
   pePush();pis.forEach(i=>{PE.pats[i].del=1});PE.sel.clear();PE.gsel=null;PE_MK=null;PE.dirty=true;peDraw();toast(pis.length+' pola dihapus · Undo untuk mengembalikan')}
+/* ---- Edit gambar motif di Edit pola (memakai editor gambar skinsuit) ---- */
+function peEdOk(G){return !!(G&&G.key&&!G.txt&&!G.stag&&!G.tag&&!G.grain&&PE.imgs[G.key]&&PE.imgs[G.key].im)}
+async function peEdOpen(){const G=PE.gsel;if(!peEdOk(G)){toast('Pilih gambar motif dulu (Atur motif → ketuk gambar)');return}const I=PE.imgs[G.key];await peImgReady(I.im);
+  IE.peG=G;IE.cap=4096;/* ukuran asli dipakai sampai 4096 px */ieOpen({img:I.im})}
+async function peEdApply(G){try{const c=IE.c,u=(G.x1-G.x0)/IE.w0,v=(G.y1-G.y0)/IE.h0,ox=IE.ox||0,oy=IE.oy||0,w=IE.w,h=IE.h;
+    const b=await new Promise(r=>c.toBlob(r,'image/png'));const key='ed'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);peImgReg(key,new Uint8Array(await b.arrayBuffer()),'image/png');await peImgReady(PE.imgs[key].im);
+    pePush();const old=G.key,x0=G.x0+ox*u,y1=G.y1-oy*v;
+    /* gambar yang sama di pola lain (salinan / ulang) ikut diganti */
+    PE.gfx.filter(X=>X.key===old&&X.x0===G.x0&&X.x1===G.x1&&X.y0===G.y0&&X.y1===G.y1).forEach(X=>{X.key=key;X.x0=x0;X.x1=x0+w*u;X.y1=y1;X.y0=y1-h*v});
+    PE.dirty=true;peDraw();toast('Gambar diperbarui')}catch(e){toast('Gagal menyimpan gambar: '+e.message)}}
+{const b=$('#peedimg');if(b)b.onclick=peEdOpen;const _d=peDraw;peDraw=function(){_d();try{const x=$('#peedimg');if(x)x.disabled=!peEdOk(PE.gsel)}catch(e){}}}
 {const b=$('#pedelpat');if(b)b.onclick=peDelPats;const _d=peDraw;peDraw=function(){_d();try{const x=$('#pedelpat');if(x)x.disabled=!PE.sel.size}catch(e){}}}
 {const b=$('#peunprep');if(b)b.onclick=peUnprep;const _d=peDraw;peDraw=function(){_d();try{peUnprepUI()}catch(e){}}}
 
@@ -2691,10 +2702,11 @@ const cl01=v=>v<0?0:v>1?1:v;
 function ieCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 /* buka */
 $('#iedit').onclick=()=>{const L=cur();if(!L||L.t=='txt'||!ready(L))return;ieOpen(L)};
-function ieOpen(L){IE.L=L;const im=L.img;let w=im.naturalWidth,h=im.naturalHeight;const s=Math.min(1,2048/Math.max(w,h));w=Math.max(1,Math.round(w*s));h=Math.max(1,Math.round(h*s));
+function ieOpen(L){IE.L=L;const im=L.img;let w=im.naturalWidth,h=im.naturalHeight;const s=Math.min(1,(IE.cap||2048)/Math.max(w,h));w=Math.max(1,Math.round(w*s));h=Math.max(1,Math.round(h*s));
   IE.c=ieCanvas(w,h);IE.x=IE.c.getContext('2d',{willReadFrequently:true});IE.x.drawImage(im,0,0,w,h);IE.w=w;IE.h=h;IE.M=null;IE.mA=null;IE.ov=null;IE.undo=[];IE.redo=[];IE.changed=false;IE.w0=w;IE.h0=h;IE.ox=0;IE.oy=0;IE.crop=null;
   $('#ied').hidden=false;document.body.classList.add('iemode');ieSetTool(IE.tool);requestAnimationFrame(()=>{ieFit();ieDraw()});ieUndoUI()}
-function ieClose(apply){if(apply&&IE.changed){const L=IE.L,k=IE.c.width/IE.w0,src=IE.c.toDataURL('image/png'),im=new Image();
+function ieClose(apply){if(IE.peG){const G=IE.peG;IE.peG=null;IE.cap=0;if(apply&&IE.changed)peEdApply(G);$('#ied').hidden=true;$('#iesheet').hidden=true;document.body.classList.remove('iemode');IE.L=null;IE.c=null;IE.M=null;return}
+  if(apply&&IE.changed){const L=IE.L,k=IE.c.width/IE.w0,src=IE.c.toDataURL('image/png'),im=new Image();
     const p=P[sel],W=p.cv.width,H=p.cv.height,A=fullLayerMat(L,W,H,IE.w0,IE.h0),c=ap(A,IE.ox+IE.w/2,IE.oy+IE.h/2);
     im.onload=()=>{L.s=L.s*k;L.x=c[0]/W;L.y=c[1]/H;L.img=im;L.src=src;delete L.clo;view=null;render(sel);uiTools();toast('Gambar diperbarui')};im.src=src}
   $('#ied').hidden=true;$('#iesheet').hidden=true;document.body.classList.remove('iemode');IE.L=null;IE.c=null;IE.M=null}
@@ -2702,7 +2714,7 @@ let ieX0=0;$('#iex').onclick=()=>{if(IE.changed&&Date.now()-ieX0>3000){ieX0=Date
 $('#ieok').onclick=()=>{if(!$('#iesheet').hidden)$('#iesapply').click();ieClose(true)};
 /* undo */
 function ieSnap(){return{d:IE.x.getImageData(0,0,IE.w,IE.h),w:IE.w,h:IE.h,ox:IE.ox,oy:IE.oy}}
-function iePush(){IE.undo.push(ieSnap());if(IE.undo.length>12)IE.undo.shift();IE.redo=[];IE.changed=true;ieUndoUI()}
+function iePush(){IE.undo.push(ieSnap());if(IE.undo.length>(IE.w*IE.h>6e6?4:12))IE.undo.shift();IE.redo=[];IE.changed=true;ieUndoUI()}
 function ieRestore(s){IE.ox=s.ox||0;IE.oy=s.oy||0;IE.crop=null;if(s.w!==IE.w||s.h!==IE.h){IE.c.width=IE.w=s.w;IE.c.height=IE.h=s.h;IE.M=null;IE.mA=null;IE.ov=null;ieFit()}IE.x.putImageData(s.d,0,0);ieDraw()}
 $('#ieu').onclick=()=>{const s=IE.undo.pop();if(!s)return;IE.redo.push(ieSnap());ieRestore(s);ieUndoUI()};
 $('#ier').onclick=()=>{const s=IE.redo.pop();if(!s)return;IE.undo.push(ieSnap());ieRestore(s);ieUndoUI()};
