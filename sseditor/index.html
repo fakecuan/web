@@ -479,7 +479,7 @@ html,body{overscroll-behavior:none}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-17 r140</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-17 r141</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -4704,5 +4704,152 @@ async function pdfPageHR(doc,n){const pg=await doc.getPage(n),v0=pg.getViewport(
     if(!g){toast('Papan klip belum berisi gambar');return}
     if(g.blob)iePut(g.blob);else fetch(g.url).then(r=>r.blob()).then(iePut)},true);
   window.ieCopy=ieCopy;window.iePaste=iePaste}
+/* r141: cek DPI motif gambar untuk cetak sublim.
+   Patokan: < 100 DPI terlalu kecil (pecah/buram), 100–149 kurang tajam, 150–600 cukup (ideal 200–300),
+   > 600 DPI atau > 60 MP atau file > 40 MB terlalu besar (berat, tanpa manfaat cetak).
+   Saran: ganti gambar / upscale, atau ganti gambar / kecilkan ke 300 DPI. Mengecilkan hanya lewat tombol + konfirmasi. */
+const DQ={LO:100,OK:150,HI:600,MP:60e6,MB:40,acc:{},seen:new WeakMap(),peSeen:{},t:0,bt:0,pt:0,pass:0};
+const dqE=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dqN=(v,d)=>Number(v).toFixed(d||0).replace('.',',');
+const dqCm=mm=>dqN(mm/10,mm<100?1:0);
+function dqLvl(dpi,px,mb){return dpi<DQ.LO?'low':dpi<DQ.OK?'warn':(dpi>DQ.HI||px>DQ.MP||mb>DQ.MB)?'high':'ok'}
+function dqBytes(src,I){if(I&&I.bytes)return I.bytes.byteLength||I.bytes.length||0;if(typeof src!='string'||src.slice(0,5)!='data:')return 0;const i=src.indexOf(',');return Math.round((src.length-i-1)*(src.slice(0,i).indexOf('base64')>=0?.75:1))}
+function dqCalc(nw,nh,wmm,hmm,bytes){if(!(nw>0&&nh>0&&wmm>.5&&hmm>.5))return null;const dpi=Math.min(nw/(wmm/25.4),nh/(hmm/25.4)),mb=(bytes||0)/1048576;return{dpi,nw,nh,wmm,hmm,mb,px:nw*nh,lvl:dqLvl(dpi,nw*nh,mb)}}
+/* ukuran cetak lapisan gambar di editor skinsuit: lebar = skala × lebar kanvas bagian (mm) */
+function dqLayer(p,L){try{if(!p||!L||L.t=='txt'||!L.img)return null;const im=L.img,nw=im.naturalWidth||im.width,nh=im.naturalHeight||im.height;if(!nw||!nh)return null;
+  const u=pUnit(p),wmm=Math.abs(L.s*u*(L.sx||1)),hmm=Math.abs(L.s*u*(nh/nw)*(L.sy||1));return dqCalc(nw,nh,wmm,hmm,dqBytes(L.src))}catch(e){return null}}
+function dqMime(s){return /^data:image\/jpe?g/i.test(String(s||''))?'image/jpeg':'image/png'}
+function dqNeed(q,k){return Math.ceil(q.wmm/25.4*k)+' × '+Math.ceil(q.hmm/25.4*k)+' px'}
+function dqTip(q){const sz=dqCm(q.wmm)+' × '+dqCm(q.hmm)+' cm',d=Math.round(q.dpi),px=q.nw+' × '+q.nh+' px',mb=q.mb>=1?', '+dqN(q.mb,1)+' MB':'';
+  if(q.lvl=='low')return{h:'DPI terlalu kecil: '+d+' DPI',t:'Gambar '+px+' dicetak '+sz+' akan pecah atau buram di sublim. Butuh minimal '+dqNeed(q,150)+', ideal '+dqNeed(q,300)+' (300 DPI). Ganti dengan gambar yang lebih besar, atau upscale.'};
+  if(q.lvl=='warn')return{h:'Kurang tajam: '+d+' DPI',t:'Gambar '+px+' dicetak '+sz+' bisa kurang tajam di sublim. Disarankan minimal 150 DPI ('+dqNeed(q,150)+'), ideal 200 sampai 300 DPI. Ganti gambar atau upscale.'};
+  if(q.lvl=='high')return q.dpi>DQ.HI?{h:'Gambar terlalu besar: '+d+' DPI',t:'Gambar '+px+mb+' dicetak '+sz+' jauh di atas kebutuhan sublim (300 DPI cukup: '+dqNeed(q,300)+'). File jadi berat, export lambat, dan bisa gagal di HP. Ganti gambar atau kecilkan ke 300 DPI.'}
+    :{h:'File gambar sangat besar',t:'Gambar '+px+mb+' ('+d+' DPI di '+sz+') sangat berat untuk diproses. Export bisa lambat atau gagal di HP. Ganti gambar atau kecilkan.'};
+  return{h:'DPI pas: '+d+' DPI',t:'Dicetak '+sz+', cukup untuk sublim.'}}
+/* faktor kecilkan: ke 300 DPI dan maks 60 MP, tidak pernah di bawah 150 DPI */
+function dqShrinkF(q){let f=q.dpi>300?300/q.dpi:1;if(q.px>DQ.MP)f=Math.min(f,Math.sqrt(DQ.MP/q.px));if(f*q.dpi<DQ.OK)f=DQ.OK/q.dpi;return f<.95?f:0}
+/* faktor upscale: ke 300 DPI, maks 4×, maks 60 MP, sebatas memori perangkat */
+function dqUpF(q){let f=Math.min(4,300/q.dpi,Math.sqrt(DQ.MP/q.px));if(f<1.05)return 0;try{f*=hrFit(q.nw*f,q.nh*f)}catch(e){}return f>1.05?f:0}
+function dqResize(src,W,H){let cur=src,cw=src.naturalWidth||src.width,ch=src.naturalHeight||src.height;
+  const step=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(cur,0,0,w,h);return c};
+  while(cw>W*2||ch>H*2){cw=Math.max(W,Math.round(cw/2));ch=Math.max(H,Math.round(ch/2));cur=step(cw,ch)}
+  while(cw*2<W&&ch*2<H){cw*=2;ch*=2;cur=step(cw,ch)}
+  return step(W,H)}
+function dqCanvasURL(c,mime){return mime=='image/jpeg'?c.toDataURL('image/jpeg',.95):c.toDataURL('image/png')}
+const dqUpMsg=(q,W,H,d2)=>'Upscale gambar dari '+q.nw+' × '+q.nh+' px ke '+W+' × '+H+' px (sekitar '+d2+' DPI di ukuran cetak '+dqCm(q.wmm)+' × '+dqCm(q.hmm)+' cm)?'
+  +(d2<DQ.OK?'\n\nHasilnya masih di bawah 150 DPI'+(W>=q.nw*3.95?' karena upscale dibatasi 4×':' karena memori perangkat tidak cukup')+'. Untuk ukuran cetak ini sebaiknya pakai file asli yang lebih besar.':'')
+  +'\n\nUpscale di aplikasi membuat tepi lebih halus, tapi tidak menambah detail yang hilang. Hasil terbaik tetap dari file asli yang lebih besar, atau upscaler AI di PC (misalnya Upscayl).';
+const dqShrMsg=(q,W,H,d2)=>'Kecilkan gambar dari '+q.nw+' × '+q.nh+' px'+(q.mb>=1?' ('+dqN(q.mb,1)+' MB)':'')+' ke '+W+' × '+H+' px, sekitar '+d2+' DPI di ukuran cetak '+dqCm(q.wmm)+' × '+dqCm(q.hmm)+' cm?\n\nUkuran cetak tidak berubah, dan hasil sublim tetap tajam.';
+
+/* ---- editor skinsuit ---- */
+function dqMainApply(id,L,c,mime,msg){return new Promise(res=>{let url;try{url=dqCanvasURL(c,mime)}catch(e){toast('Gagal memproses gambar');res(false);return}
+  const im=new Image();im.onload=()=>{try{libAdd(im)}catch(e){}L.img=im;L.src=url;delete L.clo;view=null;render(id);if(id!==sel){try{syncTwins(id)}catch(e){}}uiTools();drawPv();toast(msg);res(true)};
+  im.onerror=()=>{toast('Gagal memproses gambar');res(false)};im.src=url})}
+async function dqUpMain(id,L){const q=dqLayer(P[id],L);if(!q)return;const f=dqUpF(q);if(!f){toast(q.dpi>=280?'Gambar sudah cukup tajam':'Memori perangkat tidak cukup untuk upscale gambar ini');return}
+  const W=Math.round(q.nw*f),H=Math.round(q.nh*f),d2=Math.round(q.dpi*f);
+  if(await dvaAsk(dqUpMsg(q,W,H,d2)+' Bisa dibatalkan dengan Undo.',{ok:'Upscale'})!==true)return;
+  busy('Upscale gambar…');await tick();try{await dqMainApply(id,L,dqResize(L.img,W,H),dqMime(L.src),'Gambar di-upscale ke '+d2+' DPI')}catch(e){toast('Upscale gagal: '+(e.message||e))}finally{busy(null)}}
+async function dqShrMain(id,L){const q=dqLayer(P[id],L);if(!q)return;const f=dqShrinkF(q);if(!f){toast('Gambar ini tidak perlu dikecilkan');return}
+  const W=Math.max(1,Math.round(q.nw*f)),H=Math.max(1,Math.round(q.nh*f)),d2=Math.round(q.dpi*f);
+  if(await dvaAsk(dqShrMsg(q,W,H,d2)+' Bisa dibatalkan dengan Undo.',{ok:'Kecilkan'})!==true)return;
+  busy('Mengecilkan gambar…');await tick();try{await dqMainApply(id,L,dqResize(L.img,W,H),dqMime(L.src),'Gambar dikecilkan ke '+d2+' DPI')}catch(e){toast('Gagal mengecilkan: '+(e.message||e))}finally{busy(null)}}
+function dqBadge(){const h=$('#hint');let b=$('#dqb');if(!b){if(!h)return;b=document.createElement('div');b.id='dqb';b.hidden=true;h.after(b);
+    b.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button[data-a]');if(!t||!sel)return;const a=t.dataset.a,L=A(P[sel]);
+      if(a=='rep'){const r=$('#repimg');if(r)r.click()}else if(a=='up')dqUpMain(sel,L);else if(a=='shr')dqShrMain(sel,L);else if(a=='all')dqListMain()})}
+  const p=sel&&P[sel],q=p&&dqLayer(p,A(p));if(!q){b.hidden=true;b.removeAttribute('data-k');return}
+  const T=dqTip(q),k=q.lvl+Math.round(q.dpi)+':'+q.nw;if(!b.hidden&&b.dataset.k===k)return;b.dataset.k=k;b.hidden=false;b.className='dq '+q.lvl;
+  b.innerHTML=q.lvl=='ok'?'<b>✓ '+dqE(T.h)+'</b> · '+dqE(T.t)
+    :'<b>⚠ '+dqE(T.h)+'</b><div>'+dqE(T.t)+'</div><div class="dqa"><button type="button" data-a="rep">Ganti gambar</button>'
+     +(q.lvl=='high'?(dqShrinkF(q)?'<button type="button" data-a="shr">Kecilkan ke '+Math.round(q.dpi*dqShrinkF(q))+' DPI</button>':''):(dqUpF(q)?'<button type="button" data-a="up">Upscale</button>':''))
+     +'<button type="button" data-a="all">Cek semua</button></div>'}
+function dqItemsMain(){const out=[];Object.keys(P).forEach(id=>{const p=P[id];(p.layers||[]).forEach((L,i)=>{const q=dqLayer(p,L);if(q)out.push({id,i,L,q,img:L.img})})});return out}
+function dqCount(it){const c={low:new Set(),warn:new Set(),high:new Set(),ok:new Set()};it.forEach(o=>c[o.q.lvl].add(o.img||o.key));return{low:c.low.size,warn:c.warn.size,high:c.high.size,ok:c.ok.size}}
+function dqSumText(c){const m=[];if(c.low)m.push(c.low+' gambar DPI-nya terlalu kecil');if(c.warn)m.push(c.warn+' gambar kurang tajam');if(c.high)m.push(c.high+' gambar terlalu besar');return m.join(', ')}
+function dqScanMain(){if(document.body.classList.contains('pemode'))return;const nw=[];dqItemsMain().forEach(o=>{const prev=DQ.seen.get(o.L);if(o.q.lvl!='ok'&&prev!==o.q.lvl)nw.push(o);DQ.seen.set(o.L,o.q.lvl)});
+  if(nw.length)toast('Cek cetak sublim: '+dqSumText(dqCount(nw))+'. Lihat ⋯ → Cek kualitas cetak.')}
+{const _u=uiTools;uiTools=function(){const r=_u.apply(this,arguments);try{dqBadge()}catch(e){}return r}}
+{const _r=render;render=function(id){const r=_r.apply(this,arguments);clearTimeout(DQ.t);DQ.t=setTimeout(()=>{try{dqScanMain()}catch(e){}},800);
+  if(id==sel){clearTimeout(DQ.bt);DQ.bt=setTimeout(()=>{try{dqBadge()}catch(e){}},200)}return r}}
+
+/* ---- daftar "Cek kualitas cetak" ---- */
+const DQ_NOTE='Patokan cetak sublim: di bawah 100 DPI pecah atau buram, 100 sampai 149 DPI kurang tajam, 150 sampai 600 DPI cukup (ideal 200 sampai 300), di atas 600 DPI atau lebih dari 60 MP atau 40 MB terlalu besar. DPI dihitung dari ukuran gambar di pola.';
+function dqDlg(title,rows,okN,note){let d=$('#dqdlg');if(!d){d=document.createElement('div');d.id='dqdlg';d.hidden=true;
+    d.innerHTML='<div class="dvbox" role="dialog" aria-modal="true"><div class="dqhd"><b></b><button type="button" data-x aria-label="Tutup">✕</button></div><div class="dqlist"></div><small class="dqnote"></small></div>';
+    d.addEventListener('click',e=>{if(e.target===d||(e.target.closest&&e.target.closest('[data-x]'))){d.hidden=true;return}
+      const t=e.target.closest&&e.target.closest('button[data-k]');if(t&&d._acts&&d._acts[t.dataset.k])d._acts[t.dataset.k]()})}
+  const host=document.body.classList.contains('pemode')&&$('#pe')||document.body;if(d.parentNode!==host)host.appendChild(d);
+  d._acts=[];d.querySelector('.dqhd b').textContent=title;
+  const ord={low:0,warn:1,high:2};rows.sort((a,b)=>ord[a.q.lvl]-ord[b.q.lvl]||a.q.dpi-b.q.dpi);
+  d.querySelector('.dqlist').innerHTML=(rows.length?rows.map(r=>{const T=dqTip(r.q);
+      return '<div class="dq '+r.q.lvl+'"><b>⚠ '+dqE(r.name)+': '+dqE(T.h)+'</b><div>'+dqE(T.t)+'</div><div class="dqa">'
+        +r.btn.map(([lab,fn])=>{d._acts.push(fn);return '<button type="button" data-k="'+(d._acts.length-1)+'">'+dqE(lab)+'</button>'}).join('')+'</div></div>'}).join('')
+     :'<div class="dq ok"><b>✓ Semua motif gambar pas untuk cetak sublim.</b></div>')
+    +(rows.length&&okN?'<div class="dq ok">✓ '+okN+' gambar lain sudah pas.</div>':'');
+  d.querySelector('.dqnote').textContent=(note?note+' ':'')+DQ_NOTE;d.hidden=false}
+function dqListMain(){const it=dqItemsMain(),rows=[],c=dqCount(it);if(!it.length){toast('Belum ada motif gambar di pola');return}
+  const again=()=>{if(!$('#dqdlg').hidden)dqListMain()};
+  it.filter(o=>o.q.lvl!='ok').forEach(o=>{const p=P[o.id],btn=[['Pilih',()=>{$('#dqdlg').hidden=true;select(o.id);p.ai=o.i;uiTools();try{drawPv()}catch(e){}}]];
+    if(o.q.lvl=='high'){if(dqShrinkF(o.q))btn.push(['Kecilkan ke 300 DPI',async()=>{await dqShrMain(o.id,o.L);again()}])}else if(dqUpF(o.q))btn.push(['Upscale',async()=>{await dqUpMain(o.id,o.L);again()}]);
+    rows.push({q:o.q,name:(typeof NAME!='undefined'&&NAME[o.id])||(p.d&&(p.d.name||p.d.n))||o.id,btn})});
+  dqDlg('Cek kualitas cetak',rows,c.ok,rows.length?'Untuk mengganti gambar, tekan Pilih lalu Ganti gambar.':'')}
+{const m=$('#trmenu');if(m&&!$('#dqchk')){const b=document.createElement('button');b.className='chip rb';b.id='dqchk';b.type='button';b.title='Cek kualitas cetak (DPI motif)';b.setAttribute('aria-label','Cek kualitas cetak');
+  b.innerHTML='<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5l2 2 3.5-4"/></svg><span class="tml">Cek kualitas cetak</span>';
+  b.onclick=()=>{m.hidden=true;dqListMain()};m.appendChild(b)}}
+
+/* ---- Edit pola ---- */
+function dqGfxQ(G){try{if(!peEdOk(G))return null;const I=PE.imgs[G.key],im=I.im,Pt=PE.pats[G.pi];if(!Pt||!im.naturalWidth)return null;const M=peMul(Pt.M,G.Mo);
+  return dqCalc(im.naturalWidth,im.naturalHeight,Math.abs(G.x1-G.x0)*Math.hypot(M[0],M[1]),Math.abs(G.y1-G.y0)*Math.hypot(M[3],M[4]),dqBytes(null,I))}catch(e){return null}}
+/* satu baris per gambar: DPI terkecil dari semua tempat gambar itu dipakai */
+function dqItemsPE(){const by={};(PE.gfx||[]).forEach(G=>{const q=dqGfxQ(G);if(!q)return;const o=by[G.key];if(!o)by[G.key]={key:G.key,G,q,n:1};else{o.n++;if(q.dpi<o.q.dpi){o.q=q;o.G=G}}});
+  return Object.values(by).map(o=>(o.q.lvl=dqLvl(o.q.dpi,o.q.px,o.q.mb),o))}
+async function dqPeApply(old,c,mime,msg){const b=await new Promise(r=>c.toBlob(r,mime,.95));if(!b)throw new Error('gambar tidak bisa dibuat');
+  const key='dq'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);peImgReg(key,new Uint8Array(await b.arrayBuffer()),mime);await peImgReady(PE.imgs[key].im);
+  pePush();PE.gfx.forEach(X=>{if(X.key===old)X.key=key});PE.dirty=true;peDraw();toast(msg)}
+async function dqPeFix(o,up){const I=PE.imgs[o.key];if(!I||!I.im)return;await peImgReady(I.im);const q=o.q,f=up?dqUpF(q):dqShrinkF(q);
+  if(!f){toast(up?(q.dpi>=280?'Gambar sudah cukup tajam':'Memori perangkat tidak cukup untuk upscale gambar ini'):'Gambar ini tidak perlu dikecilkan');return}
+  const W=Math.max(1,Math.round(q.nw*f)),H=Math.max(1,Math.round(q.nh*f)),d2=Math.round(q.dpi*f);
+  if(await dvaAsk((up?dqUpMsg(q,W,H,d2):dqShrMsg(q,W,H,d2))+(o.n>1?' Berlaku untuk '+o.n+' tempat gambar ini dipakai.':'')+' Hanya mengubah Edit pola, dan bisa dibatalkan dengan Undo.',{ok:up?'Upscale':'Kecilkan'})!==true)return;
+  busy(up?'Upscale gambar…':'Mengecilkan gambar…');await tick();
+  try{await dqPeApply(o.key,dqResize(I.im,W,H),/jpe?g/i.test(I.mime||'')?'image/jpeg':'image/png',(up?'Gambar di-upscale ke ':'Gambar dikecilkan ke ')+d2+' DPI')}catch(e){toast('Gagal: '+(e.message||e))}finally{busy(null)}}
+function dqListPE(){const it=dqItemsPE(),rows=[],c=dqCount(it);if(!it.length){toast('Belum ada motif gambar di Edit pola');return}
+  const again=()=>{if(!$('#dqdlg').hidden)dqListPE()};
+  it.filter(o=>o.q.lvl!='ok').forEach(o=>{const Pt=PE.pats[o.G.pi]||{},btn=[['Pilih',()=>{$('#dqdlg').hidden=true;PE.gsel=o.G;peDraw()}]];
+    if(o.q.lvl=='high'){if(dqShrinkF(o.q))btn.push(['Kecilkan ke 300 DPI',async()=>{await dqPeFix(o,false);again()}])}else if(dqUpF(o.q))btn.push(['Upscale',async()=>{await dqPeFix(o,true);again()}]);
+    rows.push({q:o.q,name:(Pt.name||('Pola '+(o.G.pi+1)))+(o.n>1?' (+'+(o.n-1)+' tempat lain)':''),btn})});
+  dqDlg('Cek kualitas cetak',rows,c.ok,rows.length?'Untuk mengganti gambar, tekan Pilih lalu Edit gambar, atau perbaiki motifnya di editor skinsuit lalu tambahkan .zprj lagi.':'')}
+function dqPeBadge(){const ed=$('#peedimg');if(!ed)return;let b=$('#pedqb');if(!b){b=document.createElement('button');b.type='button';b.id='pedqb';b.hidden=true;b.onclick=dqListPE;ed.after(b)}
+  const G=PE.gsel,q=G&&dqGfxQ(G);if(!q){b.hidden=true;return}const T=dqTip(q);b.hidden=false;b.className='dq '+q.lvl;b.textContent=(q.lvl=='ok'?'✓ ':'⚠ ')+Math.round(q.dpi)+' DPI';b.title=T.h+'. '+T.t}
+function dqScanPE(){if(!document.body.classList.contains('pemode'))return;const nw=[];dqItemsPE().forEach(o=>{if(o.q.lvl!='ok'&&DQ.peSeen[o.key]!==o.q.lvl)nw.push(o);DQ.peSeen[o.key]=o.q.lvl});
+  if(nw.length)toast('Cek cetak sublim: '+dqSumText(dqCount(nw))+'. Lihat File → Cek kualitas cetak.')}
+{const _d=peDraw;peDraw=function(){const r=_d.apply(this,arguments);try{dqPeBadge()}catch(e){}clearTimeout(DQ.pt);DQ.pt=setTimeout(()=>{try{dqScanPE()}catch(e){}},1000);return r}}
+{const a=$('#pesaveas');if(a&&!$('#pedqchk')){const b=document.createElement('button');b.id='pedqchk';b.type='button';b.textContent='Cek kualitas cetak';
+  b.onclick=()=>{document.querySelectorAll('#pe .pegrp.open').forEach(x=>x.classList.remove('open'));dqListPE()};a.after(b)}}
+
+/* ---- sebelum export: ingatkan sekali kalau ada motif yang kurang pas ---- */
+document.addEventListener('click',async e=>{const b=e.target&&e.target.closest&&e.target.closest('#opdf,#opdfas,#ozprj,#pesave');if(!b||DQ.pass||b.disabled)return;
+  const pe=b.id=='pesave';let it;try{it=pe?dqItemsPE():dqItemsMain()}catch(x){return}const bad=it.filter(o=>o.q.lvl!='ok');if(!bad.length)return;
+  const sig=bad.map(o=>(o.key||o.id+':'+o.i)+':'+o.q.lvl+':'+Math.round(o.q.dpi)).join('|');if(DQ.acc[pe?'pe':'m']===sig)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const ok=await dvaAsk('Sebelum export, ada motif yang kurang pas untuk cetak sublim: '+dqSumText(dqCount(bad))+'.\n\nPerbaiki dulu (ganti, upscale, atau kecilkan), atau lanjutkan export apa adanya?',{ok:'Lanjutkan export',cancel:'Perbaiki dulu'});
+  if(ok===true){DQ.acc[pe?'pe':'m']=sig;DQ.pass=1;try{b.click()}finally{DQ.pass=0}}
+  else if(ok===false){if(pe)dqListPE();else{const m=$('#mch');if(m)m.hidden=true;dqListMain()}}},true);
+{const css=document.createElement('style');css.textContent=`
+.dq{margin:4px 0 6px;padding:7px 10px;border-radius:10px;font:12.5px/1.4 system-ui,sans-serif;text-align:left;background:#eef7ee;color:#1e5e2a;border:1px solid #cfe6d2}
+.dq.ok{padding:4px 10px;font-size:12px}
+.dq.warn{background:#fff6e0;color:#7a5200;border-color:#efd9a0}
+.dq.low{background:#fdeceb;color:#9b1c14;border-color:#f1c2bd}
+.dq.high{background:#eaf1fd;color:#1d4b8f;border-color:#c6d8f5}
+.dq .dqa{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dq .dqa button{min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #cfd5dd;background:#fff;color:#20242b;font:600 12.5px system-ui,sans-serif;cursor:pointer}
+#dqdlg{position:fixed;inset:0;z-index:880;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}
+#dqdlg[hidden]{display:none!important}
+#dqdlg .dvbox{background:#fff;color:#20242b;border-radius:14px;padding:14px 16px;width:min(94vw,560px);max-height:86vh;overflow:auto;font:14px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px #0005}
+#dqdlg .dqhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:15px}
+#dqdlg .dqhd button{border:0;background:none;font-size:18px;min-width:40px;min-height:40px;cursor:pointer;color:#20242b}
+#dqdlg .dqnote{display:block;color:#5b6472;font-size:11.5px;margin-top:6px}
+#pedqb{margin:0 0 0 6px;padding:0 10px;min-height:32px;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer}
+#pedqb[hidden]{display:none!important}
+#dqb[hidden]{display:none!important}
+`;document.head.appendChild(css)}
 </script>
 </body></html>
