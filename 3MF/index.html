@@ -39,6 +39,9 @@ header .title small{display:block;font-weight:500;color:var(--muted);font-size:1
 #platebar{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:8;align-items:center}
 #platebar .pill:disabled{opacity:.4}
 #platebar #plLock.on{border-color:var(--acc);color:var(--acc2)}
+#platebar #plDel{padding:7px 8px}#platebar #plDel svg{width:16px;height:16px}#platebar #plDel:not(:disabled){color:var(--warn)}
+#app.lay-pc #platebar #plDel:hover:not(:disabled){background:var(--warn);color:#fff}
+.pldst{display:flex;align-items:center;gap:8px;margin:2px 0 10px}.pldst select{flex:1}
 #selbox{position:fixed;border:1.5px dashed var(--acc);background:rgba(0,174,66,.12);pointer-events:none;display:none;z-index:50}
 #viewbtns .ib.on{color:var(--acc2);border-color:var(--acc)}
 #chip{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(28,31,35,.92);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:12px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
@@ -304,7 +307,7 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
       <div class="seg" id="selmode"><button data-sm="object" class="on">Objek</button><button data-sm="part">Part</button></div>
       <div id="multiRow"><button class="pill touchonly" id="multiBtn" style="display:none">Pilih banyak</button><button class="pill" id="allBtn" style="display:none">Semua</button><button class="pill" id="noneBtn" style="display:none">Kosongkan</button></div>
     </div>
-    <div id="platebar" style="display:none"><button class="pill" id="plPrev" title="Plate sebelumnya">‹</button><span class="pill" id="plLbl" style="cursor:default"></span><button class="pill" id="plNext" title="Plate berikutnya">›</button><button class="pill" id="plAdd" title="Tambah plate kosong">+ Plate</button><button class="pill" id="plLock" title="Kunci plate: seret area kosong untuk memilih kotak, seret objek untuk memindah">Kunci</button></div>
+    <div id="platebar" style="display:none"><button class="pill" id="plPrev" title="Plate sebelumnya">‹</button><span class="pill" id="plLbl" style="cursor:default"></span><button class="pill" id="plNext" title="Plate berikutnya">›</button><button class="pill" id="plAdd" title="Tambah plate kosong">+ Plate</button><button class="pill" id="plDel" title="Hapus plate ini" aria-label="Hapus plate ini"></button><button class="pill" id="plLock" title="Kunci plate: seret area kosong untuk memilih kotak, seret objek untuk memindah">Kunci</button></div>
     <div id="selbox"></div>
     <div id="viewbtns">
       <button class="ib" id="vFit" title="Lihat semua"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -346,7 +349,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -482,8 +485,10 @@ function snap() {
 function restore(s) { state.objects = s.objects; state.filaments = s.filaments; state.plate = s.plate; plateMin = s.plates || 1; sel = s.sel; }
 let dirty = false, allowLeave = false;
 function push() { dirty = true; undoS.push(snap()); if (undoS.length > 60) undoS.shift(); redoS.length = 0; }
-function undo() { if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); buildPlate(); refresh(true); }
-function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); buildPlate(); refresh(true); }
+// setelah undo/redo: plate aktif jangan menunjuk plate yang sudah tidak ada (misalnya plate yang dihapus)
+function clampPlate() { const n = Math.max(plateMin, ...state.objects.map(o => (o.plate || 0) + 1)); if (curPlate > n - 1) curPlate = n - 1; }
+function undo() { if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); clampPlate(); buildPlate(); refresh(true); }
+function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); clampPlate(); buildPlate(); refresh(true); }
 
 // ================= THREE =================
 const view = $('#view');
@@ -841,7 +846,7 @@ function syncTopUI() {
   document.querySelectorAll('#selmode button').forEach(b => b.classList.toggle('on', b.dataset.sm === selMode));
   const mb = $('#multiBtn'); if (mb) { mb.style.display = visObjs().length > 1 ? 'flex' : 'none'; mb.classList.toggle('on', multiPick); }
   $('#allBtn').style.display = visObjs().length > 1 && sel.length < visObjs().length ? 'flex' : 'none'; $('#noneBtn').style.display = sel.length ? 'flex' : 'none';
-  const pb = $('#platebar'); if (pb) { pb.style.display = state.objects.length ? 'flex' : 'none'; $('#plLbl').textContent = `Plate ${curPlate + 1} / ${plateCount()}`;
+  const pb = $('#platebar'); if (pb) { pb.style.display = state.objects.length || plateCount() > 1 ? 'flex' : 'none'; $('#plDel').disabled = plateCount() <= 1; $('#plDel').title = `Hapus plate ${curPlate + 1}`; $('#plLbl').textContent = `Plate ${curPlate + 1} / ${plateCount()}`;
     $('#plLock').classList.toggle('on', plateLocked); $('#plPrev').disabled = curPlate <= 0; $('#plNext').disabled = curPlate >= plateCount() - 1; }
 }
 function refresh(full) {
@@ -2087,6 +2092,8 @@ function renderPanel() {
     h += `<div class="ph"><h3>Lainnya</h3><span>File, plate &amp; tampilan</span></div>
       <div class="sub" style="margin-top:2px">File</div>
       <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="addfile" style="grid-column:1/-1">+ Tambah STL/3MF ke proyek</button>${plateNums().length > 1 ? '<button class="btn" data-a="splitsave" style="grid-column:1/-1">Simpan tiap plate jadi file sendiri</button>' : ''}</div>
+      <div class="sub">Plate</div>
+      <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="pladd">+ Tambah plate</button><button class="btn danger" data-a="pldel" ${plateCount() <= 1 ? 'disabled' : ''}>Hapus plate ${curPlate + 1}</button></div>
       <div class="sub">Ukuran plate</div>
       <div class="row"><select id="plateSel" style="flex:1">${PSZ.map(([v, l]) => `<option value="${v}" ${state.plate === v ? 'selected' : ''}>${l}</option>`).join('')}${PSZ.some(([v]) => v === state.plate) ? '' : `<option value="${state.plate}" selected>${state.plate} mm</option>`}</select></div>
       <div class="sub">Tata letak layar</div>
@@ -2203,6 +2210,8 @@ $('#panel').addEventListener('click', e => {
     case 'arrcol': arrangeColor(); break;
     case 'addfile': $('#fileAdd').click(); break;
     case 'splitsave': saveEachPlate(); break;
+    case 'pladd': newPlate(); break;
+    case 'pldel': askDeletePlate(curPlate); break;
     case 'shape': addShape(b.dataset.k, $('#shAs .on')?.dataset.as || 'object'); break;
   }
 });
@@ -2246,6 +2255,49 @@ function newPlate() { const n = plateCount(), last = n - 1; const empty = !state
 $('#plPrev').onclick = () => setPlate(curPlate - 1);
 $('#plNext').onclick = () => setPlate(curPlate + 1);
 $('#plAdd').onclick = newPlate;
+// hapus plate: plate sesudahnya naik satu nomor; objek di plate itu ikut dihapus atau dipindah ke plate lain
+function askDeletePlate(i = curPlate) {
+  const n = plateCount(); if (n <= 1) return toast('Plate terakhir tidak bisa dihapus');
+  const objs = state.objects.filter(o => (o.plate || 0) === i);
+  if (!objs.length) return deletePlate(i, 'del');
+  const others = [...Array(n).keys()].filter(k => k !== i), def = i > 0 ? i - 1 : i + 1;
+  const cnt = state.objects.filter(o => (o.plate || 0) === def).length;
+  modal(`<h3>Hapus plate ${i + 1}?</h3><p>Plate ini berisi <b>${objs.length} objek</b>. Mau diapakan objeknya?</p>
+    <div class="sub">Pindahkan objek ke</div>
+    <div class="pldst"><select id="pdTo">${others.map(k => { const c = state.objects.filter(o => (o.plate || 0) === k).length;
+      return `<option value="${k}" ${k === def ? 'selected' : ''}>Plate ${k + 1}${c ? ` (${c} objek)` : ' (kosong)'}</option>`; }).join('')}</select></div>
+    <div class="vstack">
+      <button class="btn pri col" id="pdMove" style="padding:10px 12px">Pindahkan objek, lalu hapus plate<span class="lb" id="pdHint" style="color:#e6ffe9"></span></button>
+      <button class="btn danger col" id="pdDel" style="padding:10px 12px">Hapus plate beserta ${objs.length} objeknya<span class="lb">Masih bisa dikembalikan dengan Undo</span></button>
+    </div>
+    <div class="acts"><button class="btn" data-close>Batal</button></div>`);
+  const hint = () => { const k = +$('#pdTo').value, c = state.objects.filter(o => (o.plate || 0) === k).length;
+    $('#pdHint').textContent = c ? `Plate ${k + 1} sudah berisi ${c} objek, posisinya bisa bertumpuk` : `Posisi objek tetap seperti sekarang`; };
+  hint(); $('#pdTo').onchange = hint;
+  $('#pdMove').onclick = () => { const k = +$('#pdTo').value; closeModal(); deletePlate(i, 'move', k); };
+  $('#pdDel').onclick = () => { closeModal(); deletePlate(i, 'del'); };
+}
+function deletePlate(i, mode, to) {
+  const n = plateCount(); if (n <= 1 || i < 0 || i >= n) return;
+  push();
+  const here = state.objects.filter(o => (o.plate || 0) === i);
+  let clash = false;
+  if (mode === 'move') {
+    const there = state.objects.filter(o => (o.plate || 0) === to).map(o => worldBox(o));
+    clash = here.some(o => { const b = worldBox(o); return there.some(t => t.intersectsBox(b)); });
+    here.forEach(o => { o.plate = to; });
+  } else state.objects = state.objects.filter(o => (o.plate || 0) !== i);
+  state.objects.forEach(o => { if ((o.plate || 0) > i) o.plate = (o.plate || 0) - 1; });
+  plateMin = Math.max(1, Math.min(plateMin, n - 1));
+  const tgt = mode === 'move' ? (to > i ? to - 1 : to) : null;
+  curPlate = tgt != null ? tgt : curPlate > i ? curPlate - 1 : curPlate === i ? Math.max(0, i - 1) : curPlate;
+  sel = mode === 'move' ? here.map(o => ({ oid: o.id, pid: null })) : []; multi = sel.length > 1; selMode = 'object';
+  buildPlate(); refresh(true); camView('fit');
+  toast(mode === 'move' ? `Plate ${i + 1} dihapus, ${here.length} objek pindah ke plate ${to + 1}${tgt !== to ? ` (sekarang jadi plate ${tgt + 1})` : ''}${clash ? '. Ada yang bertumpuk, coba Atur otomatis' : ''}`
+    : here.length ? `Plate ${i + 1} dan ${here.length} objeknya dihapus. Bisa dikembalikan dengan Undo` : `Plate ${i + 1} dihapus. Bisa dikembalikan dengan Undo`);
+}
+$('#plDel').innerHTML = svg('trash');
+$('#plDel').onclick = () => askDeletePlate(curPlate);
 $('#plLock').onclick = () => { plateLocked = !plateLocked; refresh(false);
   toast(plateLocked ? 'Plate terkunci: seret area kosong untuk memilih, seret objek untuk memindah' : 'Plate tidak terkunci: seret area kosong untuk memutar kamera'); };
 const boxEl = document.getElementById('selbox');
@@ -3857,6 +3909,9 @@ function ctxItems(onObj) {
     { l: 'Atur otomatis', act: arrange, dis: !visObjs().length },
     { l: 'Atur per warna', act: arrangeColor, dis: !visObjs().length },
     { l: 'Lihat semua', k: 'F', act: () => camView('fit') },
+    '-',
+    { l: 'Tambah plate', act: newPlate },
+    { l: `Hapus plate ${curPlate + 1}…`, ic: 'trash', danger: true, act: () => askDeletePlate(curPlate), dis: plateCount() <= 1 },
   ];
   return [
     { head: headTxt(ts) },
@@ -3910,6 +3965,9 @@ const MENUS = {
     { l: 'Pusatkan di plate', act: centerSel, dis: !sel.length || isPartSel() },
     { l: 'Atur otomatis', act: arrange, dis: !visObjs().length },
     { l: 'Atur per warna', act: arrangeColor, dis: !visObjs().length },
+    '-',
+    { l: 'Tambah plate', act: newPlate },
+    { l: `Hapus plate ${curPlate + 1}…`, act: () => askDeletePlate(curPlate), dis: plateCount() <= 1, danger: true },
   ],
   view: () => [
     { l: 'Lihat semua', k: 'F', act: () => camView('fit') },
@@ -3995,7 +4053,7 @@ view.addEventListener('drop', async e => {
 
 buildPlate(); applyLayout(true); refresh(true); resize(); camView('iso');
 window.__ed = { _cam: (t, p) => { controls.target.set(...t); camera.position.set(...p); controls.update(); }, getInlayWorker, buildSurfaceText, textMode, liveText, buildWrappedText, holeInfo: () => { let n = 0; root.traverse(m => { if (m.isMesh && m.userData.cut) n++; }); return n; }, KC, kcApply, kcBuild, doInlay, editCornersOf, cornerInfo, pickRay: (o, d) => { scene.updateMatrixWorld(true); ray.set(V(...o), V(...d).normalize()); ray.far = Infinity; const fh = ray.firstHitOnly; ray.firstHitOnly = false; const h = ray.intersectObjects(root.children, true)[0]; ray.firstHitOnly = fh; if (h) pickFace(h); return !!h; }, JN, doJoin, jnSetup, getJnPrev: () => jnPrev, project: (x, y, z) => { const v = V(x, y, z).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, camView, skView: () => skView, SK, sketchPlace, drawSketch, extrudeFace, pickFace, roundCorners, boolOp, sketchOutline, getFaceSel: () => faceSel, state, build3MF, addText, buildText, stick, align, align9, tgts, setSel: (s, m) => { sel = s; if (m !== undefined) multi = m; selMode = s[0]?.pid ? 'part' : 'object'; refresh(true); }, setTool: t => { tool = t; collapsed = false; renderTabs(); renderPanel(); }, tdraft, rotate, scaleUniform, stickToHit, getAlignRef: () => alignRef, setAlignRef: r => { alignRef = r; }, worldBox };
-window.__t = { toast, wbox: o => worldBox(o), selectObj: id => { sel = [{ oid: id, pid: null }]; selMode = 'object'; refresh(true); }, toScreen: o => { const r = renderer.domElement.getBoundingClientRect(); const c = worldBox(o).getCenter(V()).project(camera); return [r.left + (c.x + 1) / 2 * r.width, r.top + (1 - c.y) / 2 * r.height]; }, addShape, plateCount, plateNums, build3MF, state, setTool: t => { tool = t; renderTabs(); refresh(true); }, get sel() { return sel; }, get curPlate() { return curPlate; }, get plateLocked() { return plateLocked; }, toggleLock: () => $('#plLock').click() };
+window.__t = { toast, wbox: o => worldBox(o), selectObj: id => { sel = [{ oid: id, pid: null }]; selMode = 'object'; refresh(true); }, toScreen: o => { const r = renderer.domElement.getBoundingClientRect(); const c = worldBox(o).getCenter(V()).project(camera); return [r.left + (c.x + 1) / 2 * r.width, r.top + (1 - c.y) / 2 * r.height]; }, addShape, plateCount, plateNums, build3MF, state, setTool: t => { tool = t; renderTabs(); refresh(true); }, get sel() { return sel; }, get curPlate() { return curPlate; }, get plateLocked() { return plateLocked; }, toggleLock: () => $('#plLock').click(), askDeletePlate, deletePlate, newPlate, setPlate, undo, redo, openFiles, get plateMin() { return plateMin; } };
 </script>
 </body>
 </html>
