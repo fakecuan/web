@@ -365,6 +365,20 @@ html,body{overscroll-behavior:none}
 #pe .pegm label{justify-content:space-between}
 #pe #penestg .pegm{min-width:210px}
 #pe #pensum{font-weight:500;opacity:.8}
+/* r137: tombol ambil lagi hasil edit dari aplikasi desain */
+.ieh #ieget[hidden]{display:none!important}
+/* Hue / Saturation ala Photoshop */
+#hsrow{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#hsrow button{width:28px;height:28px;border-radius:50%;border:2px solid #ffffff30;padding:0;cursor:pointer;position:relative;flex:0 0 28px}
+#hsrow button.on{border-color:#fff;box-shadow:0 0 0 2px var(--ac)}
+#hsrow button.u::after{content:'';position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--ac);border:1.5px solid #1d1d21}
+#hsrow button:disabled{opacity:.3;cursor:default}
+#hsrow .hsp{background:#ffffff14;color:#eee;display:flex;align-items:center;justify-content:center}
+#hsrow .hsp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#hsrow .hsp.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#hsrow #hsinfo{flex:1 0 100%;color:#aaa;font-size:11.5px}
+#iesheet.hs .ier input[data-k=h]{accent-color:#fff}
+@media (pointer:coarse){#hsrow button{width:34px;height:34px;flex-basis:34px}}
 </style></head>
 <body>
 <div id="view"></div>
@@ -463,7 +477,7 @@ html,body{overscroll-behavior:none}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-16 r136</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-16 r137</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -477,7 +491,7 @@ html,body{overscroll-behavior:none}
 <div class="modal" id="mdl" hidden><div class="mbox"><b>File siap disimpan</b><small id="dlinfo"></small>
   <button class="opt" id="dlgo" style="background:var(--ac);color:#fff;border-color:var(--ac)"><b style="color:#fff">Unduh sekarang</b></button>
   <div class="mact"><button data-x>Batal</button></div></div></div>
-<div id="ied" hidden><div class="ieh"><button id="iex" class="ietx">Batal</button><b>Edit gambar</b><button id="ieu" class="x hu" title="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="ier" class="x hu" title="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button><button id="iezf" class="x hu" title="Pas layar"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="ieopen" class="x" title="Buka dengan aplikasi lain"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg></button><button id="ieok" class="ietx pri">Selesai</button></div>
+<div id="ied" hidden><div class="ieh"><button id="iex" class="ietx">Batal</button><b>Edit gambar</b><button id="ieu" class="x hu" title="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="ier" class="x hu" title="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button><button id="iezf" class="x hu" title="Pas layar"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="ieopen" class="x" title="Buka dengan aplikasi lain"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg></button><button id="ieget" class="x" title="Ambil lagi hasil edit dari aplikasi desain" aria-label="Ambil lagi hasil edit" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button><button id="ieok" class="ietx pri">Selesai</button></div>
 <div class="iem"><canvas id="iev"></canvas><div id="iesheet" hidden><b id="iest"></b><div id="iesf"></div><div class="iesb"><button id="iescancel">Batal</button><button id="iesapply" class="pri">Terapkan</button></div></div></div>
 <div id="ieopt"></div><div id="ietools"></div></div>
 <div class="modal" id="mimg" hidden><div class="mbox"><b>Tambah gambar</b><small>Pilih sumber gambar untuk bagian ini.</small>
@@ -4519,5 +4533,88 @@ if(window.DivaNative){const _b=window.__divaBack;window.__divaBack=()=>{
   const up=()=>{if(!sum)return;const a=((sp&&sp.value)||'3').trim()||'3',o=nt&&nt.options[nt.selectedIndex];sum.textContent=a+' mm · '+(o?o.text:'30 dtk')};
   if(sp){sp.addEventListener('input',up);sp.addEventListener('change',up);sp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sp.blur();const g=$('#penestg');if(g)g.classList.remove('open')}})}
   if(nt)nt.addEventListener('change',up);up()}
+/* ================= r137: Edit gambar → buka di aplikasi desain (PC: simpan file + ambil lagi otomatis; HP/APK: menu Share) ================= */
+{const IEX={h:null,lm:0,sz:0,name:'',busy:0,t:0};
+  const isPC=()=>!window.DivaNative&&!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+  const getB=$('#ieget');
+  const ui=()=>{if(getB)getB.hidden=!(IE.c&&isPC())};
+  const blobOf=()=>new Promise(r=>IE.c.toBlob(b=>r(b),'image/png'));/* PNG = tanpa kompresi lossy, ukuran piksel sama dengan kanvas */
+  const loadImg=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bukan gambar'))};im.src=u});
+  /* masukkan gambar hasil edit ke kanvas Edit gambar: ukuran piksel apa adanya (tidak diperkecil), titik tengah tetap */
+  async function ieTake(f,auto){if(!IE.c||!f)return false;let im;try{im=await loadImg(f)}catch(e){if(!auto)toast('File itu tidak bisa dibaca sebagai gambar (pakai PNG atau JPG)');return false}
+    const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)return false;
+    if(w>8192||h>8192){toast('Gambar terlalu besar ('+w+' × '+h+' px). Maksimal 8192 px per sisi.');return false}
+    iePush();const cx=IE.ox+IE.w/2,cy=IE.oy+IE.h/2,ch=w!==IE.w||h!==IE.h,ow=IE.w,oh=IE.h;
+    if(ch){IE.c.width=IE.w=w;IE.c.height=IE.h=h;IE.ox=cx-w/2;IE.oy=cy-h/2}else IE.x.clearRect(0,0,w,h);
+    IE.x.drawImage(im,0,0);IE.M=null;IE.mA=null;IE.ov=null;IE.crop=null;IE.changed=true;ieFit();ieDraw();ieUndoUI();
+    toast(ch?'Hasil edit dimasukkan · ukuran berubah '+ow+' × '+oh+' → '+w+' × '+h+' px':'Hasil edit dari aplikasi desain dimasukkan. Bisa Undo.');return true}
+  ieTake.fn=1;window.ieTake=ieTake;
+  async function poll(manual){if(!IEX.h||!IE.c||IEX.busy)return;IEX.busy=1;try{const f=await IEX.h.getFile();
+      if(f.lastModified!==IEX.lm||f.size!==IEX.sz){if(!f.size)return;if(await ieTake(f,!manual)){IEX.lm=f.lastModified;IEX.sz=f.size}}
+      else if(manual)toast('File "'+IEX.name+'" belum berubah. Simpan dulu di aplikasi desain (PNG, nama yang sama).')}
+    catch(e){if(manual)toast('File belum bisa dibaca. Tutup dulu di aplikasi desain lalu coba lagi.')}finally{IEX.busy=0}}
+  const reset=()=>{IEX.h=null;IEX.lm=0;IEX.sz=0;IEX.name='';if(IEX.t){clearInterval(IEX.t);IEX.t=0}ui()};
+  addEventListener('focus',()=>poll(false));document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(false)});
+  {const _o=ieOpen;ieOpen=function(){reset();const r=_o.apply(this,arguments);ui();return r}}
+  {const _c=ieClose;ieClose=function(){reset();return _c.apply(this,arguments)}}
+  const pickFile=()=>{const i=document.createElement('input');i.type='file';i.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';i.style.display='none';document.body.appendChild(i);
+    i.onchange=async()=>{const f=i.files&&i.files[0];i.remove();if(f)await ieTake(f,false)};i.click()};
+  if(getB)getB.onclick=()=>{if(!IE.c)return;if(IEX.h)poll(true);else pickFile()};
+  const how='Gambar disimpan sebagai file PNG (ukuran asli, tanpa kompresi). Buka file itu di Photoshop atau Illustrator lalu edit.\n\n• Photoshop: simpan biasa (Ctrl+S, tetap PNG).\n• Illustrator: File › Export › Export As… › PNG, timpa file yang sama.\n\nBegitu Anda kembali ke jendela ini, hasil editnya otomatis masuk ke Edit gambar. Tombol ⟲ di atas untuk mengambil lagi secara manual.';
+  const pcOpen=async()=>{if(!localStorage.getItem('ie_ext_how')){const ok=await dvaAsk(how,{ok:'Simpan file',cancel:'Batal'});if(ok!==true)return;try{localStorage.setItem('ie_ext_how','1')}catch(e){}}
+    const name='edit-gambar-'+Date.now()+'.png';
+    if(window.showSaveFilePicker){let h;try{h=await showSaveFilePicker({suggestedName:name,types:[{description:'Gambar PNG',accept:{'image/png':['.png']}}]})}catch(e){if(e&&e.name==='AbortError')return;h=null}
+      if(h){try{const b=await blobOf(),w=await h.createWritable();await w.write(b);await w.close();const f=await h.getFile();
+          IEX.h=h;IEX.lm=f.lastModified;IEX.sz=f.size;IEX.name=h.name||name;ui();if(IEX.t)clearInterval(IEX.t);IEX.t=setInterval(()=>{if(!IE.c){reset();return}if(!document.hidden)poll(false)},2500);
+          toast('Tersimpan: '+IEX.name+'. Buka di Photoshop / Illustrator, edit, lalu simpan.');return}catch(e){toast('Gagal menyimpan file: '+((e&&e.message)||e))}}}
+    /* browser tanpa akses file: unduh biasa, ambil lagi lewat tombol ⟲ */
+    const b=await blobOf(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);ui();
+    toast('Gambar diunduh ke folder Unduhan. Setelah diedit, ketuk ⟲ untuk mengambil hasilnya.')};
+  const ob=$('#ieopen');if(ob){const _share=ob.onclick;ob.title='Buka di aplikasi desain (Photoshop, Illustrator, dll.)';
+    ob.onclick=e=>{if(!IE.c)return;if(isPC())return pcOpen();return _share&&_share.call(ob,e)}}
+  ui()}
+/* ---------- Hue / Saturation ala Photoshop: rentang warna (Master, Merah…Magenta), pipet, nilai per rentang ---------- */
+{const RG=[['m','Master (semua warna)',null,'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'],['r','Merah',0,'#ff0000'],['y','Kuning',60,'#ffff00'],['g','Hijau',120,'#00ff00'],['c','Cyan',180,'#00ffff'],['b','Biru',240,'#0000ff'],['p','Magenta',300,'#ff00ff']];
+  const HS={cur:'m',v:{},ctr:{},pick:false,on:false};
+  const rgbHsl=(r,g,b)=>{r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;if(!d)return[0,0,l,0];
+    const s=d/(1-Math.abs(2*l-1));let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;return[h,s,l,d]};
+  const hslRgb=(h,s,l)=>{const c=(1-Math.abs(2*l-1))*s,hp=h/60,x=c*(1-Math.abs(hp%2-1)),m=l-c/2;let r=0,g=0,b=0;
+    if(hp<1){r=c;g=x}else if(hp<2){r=x;g=c}else if(hp<3){g=c;b=x}else if(hp<4){g=x;b=c}else if(hp<5){r=x;b=c}else{r=c;b=x}return[(r+m)*255,(g+m)*255,(b+m)*255]};
+  const c01=v=>v<0?0:v>1?1:v;
+  /* bobot rentang seperti default Photoshop: penuh ±15°, memudar halus sampai ±45° */
+  const wgt=(h,c)=>{let d=Math.abs(h-c)%360;if(d>180)d=360-d;if(d<=15)return 1;if(d>=45)return 0;const t=(45-d)/30;return t*t*(3-2*t)};
+  const center=k=>HS.ctr[k]!=null?HS.ctr[k]:RG.find(r=>r[0]===k)[2];
+  const val=k=>HS.v[k]||{h:0,s:0,l:0};
+  const used=k=>{const o=HS.v[k];return!!o&&(o.h||o.s||o.l)};
+  function apply(v){HS.v[HS.cur]={h:v.h,s:v.s,l:v.l};const cz=!!v.cz;const M=val('m'),act=RG.slice(1).filter(r=>used(r[0])).map(r=>[center(r[0]),val(r[0])]);
+    pxOp((d,i,w)=>{let[h,s,l,ch]=rgbHsl(d[i],d[i+1],d[i+2]);let dh=M.h,ds=M.s/100,dl=M.l/100;
+      if(cz){h=((M.h%360)+360)%360;s=c01(.25+ds*.75)}
+      else{if(act.length&&ch>0){const k=Math.min(1,ch/.08);for(const[c,o]of act){const q=wgt(h,c)*k;if(q>0){dh+=o.h*q;ds+=o.s/100*q;dl+=o.l/100*q}}}
+        ds=ds<-1?-1:ds>1?1:ds;dl=dl<-1?-1:dl>1?1:dl;h=h+dh;s=ds>0?s+(1-s)*ds:s*(1+ds)}
+      l=dl>0?l+(1-l)*dl:l*(1+dl);const[r,g,b]=hslRgb(((h%360)+360)%360,c01(s),c01(l));d[i]+=(r-d[i])*w;d[i+1]+=(g-d[i+1])*w;d[i+2]+=(b-d[i+2])*w})}
+  const setSl=()=>{const o=val(HS.cur);$('#iesf').querySelectorAll('input[type=range]').forEach(el=>{const k=el.dataset.k;if(k in o){el.value=o[k];if(el.nextElementSibling)el.nextElementSibling.textContent=o[k]}})};
+  const kick=()=>{const el=$('#iesf input[type=range]');if(el)el.dispatchEvent(new Event('input',{bubbles:true}))};
+  function row(){const f=$('#iesf');if(!f)return;let w=$('#hsrow');if(!w){w=document.createElement('div');w.id='hsrow';f.insertBefore(w,f.firstChild)}
+    const cz=$('#iesf input[data-k=cz]'),czOn=!!(cz&&cz.checked);
+    w.innerHTML='<button type="button" id="hspick" class="hsp'+(HS.pick?' on':'')+'" title="Pipet: ketuk warna di gambar yang mau diubah"'+(czOn?' disabled':'')+'><svg viewBox="0 0 24 24"><path d="M14 4l6 6-2 2-6-6zM13 7l-8 8v4h4l8-8"/></svg></button>'+
+      RG.map(([k,n,_,bg])=>'<button type="button" class="hsc'+(HS.cur===k?' on':'')+(used(k)&&k!=='m'?' u':'')+'" data-r="'+k+'" title="'+n+'" aria-label="'+n+'" style="background:'+bg+'"'+(czOn&&k!=='m'?' disabled':'')+'></button>').join('')+
+      '<small id="hsinfo">'+(HS.pick?'Ketuk warna di gambar…':(RG.find(r=>r[0]===HS.cur)[1]+(HS.cur!=='m'?' · pusat '+Math.round(center(HS.cur))+'°':'')))+'</small>'}
+  function sel(k){HS.cur=k;HS.pick=false;setSl();row()}
+  document.addEventListener('click',e=>{const f=$('#iesf');if(!HS.on||!f||!f.contains(e.target))return;
+    const b=e.target.closest('#hsrow button');if(b){e.preventDefault();if(b.id==='hspick'){HS.pick=!HS.pick;row();iev.style.cursor=HS.pick?'crosshair':''}else{sel(b.dataset.r);kick()}return}
+    const cz=e.target.closest('input[data-k=cz]');if(cz)setTimeout(()=>{if(cz.checked&&HS.cur!=='m')sel('m');row();kick()},0)},true);
+  /* pipet: baca warna asli (sebelum penyesuaian) di titik yang diketuk */
+  document.addEventListener('pointerdown',e=>{if(!HS.on||!HS.pick||e.target!==iev||!IE.adj)return;e.preventDefault();e.stopImmediatePropagation();
+    const[x,y]=ieXY(e),xi=Math.floor(x),yi=Math.floor(y),b=IE.adj.base;if(xi<0||yi<0||xi>=b.w||yi>=b.h)return;const q=(yi*b.w+xi)*4,d=b.d.data;
+    if(d[q+3]<20){toast('Bagian itu transparan. Ketuk warna di gambar.');return}const[h,,,ch]=rgbHsl(d[q],d[q+1],d[q+2]);
+    if(ch<.06){toast('Warna itu hampir abu-abu (netral). Ketuk warna yang lebih jelas.');return}
+    let best='r',bd=999;RG.slice(1).forEach(([k,,c])=>{let dd=Math.abs(h-c)%360;if(dd>180)dd=360-dd;if(dd<bd){bd=dd;best=k}});
+    HS.ctr[best]=h;HS.pick=false;iev.style.cursor='';sel(best);kick();toast('Rentang '+RG.find(r=>r[0]===best)[1].toLowerCase()+' dipusatkan ke warna yang diketuk ('+Math.round(h)+'°)')},true);
+  const end=()=>{HS.on=false;HS.pick=false;iev.style.cursor=''};
+  {const a=$('#iesapply'),c=$('#iescancel');if(a)a.addEventListener('click',end,true);if(c)c.addEventListener('click',end,true)}
+  {const _c=ieCmd;ieCmd=function(c){if(c!=='hsl')return _c.apply(this,arguments);if(!IE.c)return;HS.cur='m';HS.v={};HS.ctr={};HS.pick=false;HS.on=true;
+    sheet('Hue / Saturation',[['r','h','Hue',-180,180,0],['r','s','Saturation',-100,100,0],['r','l','Lightness',-100,100,0],['chk','cz','Colorize',false]],apply);
+    $('#iesheet').classList.add('hs');row()}}
+  {const ap=$('#iesapply'),cc=$('#iescancel');const off=()=>$('#iesheet').classList.remove('hs');if(ap)ap.addEventListener('click',off);if(cc)cc.addEventListener('click',off)}}
 </script>
 </body></html>
