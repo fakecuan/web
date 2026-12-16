@@ -252,7 +252,7 @@ $('editPhone').addEventListener('blur',()=>setTimeout(hideSuggest,150));
 function closeEdit(){$('editModal').classList.add('hidden')}
 async function syncInbox(){try{const r=await fetch('inbox.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=await store.syncInbox(await r.json());if(n){toast(n+' pesanan baru dari kotak masuk ditambahkan');await loadOrders()}}catch(err){console.warn('Kotak masuk:',err)}}
 async function doLogin(pw){store=await unlock(pw);try{sessionStorage.setItem('dvaAdminPw',pw)}catch{}showDashboard();await loadOrders();syncInbox()}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginBtn').disabled=true;const pw=$('password').value;try{await doLogin(pw);if(NATIVE&&$('bioSave').checked&&bioPlugin())await SSTO().set({key:BIO_KEY,value:pw}).catch(()=>{});$('loginError').classList.add('hidden');$('password').value=''}catch(err){$('loginError').textContent=err.message;$('loginError').classList.remove('hidden')}$('loginBtn').disabled=false});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginBtn').disabled=true;const pw=$('password').value;try{await doLogin(pw);$('loginError').classList.add('hidden');$('password').value='';bioAfterPwLogin(pw)}catch(err){$('loginError').textContent=err.message;$('loginError').classList.remove('hidden')}$('loginBtn').disabled=false});
 $('logoutBtn').addEventListener('click',()=>{store=null;orders=[];try{sessionStorage.removeItem('dvaAdminPw')}catch{}showLogin()});
 $('refreshBtn').addEventListener('click',async()=>{await loadOrders();syncInbox()});['search','statusFilter','sortFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
 const DATA_KEYS=['po_number','customer_name','customer_phone','size_details','shipping_address','total_amount','admin_note'];
@@ -361,20 +361,31 @@ setTimeout(async()=>{const ims=[...$('pasteZone').querySelectorAll('img')];for(c
 ['dragover','drop'].forEach(ev=>$('imgModal').addEventListener(ev,e=>{e.preventDefault();if(ev==='drop')[...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')).forEach(saveBlob)}));
 $('exportBtn').addEventListener('click',()=>{const head=['No Order','No PO','Tanggal','Nama','No HP','Ukuran','Alamat','Status','Jumlah Pcs','Total Tagihan','Keuntungan','Catatan'];const rows=orders.map(o=>[o.order_number,o.po_number,date(o.created_at),o.customer_name,o.customer_phone,o.size_details,o.shipping_address,o.status,calcOrder(o.size_details).pcs,billed(o)?totalOf(o):'',billed(o)?Math.round(totalOf(o)*PROFIT_RATE):'',o.admin_note]);const csv=[head,...rows].map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='rekap-pesanan-dva-skate.csv';a.click();URL.revokeObjectURL(a.href)});
 // ---------- Login sidik jari (hanya APK Android, lewat plugin Capacitor) ----------
+// Halaman ini dimuat dari situs, jadi pembungkus JS plugin tidak ikut. Yang tersedia hanya
+// metode native-nya: BiometricAuthNative.checkBiometry/internalAuthenticate dan
+// SecureStorage.internalGetItem/internalSetItem/internalRemoveItem (Android Keystore).
 const NATIVE=!!(window.Capacitor?.isNativePlatform?.());
-const bioPlugin=()=>window.Capacitor?.Plugins?.BiometricAuthNative||window.Capacitor?.Plugins?.BiometricAuth;
-const SSTO=()=>window.Capacitor?.Plugins?.SecureStorage;
+const BIO=(()=>{const P=()=>window.Capacitor?.Plugins||{};const auth=()=>P().BiometricAuthNative;const sto=()=>P().SecureStorage;
+  const k=key=>({prefixedKey:'capacitor-storage_'+key,sync:false});
+  return{
+    async support(){if(!NATIVE)return 'Bukan aplikasi Android';
+      if(!auth()||!sto())return 'Aplikasi perlu diperbarui ke versi terbaru';
+      try{const r=await auth().checkBiometry();if(r.isAvailable)return true;
+        return r.code==='biometryNotEnrolled'?'Belum ada sidik jari terdaftar di Pengaturan HP':'Sidik jari belum tersedia di HP ini'+(r.reason?' ('+r.reason+')':'')}
+      catch(e){return 'Pengecekan sidik jari gagal: '+(e?.message||e)}},
+    async get(key){try{const r=await sto().internalGetItem(k(key));return typeof r?.data==='string'&&r.data?r.data:null}catch{return null}},
+    async set(key,val){await sto().internalSetItem({...k(key),data:String(val)})},
+    async del(key){try{await sto().internalRemoveItem(k(key))}catch{}},
+    async verify(reason){await auth().internalAuthenticate({reason,androidTitle:'Sidik jari',cancelTitle:'Pakai password',allowDeviceCredential:false,androidConfirmationRequired:false})}}})();
 const BIO_KEY='dvaAdminPw';
-async function bioSupported(){ // true, atau teks penyebab bila tidak tersedia
-  if(!NATIVE)return 'Bukan aplikasi Android';
-  if(!bioPlugin())return 'Plugin sidik jari tidak terbaca. Plugin yang ada: '+Object.keys(window.Capacitor?.Plugins||{}).join(', ');
-  try{const r=await bioPlugin().checkBiometry();return r.isAvailable?true:'Sidik jari belum tersedia di HP ini'+(r.reason?' ('+r.reason+')':'')}
-  catch(e){return 'Pengecekan sidik jari gagal: '+(e?.message||e)}}
-async function bioSavedPw(){try{return (await SSTO().get({key:BIO_KEY}))?.value||null}catch{return null}}
-async function bioLogin(){const pw=await bioSavedPw();if(!pw)return false;
-  await bioPlugin().authenticate({reason:'Masuk ke D.VA Admin',cancelTitle:'Batal',allowDeviceCredential:false});
-  try{await doLogin(pw);return true}catch{await SSTO().remove({key:BIO_KEY}).catch(()=>{});toast('Password admin sudah berubah, masuk dengan password baru');return false}}
-$('bioBtn').addEventListener('click',async()=>{try{if(!await bioLogin())return}catch{toast('Verifikasi sidik jari dibatalkan')}});
+let bioReady=false;
+async function bioLogin(){const pw=await BIO.get(BIO_KEY);if(!pw)return false;
+  await BIO.verify('Masuk ke D.VA Admin');
+  try{await doLogin(pw);return true}catch{await BIO.del(BIO_KEY);$('bioBtn').classList.add('hidden');toast('Password admin sudah berubah, masuk dengan password baru');return false}}
+async function bioAfterPwLogin(pw){if(!bioReady)return;
+  if($('bioSave').checked){try{await BIO.set(BIO_KEY,pw);toast('Sidik jari aktif. Lain kali cukup tempel jari.')}catch(e){toast('Sidik jari gagal disimpan: '+(e?.message||e))}}
+  else await BIO.del(BIO_KEY)}
+$('bioBtn').addEventListener('click',async()=>{try{await bioLogin()}catch(e){toast(e?.code==='userCancel'?'Masuk dengan password saja':'Sidik jari gagal: '+(e?.message||e))}});
 // ---------- Salin & tempel desain antar pesanan (gambar tidak dikompres ulang) ----------
 let designClip=null,pendingDesigns=null;
 function refreshClip(){const b=$('clipBtn');if(!designClip){b.classList.add('hidden');return}b.classList.remove('hidden');b.textContent=pendingDesigns?'📋 Akan ditempel ('+designClip.items.length+')':'📋 Tempel desain ('+designClip.items.length+')'}
@@ -513,10 +524,10 @@ if(NATIVE){try{window.Capacitor.Plugins.App.addListener('resume',()=>{updateShow
 (async()=>{let pw=null;try{pw=sessionStorage.getItem('dvaAdminPw')}catch{}if(pw){try{await doLogin(pw);checkAppUpdate();return}catch{}}
   showLogin();checkAppUpdate();
   if(NATIVE){$('bioRow').classList.remove('hidden');
-    const st=await bioSupported();
+    const st=await BIO.support();
     if(st!==true){$('bioStatus').textContent='Sidik jari belum aktif: '+st;$('bioSave').checked=false;$('bioSave').disabled=true;return}
-    $('bioStatus').textContent='';
-    if(await bioSavedPw()){$('bioBtn').classList.remove('hidden');try{if(await bioLogin())return}catch{}}}})();
+    bioReady=true;$('bioStatus').textContent='';
+    if(await BIO.get(BIO_KEY)){$('bioBtn').classList.remove('hidden');try{await bioLogin()}catch{}}}})();
 </script>
 <div id="updateBar" class="hidden" style="position:fixed;left:12px;right:12px;bottom:14px;z-index:20;background:#111116;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px #0006;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px;font-size:13px" id="updateText"></div><button type="button" id="updateLater" class="btn light" style="padding:8px 12px">Nanti</button><button type="button" id="updateGo" class="btn pink" style="padding:8px 12px">Unduh</button></div>
 </body></html>

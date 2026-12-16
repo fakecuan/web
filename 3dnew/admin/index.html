@@ -42,7 +42,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <body>
 <div class="top"><div><div class="brand">DIVALICIOUS <span>STUDIO</span></div><small>ORDER MANAGEMENT · <span id="appVer">v2026.12.13-1</span></small></div><div id="topActions" class="hidden"><button type="button" class="who" id="who" title="Kelola akun"></button><button id="logoutBtn" class="btn light" type="button">Keluar</button></div></div>
 <main class="wrap">
-<section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form></section>
+<section id="loginPanel" class="panel login"><h1>Login Admin</h1><p class="muted">Masuk dengan nama pengguna dan password untuk melihat pesanan Divalicious Studio.</p><form id="loginForm"><div class="field"><label>Nama pengguna <span style="font-weight:400;color:var(--muted)">(admin utama: isi admin)</span></label><input id="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin" value="admin"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn acc" style="width:100%">Masuk</button><p id="loginErr" class="muted" style="color:#b42318"></p></form><div id="bioRow" class="hidden" style="margin-top:10px"><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="bioSave" checked style="width:auto"> Ingat di HP ini (masuk pakai sidik jari)</label><button type="button" id="bioBtn" class="btn hidden" style="width:100%;margin-top:8px">Masuk dengan sidik jari</button><p id="bioStatus" class="muted" style="margin-top:8px;word-break:break-word"></p></div></section>
 <section id="dashboard" class="hidden">
 <nav class="tabs" role="tablist"><button type="button" role="tab" data-tab="orders" aria-selected="true"><span class="ic">📦</span>Pesanan</button><button type="button" role="tab" data-tab="report" aria-selected="false"><span class="ic">📊</span>Laporan</button><button type="button" role="tab" data-tab="customers" aria-selected="false"><span class="ic">👥</span>Pelanggan</button><button type="button" role="tab" data-tab="users" aria-selected="false" id="usersTab"><span class="ic">🔑</span>Akun</button></nav>
 <section id="tab-orders">
@@ -115,14 +115,53 @@ const PEN_PRICE=60000;
 const isGift=o=>o.order_type==='Hadiah';
 const pay=o=>isGift(o)?0:Number(o.total||0);
 try{const u=localStorage.getItem('dsAdminUser');if(u)$('username').value=u}catch{}
+// ---------- Login sidik jari (hanya APK Android, lewat plugin Capacitor) ----------
+// Halaman ini dimuat dari situs, jadi pembungkus JS plugin tidak ikut. Yang tersedia hanya
+// metode native-nya: BiometricAuthNative.checkBiometry/internalAuthenticate dan
+// SecureStorage.internalGetItem/internalSetItem/internalRemoveItem (Android Keystore).
+// Password disimpan per pengguna, jadi tiap pengguna di HP yang sama punya sidik jari sendiri.
+const NATIVE=!!(window.Capacitor?.isNativePlatform?.());
+const BIO=(()=>{const P=()=>window.Capacitor?.Plugins||{};const auth=()=>P().BiometricAuthNative;const sto=()=>P().SecureStorage;
+  const k=key=>({prefixedKey:'capacitor-storage_'+key,sync:false});
+  return{
+    async support(){if(!NATIVE)return 'Bukan aplikasi Android';
+      if(!auth()||!sto())return 'Pasang APK Divalicious Admin versi terbaru dulu';
+      try{const r=await auth().checkBiometry();if(r.isAvailable)return true;
+        return r.code==='biometryNotEnrolled'?'Belum ada sidik jari terdaftar di Pengaturan HP':'Sidik jari belum tersedia di HP ini'+(r.reason?' ('+r.reason+')':'')}
+      catch(e){return 'Pengecekan sidik jari gagal: '+(e?.message||e)}},
+    async get(key){try{const r=await sto().internalGetItem(k(key));return typeof r?.data==='string'&&r.data?r.data:null}catch{return null}},
+    async set(key,val){await sto().internalSetItem({...k(key),data:String(val)})},
+    async del(key){try{await sto().internalRemoveItem(k(key))}catch{}},
+    async verify(reason){await auth().internalAuthenticate({reason,androidTitle:'Sidik jari',cancelTitle:'Pakai password',allowDeviceCredential:false,androidConfirmationRequired:false})}}})();
+const bioKey=u=>'dsAdminPw_'+encodeURIComponent(String(u||'').trim().toLowerCase()||'admin');
+const bioUser=()=>String($('username').value||'').trim().toLowerCase()||'admin';
+let bioReady=false;
+async function enterDashboard(){try{localStorage.setItem('dsAdminUser',store.user.name)}catch{}
+  $('who').textContent='👤 '+store.user.name;$('usersTab').classList.remove('hidden');$('adminOnly').classList.toggle('hidden',store.user.role!=='admin');
+  $('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('topActions').classList.remove('hidden');await load()}
+async function bioRefresh(){if(!bioReady)return false;const has=!!(await BIO.get(bioKey(bioUser())));
+  $('bioBtn').textContent='Masuk dengan sidik jari sebagai '+bioUser();$('bioBtn').classList.toggle('hidden',!has);return has}
+async function bioLogin(){const u=bioUser(),pw=await BIO.get(bioKey(u));if(!pw)return false;
+  await BIO.verify('Masuk ke Divalicious Admin sebagai '+u);
+  try{store=await unlock(pw,u)}catch{await BIO.del(bioKey(u));$('bioBtn').classList.add('hidden');toast('Password '+u+' sudah berubah, masuk dengan password baru');return false}
+  await enterDashboard();return true}
+$('bioBtn').addEventListener('click',async()=>{try{await bioLogin()}catch(e){toast(e?.code==='userCancel'?'Masuk dengan password saja':'Sidik jari gagal: '+(e?.message||e))}});
+$('username').addEventListener('input',()=>{bioRefresh()});
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginErr').textContent='';
   const btn=e.submitter||$('loginForm').querySelector('button');btn.disabled=true;btn.textContent='Memeriksa…';
-  try{store=await unlock($('password').value,$('username').value);try{localStorage.setItem('dsAdminUser',store.user.name)}catch{}
-    $('who').textContent='👤 '+store.user.name;$('usersTab').classList.remove('hidden');$('adminOnly').classList.toggle('hidden',store.user.role!=='admin');
-    $('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('topActions').classList.remove('hidden');await load()}
+  try{const pw=$('password').value;store=await unlock(pw,$('username').value);$('password').value='';
+    if(bioReady){const key=bioKey(store.user.name);
+      if($('bioSave').checked){try{await BIO.set(key,pw);toast('Sidik jari aktif untuk '+store.user.name+'. Lain kali cukup tempel jari.')}catch(e2){toast('Sidik jari gagal disimpan: '+(e2?.message||e2))}}
+      else await BIO.del(key)}
+    await enterDashboard()}
   catch(err){$('loginErr').textContent=err.message||'Gagal masuk'}
   btn.disabled=false;btn.textContent='Masuk'});
-$('logoutBtn').addEventListener('click',()=>location.reload());
+$('logoutBtn').addEventListener('click',()=>{try{sessionStorage.setItem('dsNoAutoBio','1')}catch{}location.reload()});
+(async()=>{if(!NATIVE)return;$('bioRow').classList.remove('hidden');
+  const st=await BIO.support();
+  if(st!==true){$('bioStatus').textContent='Sidik jari belum aktif: '+st;$('bioSave').checked=false;$('bioSave').disabled=true;return}
+  bioReady=true;let auto=true;try{auto=!sessionStorage.getItem('dsNoAutoBio');sessionStorage.removeItem('dsNoAutoBio')}catch{}
+  if(await bioRefresh()&&auto){try{await bioLogin()}catch{}}})();
 $('who').addEventListener('click',()=>$('usersTab').click());
 $('reload').addEventListener('click',load);
 $('search').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('prodFilter').addEventListener('change',render);
@@ -468,7 +507,7 @@ $('custCsv').addEventListener('click',()=>{csvDl([['Nama','No HP','Alamat','Juml
 $('pwForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.submitter||$('pwForm').querySelector('button');
   if($('pw1').value!==$('pw2').value){$('pwMsg').textContent='Password tidak sama.';return}
   btn.disabled=true;$('pwMsg').textContent='Menyimpan…';
-  try{await store.changePassword($('pw1').value);$('pwMsg').textContent='Password '+store.user.name+' sudah diganti. Mulai sekarang masuk dengan password baru'+(store.user.name==='admin'?'; password lama tidak berlaku lagi.':'.');$('pw1').value='';$('pw2').value=''}
+  try{await store.changePassword($('pw1').value);if(bioReady&&await BIO.get(bioKey(store.user.name)))await BIO.set(bioKey(store.user.name),$('pw1').value).catch(()=>{});$('pwMsg').textContent='Password '+store.user.name+' sudah diganti. Mulai sekarang masuk dengan password baru'+(store.user.name==='admin'?'; password lama tidak berlaku lagi.':'.');$('pw1').value='';$('pw2').value=''}
   catch(err){$('pwMsg').textContent='Gagal: '+(err.message||err)}btn.disabled=false});
 async function loadUsers(){if(store.user.role!=='admin')return;$('userTable').innerHTML='<tr><td class="muted">Memuat…</td></tr>';
   try{const L=await store.users();$('userTable').innerHTML='<tr><th>Nama</th><th>Peran</th><th>Dibuat</th><th></th></tr><tr><td><b>admin</b></td><td>Admin utama</td><td>-</td><td></td></tr>'+L.map(u=>'<tr><td><b>'+esc(u.name)+'</b></td><td>'+(u.role==='admin'?'Admin':'Staf')+'</td><td>'+(u.created?new Date(u.created).toLocaleDateString('id-ID'):'-')+'</td><td class="n"><button class="btn danger" data-deluser="'+esc(u.name)+'">Hapus</button></td></tr>').join('')}
@@ -626,7 +665,7 @@ $('dlProdBtn').addEventListener('click',()=>{const keys=dlChecked();if(!keys.len
   const pred=o=>dlKeys(o).some(k=>keys.includes(k));const cs=keys.filter(k=>/^ROLLIE CHARM · /.test(k));const colSet=cs.length?new Set(cs.map(k=>rcNorm(k.split(' · ')[1]))):null;const title=(keys.length>1&&keys.every(k=>/^ROLLIE CHARM · /.test(k))?'ROLLIE CHARM '+keys.map(k=>k.split(' · ')[1]).join(' + '):keys.join(' + ')).slice(0,80);
   $('dlProd').open=false;if(keys.some(isRollieKey))openRolliePending(pred,title,colSet);else openMergePending(pred,title)});
 </script>
-<script>const APP_VER='2026.12.14-3';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
+<script>const APP_VER='2026.12.16-1';try{document.getElementById('appVer').textContent='v'+APP_VER}catch(e){}
 (function(){try{fetch(location.pathname+'?cv='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(/APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
  const d=document.createElement('div');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#151229;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui';
  d.innerHTML='<span style="flex:1">Versi baru tersedia (v'+m[1]+')</span><button style="border:0;border-radius:10px;padding:10px 14px;background:#7b5cff;color:#fff;font:700 15px system-ui">Muat ulang</button>';

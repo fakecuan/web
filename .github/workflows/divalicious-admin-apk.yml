@@ -76,7 +76,17 @@ jobs:
           "$BT/apksigner" verify Divalicious-Admin.apk
           rm -f release.jks
 
+      # Build dari branch lain (uji coba) tidak menimpa rilis; APK-nya disimpan sebagai artifact Actions.
+      - name: Simpan APK uji (bukan main)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divalicious-Admin-uji
+          path: android-divalicious-admin/Divalicious-Admin.apk
+          retention-days: 14
+
       - name: Unggah ke Releases
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
