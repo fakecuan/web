@@ -23,8 +23,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Pembungkus Android untuk game Diva Skate di https://fakecuan.github.io/web/racer/
- * Game selalu dimuat dari internet, jadi pembaruan index.html langsung sampai tanpa instal ulang.
+ * Aplikasi Android Diva Skate. Game tertanam di assets/game (bisa dibuka tanpa internet) dan
+ * diperbarui secara hybrid dari https://fakecuan.github.io/web/racer/ lewat GameFiles.
  */
 public class MainActivity extends Activity {
     static final String HOST = "fakecuan.github.io";
@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     static final String APK_URL = "https://github.com/fakecuan/web/releases/download/diva-skate-latest/DivaSkate.apk";
 
     WebView web;
+    androidx.webkit.WebViewAssetLoader loader;
     Intent pending;
     long lastBack = 0;
 
@@ -78,13 +79,18 @@ public class MainActivity extends Activity {
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
 
+        loader = GameFiles.loader(this);
         web.addJavascriptInterface(new Bridge(this), "DivaApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return loader.shouldInterceptRequest(r.getUrl());
+            }
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/web/racer")) return false;
+                if (GameFiles.HOST.equals(u.getHost())) return false;
                 // link luar (WhatsApp, Instagram, dll.) dibuka di aplikasi lain
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
                 return true;
@@ -96,12 +102,13 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame()) {
                     v.loadData("<html><body style='margin:0;background:#0b2a6a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center'>"
                         + "<div><h2>Tidak ada koneksi internet</h2><p>Sambungkan internet lalu tap tombol di bawah.</p>"
-                        + "<button onclick=\"location.href='" + BASE + "'\" style='font-size:18px;padding:12px 26px;border:0;border-radius:24px;background:#e8302a;color:#fff'>COBA LAGI</button></div></body></html>",
+ + "<button onclick=\"location.href='" + GameFiles.START + "'\" style='font-size:18px;padding:12px 26px;border:0;border-radius:24px;background:#e8302a;color:#fff'>COBA LAGI</button></div></body></html>",
                         "text/html", "utf-8");
                 }
             }
         });
-        if (b != null) web.restoreState(b); else web.loadUrl(BASE);
+        if (b != null) web.restoreState(b); else GameFiles.migrateOld(this, () -> web.loadUrl(GameFiles.START));
+        GameFiles.checkUpdate(this);
         pending = getIntent();
         cekUpdate();
         Notif.channel(this);
