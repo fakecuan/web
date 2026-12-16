@@ -336,7 +336,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -462,12 +462,14 @@ const isPartSel = () => sel.length > 0 && !!sel[0].pid;
 function isSelMesh(oid, pid) { return sel.some(s => s.oid === oid && (!s.pid || s.pid === pid)); }
 
 // ================= UNDO =================
+// jumlah plate yang dibuat pengguna (plate kosong tetap ada sampai proyek baru dibuka)
+let plateMin = 1;
 const cloneP = p => ({ ...p, pos: p.pos.clone(), quat: p.quat.clone(), scl: p.scl.clone() });
 function snap() {
-  return { filaments: [...state.filaments], plate: state.plate, sel: sel.map(s => ({ ...s })),
+  return { filaments: [...state.filaments], plate: state.plate, plates: plateMin, sel: sel.map(s => ({ ...s })),
     objects: state.objects.map(o => ({ ...cloneP(o), parts: o.parts.map(cloneP) })) };
 }
-function restore(s) { state.objects = s.objects; state.filaments = s.filaments; state.plate = s.plate; sel = s.sel; }
+function restore(s) { state.objects = s.objects; state.filaments = s.filaments; state.plate = s.plate; plateMin = s.plates || 1; sel = s.sel; }
 function push() { undoS.push(snap()); if (undoS.length > 60) undoS.shift(); redoS.length = 0; }
 function undo() { if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); buildPlate(); refresh(true); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); buildPlate(); refresh(true); }
@@ -968,7 +970,7 @@ function parseSTL(buf) {
 async function openFiles(files, add, handle) {
   busy(true, 'Membuka file…');
   try {
-    if (!add) { push(); state.objects = []; src = null; curPlate = 0; }
+    if (!add) { push(); state.objects = []; src = null; curPlate = 0; plateMin = 1; }
     for (const f of files) {
       const buf = await f.arrayBuffer(); const n = f.name.toLowerCase();
       if (n.endsWith('.stl')) {
@@ -978,7 +980,7 @@ async function openFiles(files, add, handle) {
         if (!add && !src) src = { name: nm, proj: null, meta: {} };
       } else {
         const r = await load3MF(buf);
-        if (!add) { state.filaments = r.fil; src = { name: f.name.replace(/\.3mf$/i, ''), proj: r.proj, meta: r.meta }; if (r.plate) state.plate = r.plate; state.objects.push(...r.objs); }
+        if (!add) { state.filaments = r.fil; src = { name: f.name.replace(/\.3mf$/i, ''), proj: r.proj, meta: r.meta }; if (r.plate) state.plate = r.plate; if (r.nPlates > 1) plateMin = r.nPlates; state.objects.push(...r.objs); }
         else { const map = {};
           r.fil.forEach((c, i) => { let j = state.filaments.findIndex(x => x.toUpperCase() === c); if (j < 0) { state.filaments.push(c); j = state.filaments.length - 1; } map[i + 1] = j + 1; });
           r.objs.forEach(o => { o.plate = null; o.parts.forEach(p => p.extruder = map[p.extruder] || 1); placeNew(o); state.objects.push(o); }); }
@@ -2187,10 +2189,11 @@ $('#mbCancel').onclick = () => setPick(null);
 let curPlate = 0, plateLocked = false, boxSel = null;
 const onPlate = o => (o.plate || 0) === curPlate;
 const visObjs = () => state.objects.filter(onPlate);
-const plateCount = () => Math.max(curPlate + 1, ...state.objects.map(o => (o.plate || 0) + 1));
+const plateCount = () => Math.max(plateMin, curPlate + 1, ...state.objects.map(o => (o.plate || 0) + 1));
 function plateNums() { return [...new Set(state.objects.map(o => o.plate || 0))].sort((a, b) => a - b); }
 function setPlate(i, keepView) { const t = Math.max(0, Math.min(i, plateCount() - 1)); if (keepView) goPlate(t, true); else curPlate = t; sel = []; refresh(true); if (!keepView) camView('fit'); }
-function newPlate() { curPlate = plateCount(); sel = []; refresh(true); camView('fit'); toast(`Plate ${curPlate + 1} kosong — tambah objek di sini, atau seret objek dari plate lain ke sini`); }
+function newPlate() { const n = plateCount(), last = n - 1; const empty = !state.objects.some(o => (o.plate || 0) === last);
+  if (!(n > 1 && empty)) { push(); plateMin = n + 1; } curPlate = plateCount() - 1; sel = []; refresh(true); camView('fit'); toast(`Plate ${curPlate + 1} kosong — tambah objek di sini, atau seret objek dari plate lain ke sini`); }
 $('#plPrev').onclick = () => setPlate(curPlate - 1);
 $('#plNext').onclick = () => setPlate(curPlate + 1);
 $('#plAdd').onclick = newPlate;
