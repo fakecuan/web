@@ -159,6 +159,16 @@ body[data-lay=pc] #modal .box{border-radius:16px;max-width:600px}
 .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
 .ph h3{margin:0;font-size:13px;font-weight:700;white-space:nowrap}
 .ph span{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph:has(.qacts)>span:not(.qacts){flex:1;min-width:0;text-align:right}
+.ph .qacts{display:flex;align-items:center;gap:14px;flex:none;overflow:visible;padding-left:10px;margin-left:2px;border-left:1px solid var(--line)}
+.ph .qa{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);display:grid;place-items:center;padding:0;cursor:pointer}
+.ph .qa svg{width:17px;height:17px}
+.ph .qa.danger{color:var(--warn);border-color:rgba(255,107,91,.45)}
+body[data-lay=pc] .ph .qa:hover{background:#2b3037}body[data-lay=pc] .ph .qa.danger:hover{background:var(--warn);color:#fff}
+.msub{display:flex;width:100%;margin-bottom:12px}.msub button{flex:1 1 0;padding:8px 4px}
+.ib.save .stxt{display:inline}
+@media(max-width:379px){.ib.save .stxt{display:none}.savegrp .ib.save{width:40px;padding:0;justify-content:center}}
+#grip{touch-action:none}
 .hint{color:var(--muted);font-size:12px;line-height:1.45;margin:4px 0 8px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -287,7 +297,7 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
     <nav id="menubar" class="pconly"><button data-menu="file">File</button><button data-menu="edit">Edit</button><button data-menu="view">Tampilan</button><button data-menu="help">Bantuan</button></nav>
     <button class="ib" id="bUndo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
     <button class="ib" id="bRedo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
-    <div class="savegrp"><button class="ib save" id="bSave" disabled title="Simpan (timpa file yang dibuka)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Simpan</button><button class="ib save as" id="bSaveAs" disabled title="Simpan sebagai nama baru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"/><path d="M14 3v5h5"/><path d="M19 8v3"/><path d="M18 14v6"/><path d="M15 17h6"/></svg></button></div>
+    <div class="savegrp"><button class="ib save" id="bSave" disabled title="Simpan (timpa file yang dibuka)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span class="stxt">Simpan</span></button><button class="ib save as" id="bSaveAs" disabled title="Simpan sebagai nama baru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"/><path d="M14 3v5h5"/><path d="M19 8v3"/><path d="M18 14v6"/><path d="M15 17h6"/></svg></button></div>
   </header>
   <div id="view">
     <div id="selbar">
@@ -336,7 +346,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.9.1';
+const APP_VERSION = '1.10.0';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -470,7 +480,8 @@ function snap() {
     objects: state.objects.map(o => ({ ...cloneP(o), parts: o.parts.map(cloneP) })) };
 }
 function restore(s) { state.objects = s.objects; state.filaments = s.filaments; state.plate = s.plate; plateMin = s.plates || 1; sel = s.sel; }
-function push() { undoS.push(snap()); if (undoS.length > 60) undoS.shift(); redoS.length = 0; }
+let dirty = false, allowLeave = false;
+function push() { dirty = true; undoS.push(snap()); if (undoS.length > 60) undoS.shift(); redoS.length = 0; }
 function undo() { if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); buildPlate(); refresh(true); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); buildPlate(); refresh(true); }
 
@@ -480,11 +491,12 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 view.prepend(renderer.domElement);
 // WebGL bisa dihentikan browser saat memori HP habis: beri pesan, jangan layar kosong
-renderer.domElement.addEventListener('webglcontextlost', () => {
+renderer.domElement.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); // supaya webglcontextrestored bisa terpicu (three.js r160 juga memanggil ini)
   if (document.getElementById('glbar')) return;
   const bar = document.createElement('div'); bar.id = 'glbar';
   bar.innerHTML = '<span>Tampilan 3D berhenti karena memori perangkat penuh. Desain masih ada: simpan dulu, lalu muat ulang.</span><button>Muat ulang</button>';
-  bar.querySelector('button').onclick = () => { if (confirm('Perubahan yang belum disimpan akan hilang. Muat ulang sekarang?')) location.reload(); };
+  bar.querySelector('button').onclick = () => { if (confirm('Perubahan yang belum disimpan akan hilang. Muat ulang sekarang?')) { allowLeave = true; location.reload(); } };
   document.body.appendChild(bar);
 });
 renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -834,7 +846,7 @@ function syncTopUI() {
 }
 function refresh(full) {
   if (full !== false) rebuild(); else syncMatrices();
-  renderPanel(); syncTopUI();
+  renderPanel(); syncTopUI(); showFname();
   $('#bUndo').disabled = !undoS.length; $('#bRedo').disabled = !redoS.length;
   $('#bSave').disabled = $('#bSaveAs').disabled = !state.objects.length;
   $('#empty').style.display = state.objects.length ? 'none' : 'flex';
@@ -987,7 +999,7 @@ async function openFiles(files, add, handle) {
       }
     }
     if (!add) curFile = handle && /\.3mf$/i.test(handle.name || '') ? handle : null;
-    showFname();
+    dirty = !!add; showFname();
     sel = []; buildPlate(); refresh(true); camView('fit');
     if (add) toast('Model ditambahkan');
   } catch (e) { console.error(e); busy(false);
@@ -1590,7 +1602,9 @@ async function build3MF(objs = state.objects, opt = {}) {
 const inClaude = !!(window.claude && typeof window.claude.use === 'function');
 const dlP = inClaude ? Promise.resolve().then(() => window.claude.use('downloads')).catch(() => null) : Promise.resolve(null);
 function anchorSave(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
-function showFname() { $('#fname').textContent = curFile ? curFile.name : (src ? src.name + '.3mf' : 'Model'); }
+function showFname() { const n = curFile ? curFile.name : (src ? src.name + '.3mf' : (state.objects.length ? 'Model' : 'Belum ada file'));
+  const d = dirty && state.objects.length; $('#fname').textContent = (d ? '* ' : '') + n; $('#fname').title = d ? 'Ada perubahan yang belum disimpan' : ''; }
+addEventListener('beforeunload', e => { if (dirty && state.objects.length && !allowLeave) { e.preventDefault(); e.returnValue = ''; } });
 const APK2 = IS_APK && !!APK.begin; // APK yang mendukung simpan menimpa
 const TOPWIN = (() => { try { return window.top === window; } catch (e) { return false; } })();
 // File System Access (Chrome/Edge PC): hanya di halaman utama, bukan di dalam iframe
@@ -1755,7 +1769,7 @@ async function save(asNew) {
   busy(false);
   if (!asNew) {
     busy(true, 'Menimpa ' + name + '…');
-    try { await writeCur(blob); busy(false); return toast('Tersimpan (ditimpa): ' + name); }
+    try { await writeCur(blob); busy(false); dirty = false; showFname(); return toast('Tersimpan (ditimpa): ' + name); }
     catch (e) { busy(false); toast('Tidak bisa menimpa (' + e.message + ') — simpan sebagai baru'); target = await askNewName(); if (!target) return; name = target.name; }
   }
   return saveNew(blob, name, target && target.handle);
@@ -1774,7 +1788,7 @@ async function saveEachPlate() {
   curFile = keepFile; if (src && keepName != null) src.name = keepName; showFname(); toast(`${nums.length} plate disimpan sebagai file terpisah`);
 }
 async function saveNew(blob, name, handle) {
-  const done = f => { curFile = f; src && (src.name = name.replace(/\.3mf$/i, '')); showFname(); toast('Disimpan: ' + name); };
+  const done = f => { curFile = f; src && (src.name = name.replace(/\.3mf$/i, '')); dirty = false; showFname(); toast('Disimpan: ' + name); };
   if (handle) {
     try { busy(true, 'Menyimpan…'); const w = await handle.createWritable(); await w.write(blob); await w.close(); busy(false); return done({ kind: 'fs', handle, name: handle.name }); }
     catch (e) { busy(false); console.warn(e); toast('Dialog simpan gagal — mengunduh file'); }
@@ -1830,27 +1844,34 @@ function openLibrary() {
 }
 window.__apkBack = () => { const m = $('#modal'); if (m && m.style.display !== 'none' && m.style.display !== '') { closeModal(); return 'handled'; } return state.objects.length ? 'dirty' : 'exit'; };
 if (IS_APK) setTimeout(() => window.__apkIncoming(), 800);
-let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
+function placeToast(el) {
+  if (LAY !== 'por') { el.style.bottom = ''; return; }
+  const top = $('#sheet').getBoundingClientRect().top; // tepi atas panel + menu bawah
+  let b = innerHeight - top + 100; // di atas baris plate dan label pilihan
+  b = Math.min(b, innerHeight - 160 - el.offsetHeight); // jangan naik sampai menabrak banner mode di atas
+  el.style.bottom = Math.max(12, b) + 'px';
+}
+let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; placeToast(el); el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
 function busy(on, t) { $('#busy').style.display = on ? 'flex' : 'none'; if (t) $('#busyTxt').textContent = t; }
 function modal(html) { $('#mbox').innerHTML = html; $('#modal').style.display = 'flex'; }
 function closeModal() { $('#modal').style.display = 'none'; }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
 
-const TABS = [['move', 'Pindah'], ['rotate', 'Putar'], ['scale', 'Skala'], ['text', 'Teks'], ['kc', 'Gantungan'], ['vector', 'Vektor'], ['shape', 'Bentuk'], ['join', 'Sambung'], ['split', 'Pecah'], ['print', 'Cetak'], ['color', 'Warna'], ['objects', 'Objek'], ['more', 'Lainnya']];
+const TABS = [['move', 'Pindah'], ['rotate', 'Putar'], ['scale', 'Skala'], ['text', 'Teks'], ['kc', 'Gantungan'], ['vector', 'Vektor'], ['shape', 'Bentuk'], ['join', 'Sambung'], ['split', 'Boolean & pecah'], ['print', 'Cetak'], ['color', 'Warna'], ['objects', 'Objek'], ['more', 'Lainnya']];
 let collapsed = false;
 const TABL = Object.fromEntries(TABS);
 // HP: 7 kelompok di menu bawah/samping; alat di dalam kelompok muncul sebagai tab kecil di atas panel
 const GROUPS = [
   { id: 'edit', l: 'Ubah', ic: 'move', tools: ['move', 'rotate', 'scale'] },
   { id: 'make', l: 'Buat', ic: 'shape', tools: ['text', 'kc', 'vector', 'shape'] },
-  { id: 'cut', l: 'Potong', ic: 'split', tools: ['join', 'split'] },
+  { id: 'cut', l: 'Operasi', ic: 'split', tools: ['join', 'split'] },
   { id: 'color', l: 'Warna', ic: 'color', tools: ['color'] },
   { id: 'objects', l: 'Objek', ic: 'objects', tools: ['objects'] },
   { id: 'print', l: 'Cetak', ic: 'print', tools: ['print'] },
   { id: 'more', l: 'Lainnya', ic: 'more', tools: ['more'] },
 ];
 // PC: semua alat terlihat di kiri, dikelompokkan; daftar objek selalu ada di panel kanan
-const PC_GROUPS = [['Ubah posisi', ['move', 'rotate', 'scale']], ['Buat', ['text', 'kc', 'vector', 'shape']], ['Potong & gabung', ['join', 'split']], ['Warna & cetak', ['color', 'print']], ['Lainnya', ['more']]];
+const PC_GROUPS = [['Ubah posisi', ['move', 'rotate', 'scale']], ['Buat', ['text', 'kc', 'vector', 'shape']], ['Gabung & potong', ['join', 'split']], ['Warna & cetak', ['color', 'print']], ['Lainnya', ['more']]];
 const TKEY = { move: 'M', rotate: 'R', scale: 'S', text: 'T', kc: 'K', vector: 'V', shape: 'B', join: 'C', split: 'X', color: 'W', print: 'P', objects: 'O', more: 'L' };
 const grpLast = { edit: 'move', make: 'text', cut: 'join' };
 const groupOf = k => GROUPS.find(g => g.tools.includes(k)) || GROUPS[0];
@@ -1870,7 +1891,17 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-ta
   setTool(grpLast[g.id] || g.tools[0]); });
 $('#bTabs').onclick = () => { $('#app').classList.toggle('notabs'); };
 $('#bPanel').onclick = () => { $('#app').classList.toggle('nopanel'); };
-$('#grip').onclick = () => { if (collapsed) { collapsed = false; renderTabs(); renderPanel(); return; } $('#app').classList.toggle('tall'); };
+$('#grip').onclick = () => { if (gripSwiped) { gripSwiped = false; return; } if (collapsed) { collapsed = false; renderTabs(); renderPanel(); return; } $('#app').classList.toggle('tall'); };
+// geser grip ke atas = panel lebih tinggi; ke bawah = lebih pendek lalu tertutup (tertutup ↔ normal ↔ tinggi)
+let gripY = null, gripSwiped = false;
+function sheetStep(dir) { const A = $('#app');
+  if (dir > 0) { if (collapsed) { collapsed = false; renderTabs(); renderPanel(); } else A.classList.add('tall'); }
+  else { if (A.classList.contains('tall')) A.classList.remove('tall'); else if (!collapsed) { collapsed = true; renderTabs(); renderPanel(); } } }
+$('#grip').addEventListener('pointerdown', e => { gripY = e.clientY; gripSwiped = false; });
+// lepas jari bisa di luar grip (jari sudah bergeser), jadi dengar di window
+addEventListener('pointerup', e => { if (gripY == null) return; const dy = e.clientY - gripY; gripY = null;
+  if (Math.abs(dy) >= 24) { gripSwiped = true; sheetStep(dy < 0 ? 1 : -1); setTimeout(() => { gripSwiped = false; }, 400); } });
+addEventListener('pointercancel', () => { gripY = null; });
 $('#panel').addEventListener('click', e => {
   const t = e.target.closest('[data-subtab]'); if (t) { if (t.dataset.subtab !== tool) setTool(t.dataset.subtab); return; }
   const L = e.target.closest('[data-layout]'); if (L) setLayoutPref(L.dataset.layout); });
@@ -1925,6 +1956,7 @@ function objListHTML(pc) {
     return h;
 }
 let lastPanelTool = null;
+let moveSub = 'geser';
 function renderPanel() {
   const P = $('#panel'); P.classList.toggle('collapsed', collapsed);
   if (collapsed) return;
@@ -1934,28 +1966,42 @@ function renderPanel() {
   let h = '';
   if (tool === 'move') {
     h += `<div class="ph"><h3>Pindah</h3><span>${headTxt(ts)}</span></div>`;
-    if (!ts.length) h += noSel();
+    const nVis = visObjs().length;
+    const plateArr = `<div class="sub"><span>Atur semua objek di plate ${curPlate + 1}</span></div>
+      <div class="grid2" style="margin-bottom:6px"><button class="btn" data-a="arrange" ${nVis ? '' : 'disabled'}>Atur otomatis</button><button class="btn" data-a="arrcol" ${nVis ? '' : 'disabled'}>Atur per warna</button></div>
+      <p class="hint" style="margin-top:0">Tidak perlu memilih objek. <b>Atur otomatis</b> menjajarkan semua objek di plate ini supaya tidak bertumpuk; <b>Atur per warna</b> mengelompokkan objek yang warnanya sama.</p>`;
+    if (!ts.length) h += noSel() + (nVis ? plateArr : '');
     else {
+      const blocks = {};
+      let B = '';
       const b = gbox(ts); const px = (b.min.x + b.max.x) / 2, py = (b.min.y + b.max.y) / 2, pz = b.min.z;
-      h += `<div class="grid3" style="margin-bottom:10px">${fld('X', 'x', 'px', fx(px), 'mm')}${fld('Y', 'y', 'py', fx(py), 'mm')}${fld('Z', 'z', 'pz', fx(pz), 'mm')}</div>`;
-      h += `<div class="row" style="align-items:stretch;gap:12px"><div class="dpad"><span></span><button class="btn" data-a="nudge" data-d="0,1,0">${svg('up')}</button><span></span><button class="btn" data-a="nudge" data-d="-1,0,0">${svg('left')}</button><span style="display:grid;place-items:center;font-size:11px;color:var(--muted)">XY</span><button class="btn" data-a="nudge" data-d="1,0,0">${svg('right')}</button><span></span><button class="btn" data-a="nudge" data-d="0,-1,0">${svg('down')}</button><span></span></div>
+      B += `<div class="grid3" style="margin-bottom:10px">${fld('X', 'x', 'px', fx(px), 'mm')}${fld('Y', 'y', 'py', fx(py), 'mm')}${fld('Z', 'z', 'pz', fx(pz), 'mm')}</div>`;
+      B += `<div class="row" style="align-items:stretch;gap:12px"><div class="dpad"><span></span><button class="btn" data-a="nudge" data-d="0,1,0">${svg('up')}</button><span></span><button class="btn" data-a="nudge" data-d="-1,0,0">${svg('left')}</button><span style="display:grid;place-items:center;font-size:11px;color:var(--muted)">XY</span><button class="btn" data-a="nudge" data-d="1,0,0">${svg('right')}</button><span></span><button class="btn" data-a="nudge" data-d="0,-1,0">${svg('down')}</button><span></span></div>
         <div class="zcol"><button class="btn" data-a="nudge" data-d="0,0,1">Z ${svg('up')}</button><button class="btn" data-a="nudge" data-d="0,0,-1">Z ${svg('down')}</button></div>
         <div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:100px"><span class="hint" style="margin:0">Langkah (mm)</span><div class="seg" style="flex-wrap:wrap">${[0.1, 1, 5, 10].map(s => `<button data-a="step" data-s="${s}" class="${step === s ? 'on' : ''}">${s}</button>`).join('')}</div><button class="btn" data-a="drop">Taruh di plate</button></div></div>`;
+      blocks.geser = B; B = '';
       // align
       const refs = partMode ? [['parent', 'Objek induk'], ['sel', 'Antar pilihan']] : [['plate', 'Plate'], ['sel', 'Antar pilihan']];
-      h += `<div class="sub"><span>Ratakan</span><div class="seg" id="aref">${refs.map(([v, l]) => `<button data-v="${v}" class="${alignRef === v ? 'on' : ''}" ${v === 'sel' && ts.length < 2 ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
+      B += `<div class="sub"><span>Ratakan</span><div class="seg" id="aref">${refs.map(([v, l]) => `<button data-v="${v}" class="${alignRef === v ? 'on' : ''}" ${v === 'sel' && ts.length < 2 ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
         <div class="grid6" style="margin-bottom:8px">${[['xmin', 'axmin', 'Kiri'], ['xmid', 'axmid', 'Tengah X'], ['xmax', 'axmax', 'Kanan'], ['ymin', 'aymin', 'Depan'], ['ymid', 'aymid', 'Tengah Y'], ['ymax', 'aymax', 'Belakang']].map(([e, ic, l]) => `<button class="btn ic col" data-a="align" data-e="${e}" title="${l}">${svg(ic)}<span class="lb">${l}</span></button>`).join('')}</div>`;
-      if (alignRef !== 'sel') h += `<div class="row" style="align-items:center"><div class="pos9">${[2, 1, 0].map(iy => [0, 1, 2].map(ix => `<button data-a="a9" data-x="${ix}" data-y="${iy}" title="posisi"></button>`).join('')).join('')}</div>
+      if (alignRef !== 'sel') B += `<div class="row" style="align-items:center"><div class="pos9">${[2, 1, 0].map(iy => [0, 1, 2].map(ix => `<button data-a="a9" data-x="${ix}" data-y="${iy}" title="posisi"></button>`).join('')).join('')}</div>
         <div style="flex:1;min-width:120px"><p class="hint" style="margin-top:0">Ketuk kotak untuk menaruh ke pojok, pinggir, atau tengah ${partMode ? 'objek induk' : 'plate'}.</p>${partMode ? '' : fld('Jarak tepi', '', 'gap', fx(edgeGap), 'mm')}</div></div>`;
-      if (!partMode && ts.length > 1) h += `<div class="sub"><span>Susun ${ts.length} objek</span></div>
+      blocks.ratakan = B; B = '';
+      if (!partMode && ts.length > 1) B += `<div class="sub"><span>Susun ${ts.length} objek</span></div>
         <div class="grid3" style="margin-bottom:6px"><button class="btn" data-a="arr" data-m="x">Baris X →</button><button class="btn" data-a="arr" data-m="y">Kolom Y ↓</button><button class="btn" data-a="arr" data-m="grid">Persegi ▦</button></div>
         <div style="margin-bottom:6px">${fld('Jarak', '', 'arrgap', fx(arrGap), 'mm')}</div>
         <p class="hint" style="margin-top:0">Objek disusun rapat dengan jarak antar sisi ${fx(arrGap)} mm. 0.5 mm cukup agar tidak menyatu saat dicetak; naikkan ke 1–2 mm bila objek tinggi.</p>`;
+      B += plateArr; blocks.susun = B; B = '';
       // stick
-      h += `<div class="sub"><span>Tempel ke ${partMode ? 'part lain' : 'objek lain'}</span></div>
+      B += `<div class="sub"><span>Tempel ke ${partMode ? 'part lain' : 'objek lain'}</span></div>
         <div class="grid3" style="margin-bottom:8px">${[['down', 'Bawah ↓'], ['up', 'Atas ↑'], ['left', 'Kiri ←'], ['right', 'Kanan →'], ['front', 'Depan'], ['back', 'Belakang']].map(([d, l]) => `<button class="btn" data-a="stick" data-d="${d}">${l}</button>`).join('')}</div>
         ${partMode && ts.length === 1 ? `<button class="btn ${pickMode === 'stick' ? 'on' : ''}" data-a="stickpick" style="width:100%">${svg('pin')} Tempel ke titik yang diketuk</button>` : ''}
         <p class="hint">Tombol arah menggeser pilihan sampai menyentuh ${partMode ? 'part lain di objek yang sama' : 'objek lain (Bawah = sampai menyentuh objek atau plate)'}, jadi tidak melayang. ${partMode ? '"Tempel ke titik" menaruh part (misalnya teks) tegak lurus di permukaan mana pun yang Anda ketuk.' : ''} Geser dengan 1 jari juga bisa.</p>`;
+      blocks.tempel = B;
+      const MSUB = [['geser', 'Geser'], ['ratakan', 'Ratakan'], ['tempel', 'Tempel'], ['susun', 'Susun']];
+      if (LAY === 'pc') h += MSUB.map(([k]) => blocks[k]).join('');
+      else { if (!blocks[moveSub]) moveSub = 'geser';
+        h += `<div class="seg msub" id="msub">${MSUB.map(([k, l]) => `<button data-v="${k}" class="${moveSub === k ? 'on' : ''}">${l}</button>`).join('')}</div>` + blocks[moveSub]; }
     }
   } else if (tool === 'rotate') {
     h += `<div class="ph"><h3>Putar</h3><span>${headTxt(ts)}</span></div>`;
@@ -2015,17 +2061,18 @@ function renderPanel() {
       ${et ? '' : `<div class="grid2" style="margin-top:8px"><button class="btn pri" data-a="tadd">+ Tambah teks</button><button class="btn" data-a="tokc">Jadikan gantungan nama</button></div>`}
       <p class="hint">${et ? 'Untuk memindah ke sisi lain: tab Pindah → "Tempel ke titik yang diketuk".' : canPart ? 'Teks diletakkan di permukaan atas objek terpilih, lalu bisa dipindah atau ditempel ke sisi lain.' : 'Pilih objek dulu kalau teks mau ditempel ke objek tersebut.'}</p>`;
   } else if (tool === 'split') {
-    h += `<div class="ph"><h3>Pecah &amp; gabung</h3><span>${headTxt(ts)}</span></div>`;
+    h += `<div class="ph"><h3>Boolean &amp; pecah</h3><span>${headTxt(ts)}</span></div>`;
     if (!ts.length) h += noSel();
     else {
       const objSel = !ts[0].part && ts.length > 1;
-      h += `<div class="grid2" style="margin-bottom:8px"><button class="btn pri" data-a="s2o">Pecah ke objek</button><button class="btn" data-a="s2p">Pecah ke part</button></div>
-      <p class="hint"><b>Pecah ke objek</b>: tiap bagian terpisah jadi objek sendiri. <b>Pecah ke part</b>: tetap 1 objek, tiap bagian terpisah (misal per huruf) jadi part supaya bisa diberi warna berbeda.</p>
-      <div class="sub"><span>Boolean</span></div>
+      h += `<div class="sub" style="margin-top:2px"><span>Boolean (gabung / kurangi bentuk)</span></div>
       <div class="grid3" style="margin-bottom:6px"><button class="btn" data-a="bool" data-k="union" ${ts.length > 1 ? '' : 'disabled'}>Union</button><button class="btn" data-a="bool" data-k="sub" ${ts.length > 1 ? '' : 'disabled'}>Kurangi</button><button class="btn" data-a="bool" data-k="inter" ${ts.length > 1 ? '' : 'disabled'}>Irisan</button></div>
       <p class="hint" style="margin-top:0"><b>Union</b> = lebur jadi satu bentuk · <b>Kurangi</b> = pilihan pertama dikurangi yang lain (urutan = urutan ketuk) · <b>Irisan</b> = hanya bagian yang bertumpuk. Mau hiasannya tetap ada untuk dicetak terpisah? Pakai tab <b>Sambung → Lubang tempel</b>. ${ts.length > 1 ? '' : 'Aktifkan <b>Pilih banyak</b> dan pilih minimal 2.'}</p>
       ${!ts[0].part ? `<button class="btn" data-a="bool" data-k="bake" style="width:100%;margin-bottom:6px">Terapkan lubang (negatif) ke bentuk</button>` : ''}
-      <div class="sub">Gabung (tetap terpisah per part)</div>${objSel ? `<button class="btn pri" data-a="mergesel" style="width:100%">Gabungkan ${ts.length} objek terpilih jadi 1</button>` : `<button class="btn" data-a="merge" style="width:100%">Gabungkan objek lain ke "${esc(ts[0].obj.name)}"</button>`}`;
+      <div class="sub">Gabung (tetap terpisah per part)</div>${objSel ? `<button class="btn pri" data-a="mergesel" style="width:100%">Gabungkan ${ts.length} objek terpilih jadi 1</button>` : `<button class="btn" data-a="merge" style="width:100%">Gabungkan objek lain ke "${esc(ts[0].obj.name)}"</button>`}
+      <div class="sub"><span>Pecah</span></div>
+      <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="s2o">Pecah ke objek</button><button class="btn" data-a="s2p">Pecah ke part</button></div>
+      <p class="hint" style="margin-top:0"><b>Pecah ke objek</b>: tiap bagian terpisah jadi objek sendiri. <b>Pecah ke part</b>: tetap 1 objek, tiap bagian terpisah (misal per huruf) jadi part supaya bisa diberi warna berbeda.</p>`;
     }
   } else if (tool === 'color') {
     const ex = ts.length ? (ts[0].part ? ts[0].part.extruder : (solidParts(ts[0].obj)[0] || ts[0].obj.parts[0]).extruder) : 0;
@@ -2036,18 +2083,16 @@ function renderPanel() {
   } else if (tool === 'objects') {
     h += objListHTML(false);
   } else if (tool === 'more') {
-    h += `<div class="ph"><h3>Lainnya</h3><span>${headTxt(ts)}</span></div>
-      <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="dup" ${ts.length ? '' : 'disabled'}>${svg('copy')} Duplikat</button><button class="btn danger" data-a="del" ${ts.length ? '' : 'disabled'}>${svg('trash')} Hapus</button>
-      <button class="btn" data-a="arrange">Atur otomatis</button><button class="btn" data-a="arrcol" ${visObjs().length ? '' : 'disabled'}>Atur per warna</button><button class="btn" data-a="addfile" style="grid-column:1/-1">+ Tambah STL/3MF</button>${plateNums().length > 1 ? '<button class="btn" data-a="splitsave" style="grid-column:1/-1">Simpan tiap plate jadi file sendiri</button>' : ''}</div>
-      <div class="sub">Tambah bentuk</div>
-      <div class="row"><div class="seg" id="shAs"><button data-as="object" class="on">Objek baru</button><button data-as="part" ${ts.length ? '' : 'disabled'}>Part</button><button data-as="neg" ${ts.length ? '' : 'disabled'}>Lubang</button></div></div>
-      <div class="grid3"><button class="btn" data-a="shape" data-k="cube">Kubus</button><button class="btn" data-a="shape" data-k="cyl">Silinder</button><button class="btn" data-a="shape" data-k="sph">Bola</button></div>
-      <p class="hint">Lubang = bentuk negatif yang memotong objek (misal lubang gantungan kunci).</p>
+    const PSZ = [[180, 'A1 mini · 180 mm'], [220, 'Anycubic Kobra X · 220 mm'], [256, 'A1 / P1 / X1 · 256 mm'], [350, 'H2D · 350 mm']];
+    h += `<div class="ph"><h3>Lainnya</h3><span>File, plate &amp; tampilan</span></div>
+      <div class="sub" style="margin-top:2px">File</div>
+      <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="addfile" style="grid-column:1/-1">+ Tambah STL/3MF ke proyek</button>${plateNums().length > 1 ? '<button class="btn" data-a="splitsave" style="grid-column:1/-1">Simpan tiap plate jadi file sendiri</button>' : ''}</div>
       <div class="sub">Ukuran plate</div>
-      <div class="row"><select id="plateSel" style="flex:1">${[[180, 'A1 mini · 180 mm'], [220, 'Anycubic Kobra X · 220 mm'], [256, 'A1 / P1 / X1 · 256 mm'], [350, 'H2D · 350 mm']].map(([v, l]) => `<option value="${v}" ${state.plate === v ? 'selected' : ''}>${l}</option>`).join('')}${[180, 256, 350].includes(state.plate) ? '' : `<option value="${state.plate}" selected>${state.plate} mm</option>`}</select></div>
+      <div class="row"><select id="plateSel" style="flex:1">${PSZ.map(([v, l]) => `<option value="${v}" ${state.plate === v ? 'selected' : ''}>${l}</option>`).join('')}${PSZ.some(([v]) => v === state.plate) ? '' : `<option value="${state.plate}" selected>${state.plate} mm</option>`}</select></div>
       <div class="sub">Tata letak layar</div>
       <div class="seg" style="margin-bottom:6px">${[['auto', 'Otomatis'], ['pc', 'PC'], ['hp', 'HP / APK']].map(([v, l]) => `<button data-layout="${v}" class="${layPref() === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <p class="hint" style="margin-top:2px">Otomatis: komputer dengan mouse memakai tata letak PC; HP dan APK memakai tata letak HP, potret atau landscape mengikuti posisi HP. Sekarang: <b>${LNAME[LAY] || ''}</b>.${LAY === 'pc' ? ' Tekan <b>?</b> untuk daftar shortcut.' : ''}</p>
+      <p class="hint">Pindah tempat sejak v1.10: <b>Duplikat</b> dan <b>Hapus</b> ada di kanan atas panel tiap alat saat ada pilihan. <b>Kubus, Silinder, Bola, Lubang</b> ada di Buat → Bentuk. <b>Atur otomatis</b> dan <b>Atur per warna</b> ada di Ubah → Pindah → Susun.</p>
       <p class="hint">Teks dari Bambu Studio dan teks buatan editor ini tersimpan sebagai bentuk 3D (di Bambu tidak bisa diketik ulang; edit teksnya di sini selama belum ditutup). Cat warna per-permukaan (paint) tidak dibawa.</p>`;
   }
   if (tool === 'vector') h = vectorPanel(ts); else if (tool === 'shape') h = shapePanel(ts); else if (tool === 'join') h = joinPanel(ts); else if (tool === 'print') h = printPanel(ts); else if (tool === 'kc') h = kcPanel();
@@ -2056,6 +2101,9 @@ function renderPanel() {
     P.innerHTML = `<div id="pcOL">${objListHTML(true)}</div><div id="pcTool">${h}</div>`;
     $('#pcOL').scrollTop = keep[0]; $('#pcTool').scrollTop = keep[1];
   } else P.innerHTML = subTabs() + h;
+  // tombol cepat Duplikat / Hapus di kepala panel, bisa dipakai dari alat mana pun
+  if (ts.length && tool !== 'objects') { const ph = (LAY === 'pc' ? $('#pcTool') : P).querySelector('.ph');
+    if (ph) ph.insertAdjacentHTML('beforeend', `<span class="qacts"><button class="qa" data-a="dup" title="Duplikat${LAY === 'pc' ? ' (Ctrl+D)' : ''}" aria-label="Duplikat">${svg('copy')}</button><button class="qa danger" data-a="del" title="Hapus${LAY === 'pc' ? ' (Del)' : ''}" aria-label="Hapus">${svg('trash')}</button></span>`); }
   lastPanelTool = tool;
   bindPanel(P);
   const vec = tool === 'vector'; skEl.style.display = vec ? 'block' : 'none';
@@ -2072,6 +2120,7 @@ function bindPanel(P) {
   const lk = $('#lock'); if (lk) lk.onchange = () => { lockScale = lk.checked; renderPanel(); };
   const segPick = (id, fn) => { const s = $(id); if (s) s.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fn && fn(b); }; };
   segPick('#rax'); segPick('#shAs');
+  segPick('#msub', b => { moveSub = b.dataset.v; renderPanel(); P.scrollTop = 0; });
   segPick('#aref', b => { alignRef = b.dataset.v; renderPanel(); });
   segPick('#top', b => { tdraft._picked = true; liveText({ op: b.dataset.v }); });
   segPick('#talign', b => liveText({ align: b.dataset.v }));
@@ -2434,6 +2483,10 @@ function shapePanel(ts) {
   const sp = one ? (one.part || (one.obj.parts.length === 1 ? one.obj.parts[0] : null)) : null;
   const curR = sp?.sketch ? (sp.sketch.pts[0]?.r || 0) : 0;
   let h = `<div class="ph"><h3>Bentuk</h3><span>${headTxt(ts)}</span></div>
+  <div class="sub" style="margin-top:2px"><span>Tambah bentuk baru</span></div>
+  <div class="row"><div class="seg" id="shAs"><button data-as="object" class="on">Objek baru</button><button data-as="part" ${ts.length ? '' : 'disabled'}>Part</button><button data-as="neg" ${ts.length ? '' : 'disabled'}>Lubang</button></div></div>
+  <div class="grid3"><button class="btn" data-a="shape" data-k="cube">Kubus</button><button class="btn" data-a="shape" data-k="cyl">Silinder</button><button class="btn" data-a="shape" data-k="sph">Bola</button></div>
+  <p class="hint">Part dan Lubang ditempelkan ke objek terpilih. Lubang = bentuk negatif yang memotong objek (misal lubang gantungan kunci).</p>
   <div class="sub"><span>Extrude permukaan (tarik / dorong)</span></div>
   <button class="btn ${pickMode === 'face' ? 'on' : ''}" data-a="facepick" style="width:100%;margin-bottom:8px">${svg('pin')} ${pickMode === 'face' ? 'Selesai memilih' : (faceSel ? 'Tambah / kurangi permukaan' : 'Pilih permukaan')}</button>`;
   if (faceSel) h += `<div class="row" style="margin-bottom:6px"><span class="hint" style="margin:0;flex:1">${faceSel.regions.length} permukaan terpilih (hijau) · total ${faceSel.total >= 0 ? '+' : ''}${fx(faceSel.total)} mm</span><button class="btn" data-a="faceclr" style="min-height:34px;padding:6px 10px">Kosongkan</button></div>
@@ -3942,7 +3995,7 @@ view.addEventListener('drop', async e => {
 
 buildPlate(); applyLayout(true); refresh(true); resize(); camView('iso');
 window.__ed = { _cam: (t, p) => { controls.target.set(...t); camera.position.set(...p); controls.update(); }, getInlayWorker, buildSurfaceText, textMode, liveText, buildWrappedText, holeInfo: () => { let n = 0; root.traverse(m => { if (m.isMesh && m.userData.cut) n++; }); return n; }, KC, kcApply, kcBuild, doInlay, editCornersOf, cornerInfo, pickRay: (o, d) => { scene.updateMatrixWorld(true); ray.set(V(...o), V(...d).normalize()); ray.far = Infinity; const fh = ray.firstHitOnly; ray.firstHitOnly = false; const h = ray.intersectObjects(root.children, true)[0]; ray.firstHitOnly = fh; if (h) pickFace(h); return !!h; }, JN, doJoin, jnSetup, getJnPrev: () => jnPrev, project: (x, y, z) => { const v = V(x, y, z).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, camView, skView: () => skView, SK, sketchPlace, drawSketch, extrudeFace, pickFace, roundCorners, boolOp, sketchOutline, getFaceSel: () => faceSel, state, build3MF, addText, buildText, stick, align, align9, tgts, setSel: (s, m) => { sel = s; if (m !== undefined) multi = m; selMode = s[0]?.pid ? 'part' : 'object'; refresh(true); }, setTool: t => { tool = t; collapsed = false; renderTabs(); renderPanel(); }, tdraft, rotate, scaleUniform, stickToHit, getAlignRef: () => alignRef, setAlignRef: r => { alignRef = r; }, worldBox };
-window.__t = { wbox: o => worldBox(o), selectObj: id => { sel = [{ oid: id, pid: null }]; selMode = 'object'; refresh(true); }, toScreen: o => { const r = renderer.domElement.getBoundingClientRect(); const c = worldBox(o).getCenter(V()).project(camera); return [r.left + (c.x + 1) / 2 * r.width, r.top + (1 - c.y) / 2 * r.height]; }, addShape, plateCount, plateNums, build3MF, state, setTool: t => { tool = t; renderTabs(); refresh(true); }, get sel() { return sel; }, get curPlate() { return curPlate; }, get plateLocked() { return plateLocked; }, toggleLock: () => $('#plLock').click() };
+window.__t = { toast, wbox: o => worldBox(o), selectObj: id => { sel = [{ oid: id, pid: null }]; selMode = 'object'; refresh(true); }, toScreen: o => { const r = renderer.domElement.getBoundingClientRect(); const c = worldBox(o).getCenter(V()).project(camera); return [r.left + (c.x + 1) / 2 * r.width, r.top + (1 - c.y) / 2 * r.height]; }, addShape, plateCount, plateNums, build3MF, state, setTool: t => { tool = t; renderTabs(); refresh(true); }, get sel() { return sel; }, get curPlate() { return curPlate; }, get plateLocked() { return plateLocked; }, toggleLock: () => $('#plLock').click() };
 </script>
 </body>
 </html>
