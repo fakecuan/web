@@ -2546,12 +2546,15 @@ function peDelPats(){const pis=Object.keys(peSelLines()).map(Number).filter(i=>P
 function peEdOk(G){return !!(G&&G.key&&!G.txt&&!G.stag&&!G.tag&&!G.grain&&PE.imgs[G.key]&&PE.imgs[G.key].im)}
 async function peEdOpen(){const G=PE.gsel;if(!peEdOk(G)){toast('Pilih gambar motif dulu (Atur motif → ketuk gambar)');return}const I=PE.imgs[G.key];await peImgReady(I.im);
   IE.peG=G;ieOpen({img:I.im})}
-async function peEdApply(G){try{const c=IE.c,u=(G.x1-G.x0)/IE.w0,v=(G.y1-G.y0)/IE.h0,ox=IE.ox||0,oy=IE.oy||0,w=IE.w,h=IE.h;
+async function peEdApply(G){try{const c=IE.c,W0=IE.w0,H0=IE.h0,u=(G.x1-G.x0)/W0,v=(G.y1-G.y0)/H0,ox=IE.ox||0,oy=IE.oy||0,w=IE.w,h=IE.h;
     const b=await new Promise(r=>c.toBlob(r,'image/png'));const key='ed'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);peImgReg(key,new Uint8Array(await b.arrayBuffer()),'image/png');await peImgReady(PE.imgs[key].im);
-    pePush();const old=G.key,x0=G.x0+ox*u,y1=G.y1-oy*v;
-    /* hanya gambar yang dipilih; salinan di tempat lain tidak ikut berubah */
-    G.key=key;G.x0=x0;G.x1=x0+w*u;G.y1=y1;G.y0=y1-h*v;
-    PE.dirty=true;peDraw();toast('Gambar diperbarui')}catch(e){toast('Gagal menyimpan gambar: '+e.message)}}
+    const old=G.key,w0=W0,h0=H0,rs=X=>{const s=Math.sqrt(Math.abs(X.Mo[0]*X.Mo[4]-X.Mo[1]*X.Mo[3]))||1;return[(X.x1-X.x0)*s,(X.y1-X.y0)*s]},r0=rs(G),eq=(a,b)=>Math.abs(a-b)<=Math.max(a,b)*0.01;
+    /* semua salinan gambar yang sama ikut diedit (termasuk cadangan sebelum Siapkan untuk print); ukuran berbeda → ditanya */
+    const all=[...PE.gfx,...PE.groups.flatMap(gr=>(gr&&gr.pre&&gr.pre.gfx)||[])].filter(X=>X===G||X.key===old),same=all.filter(X=>{const r=rs(X);return eq(r[0],r0[0])&&eq(r[1],r0[1])}),diff=all.filter(X=>!same.includes(X));
+    let list=same;if(diff.length){const nd=diff.filter(X=>PE.gfx.includes(X)).length;if(await askChoice('Salinan dengan ukuran berbeda','Gambar ini juga dipakai di '+(nd||diff.length)+' tempat lain dengan ukuran berbeda. Mau ikut diedit juga?','Samakan juga','Biarkan berbeda'))list=all}
+    pePush();list.forEach(X=>{const uu=(X.x1-X.x0)/w0,vv=(X.y1-X.y0)/h0,x0=X.x0+ox*uu,y1=X.y1-oy*vv;X.key=key;X.x0=x0;X.x1=x0+w*uu;X.y1=y1;X.y0=y1-h*vv});
+    const nl=list.filter(X=>PE.gfx.includes(X)).length;
+    PE.dirty=true;peDraw();toast(nl>1?'Gambar diperbarui di '+nl+' tempat':'Gambar diperbarui')}catch(e){toast('Gagal menyimpan gambar: '+e.message)}}
 /* urutan lapisan gambar dalam satu pola */
 function peZ(dir){const G=PE.gsel;if(!G){toast('Pilih gambar dulu');return}const L=PE.gfx.filter(X=>X.pi===G.pi&&!X.tag).sort((a,b)=>(a.z||0)-(b.z||0));const i=L.indexOf(G),j=i+dir;
   if(i<0||j<0||j>=L.length){toast(dir>0?'Sudah paling atas':'Sudah paling bawah');return}pePush();const zs=L.map(X=>X.z||0);[L[i],L[j]]=[L[j],L[i]];
@@ -2847,6 +2850,11 @@ const CMDS=[['selall','Pilih semua'],['seldesel','Batal seleksi'],['selinv','Bal
   ['fill','Isi warna'],['hsl','Hue / Saturation'],['lev','Levels'],['cov','Color overlay'],['gov','Gradient overlay'],['stk','Stroke'],['caf','Isi sesuai konten'],['canvas','Ukuran kanvas']];
 $('#ietools').innerHTML=TOOLS.map(([k,n,s])=>`<button data-t="${k}" title="${n}"><svg viewBox="0 0 24 24">${s}</svg><span>${n}</span></button>`).join('')+'<i></i>'+CMDS.map(([k,n])=>`<button data-c="${k}" class="cmd">${n}</button>`).join('');
 const cl01=v=>v<0?0:v>1?1:v;
+/* dialog dua pilihan (dipakai juga di Edit pola) */
+function askChoice(title,msg,yes,no){return new Promise(res=>{let m=document.getElementById('askch');if(!m){m=document.createElement('div');m.id='askch';document.body.appendChild(m);
+  const st=document.createElement('style');st.textContent='#askch{position:fixed;inset:0;z-index:900;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px}#askch[hidden]{display:none}#askch .b{background:#fff;color:#20242b;border-radius:14px;padding:16px;width:min(94vw,420px);font:14px system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}#askch b{font-size:16px}#askch p{margin:0;line-height:1.45;color:#4a515c}#askch .r{display:flex;gap:8px;flex-wrap:wrap}#askch button{flex:1;border:1px solid #cfd5dd;background:#fff;border-radius:9px;padding:11px;font:600 14px system-ui,sans-serif}#askch button.y{background:#e8661c;border-color:#e8661c;color:#fff}';document.head.appendChild(st)}
+  m.innerHTML='<div class="b"><b></b><p></p><div class="r"><button class="n"></button><button class="y"></button></div></div>';m.querySelector('b').textContent=title;m.querySelector('p').textContent=msg;m.querySelector('.y').textContent=yes;m.querySelector('.n').textContent=no;m.hidden=false;
+  m.querySelector('.y').onclick=()=>{m.hidden=true;res(true)};m.querySelector('.n').onclick=()=>{m.hidden=true;res(false)}})}
 function ieCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 /* buka */
 $('#iedit').onclick=()=>{const L=cur();if(!L||L.t=='txt'||!ready(L))return;ieOpen(L)};
@@ -2854,9 +2862,14 @@ function ieOpen(L){IE.L=L;const im=L.img;let w=im.naturalWidth,h=im.naturalHeigh
   IE.c=ieCanvas(w,h);IE.x=IE.c.getContext('2d',{willReadFrequently:true});IE.x.drawImage(im,0,0,w,h);IE.w=w;IE.h=h;IE.M=null;IE.mA=null;IE.ov=null;IE.undo=[];IE.redo=[];IE.changed=false;IE.w0=w;IE.h0=h;IE.ox=0;IE.oy=0;IE.crop=null;
   $('#ied').hidden=false;document.body.classList.add('iemode');ieSetTool(IE.tool);requestAnimationFrame(()=>{ieFit();ieDraw()});ieUndoUI()}
 function ieClose(apply){if(IE.peG){const G=IE.peG;IE.peG=null;IE.cap=0;if(apply&&IE.changed)peEdApply(G);$('#ied').hidden=true;$('#iesheet').hidden=true;document.body.classList.remove('iemode');IE.L=null;IE.c=null;IE.M=null;return}
-  if(apply&&IE.changed){const L=IE.L,k=IE.c.width/IE.w0,src=IE.c.toDataURL('image/png'),im=new Image();
-    const p=P[sel],W=p.cv.width,H=p.cv.height,A=fullLayerMat(L,W,H,IE.w0,IE.h0),c=ap(A,IE.ox+IE.w/2,IE.oy+IE.h/2);
-    im.onload=()=>{L.s=L.s*k;L.x=c[0]/W;L.y=c[1]/H;L.img=im;L.src=src;delete L.clo;view=null;render(sel);uiTools();toast('Gambar diperbarui')};im.src=src}
+  if(apply&&IE.changed){const L0=IE.L,k=IE.c.width/IE.w0,src=IE.c.toDataURL('image/png'),im=new Image(),ox=IE.ox||0,oy=IE.oy||0,w=IE.w,h=IE.h,w0=IE.w0,h0=IE.h0,osrc=L0.src;
+    /* semua salinan gambar yang sama ikut diedit; salinan dengan ukuran berbeda → ditanya */
+    const all=[];Object.keys(P).forEach(id=>(P[id].layers||[]).forEach(L=>{if(L===L0||(osrc&&L.t!=='txt'&&L.src===osrc))all.push({id,L})}));
+    const sz=(id,L)=>[L.s*Math.abs(L.sx||1)*(P[id].d.w||1),L.s*Math.abs(L.sy||1)*(P[id].d.w||1)],s0=sz(sel,L0),eq=(a,b)=>Math.abs(a-b)<=Math.max(a,b)*0.01;
+    const same=all.filter(o=>{const s=sz(o.id,o.L);return eq(s[0],s0[0])&&eq(s[1],s0[1])}),diff=all.filter(o=>!same.includes(o));
+    im.onload=async()=>{let list=same;if(diff.length&&await askChoice('Salinan dengan ukuran berbeda','Gambar ini juga dipakai di '+diff.length+' tempat lain dengan ukuran berbeda ('+[...new Set(diff.map(o=>NAME[o.id]||o.id))].join(', ')+'). Mau ikut diedit juga?','Samakan juga','Biarkan berbeda'))list=all;
+      const ids=new Set();list.forEach(({id,L})=>{const p=P[id],W=p.cv.width,H=p.cv.height,A=fullLayerMat(L,W,H,w0,h0),c=ap(A,ox+w/2,oy+h/2);L.s=L.s*k;L.x=c[0]/W;L.y=c[1]/H;L.img=im;L.src=src;delete L.clo;ids.add(id)});
+      view=null;ids.forEach(id=>render(id));uiTools();toast(list.length>1?'Gambar diperbarui di '+list.length+' tempat':'Gambar diperbarui')};im.src=src}
   $('#ied').hidden=true;$('#iesheet').hidden=true;document.body.classList.remove('iemode');IE.L=null;IE.c=null;IE.M=null}
 let ieX0=0;$('#iex').onclick=()=>{if(IE.changed&&Date.now()-ieX0>3000){ieX0=Date.now();toast('Ketuk Batal sekali lagi untuk membuang perubahan');return}ieClose(false)};
 $('#ieok').onclick=()=>{if(!$('#iesheet').hidden)$('#iesapply').click();ieClose(true)};
