@@ -4800,14 +4800,14 @@ async function dqShrMain(id,L){const q=dqLayer(P[id],L);if(!q)return;const f=dqS
   if(await dvaAsk(dqShrMsg(q,W,H,d2)+' Bisa dibatalkan dengan Undo.',{ok:'Kecilkan'})!==true)return;
   busy('Mengecilkan gambar…');await tick();try{await dqMainApply(id,L,dqResize(L.img,W,H),dqMime(L.src),'Gambar dikecilkan ke '+d2+' DPI')}catch(e){toast('Gagal mengecilkan: '+(e.message||e))}finally{busy(null)}}
 function dqBadge(){const h=$('#hint');let b=$('#dqb');if(!b){if(!h)return;b=document.createElement('div');b.id='dqb';b.hidden=true;h.after(b);
-    b.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button[data-a]');if(!t||!sel)return;const a=t.dataset.a,L=A(P[sel]);
+    b.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-a]');if(!t)return;if(t.dataset.a=='tog'){const c=!b.classList.contains('col');b.classList.toggle('col',c);try{localStorage.setItem('dqCol',c?'1':'0')}catch(x){}return}if(!sel)return;const a=t.dataset.a,L=A(P[sel]);
       if(a=='rep'){const r=$('#repimg');if(r)r.click()}else if(a=='up')dqUpMain(sel,L);else if(a=='shr')dqShrMain(sel,L);else if(a=='all')dqListMain()})}
   const p=sel&&P[sel],q=p&&dqLayer(p,A(p));if(!q){b.hidden=true;b.removeAttribute('data-k');return}
   const T=dqTip(q),k=q.lvl+Math.round(q.dpi)+':'+q.nw;if(!b.hidden&&b.dataset.k===k)return;b.dataset.k=k;b.hidden=false;b.className='dq '+q.lvl;
   b.innerHTML=q.lvl=='ok'?'<b>✓ '+dqE(T.h)+'</b> · '+dqE(T.t)
-    :'<b>⚠ '+dqE(T.h)+'</b><div>'+dqE(T.t)+'</div><div class="dqa"><button type="button" data-a="rep">Ganti gambar</button>'
+    :'<div class="dqh" data-a="tog"><b>⚠ '+dqE(T.h)+'</b><button type="button" class="dqt" data-a="tog" title="Lipat / buka"></button></div><div class="dqbody"><div>'+dqE(T.t)+'</div><div class="dqa"><button type="button" data-a="rep">Ganti gambar</button>'
      +(q.lvl=='high'?(dqShrinkF(q)?'<button type="button" data-a="shr">Kecilkan ke '+Math.round(q.dpi*dqShrinkF(q))+' DPI</button>':''):(dqUpF(q)?'<button type="button" data-a="up">Upscale</button>':''))
-     +'<button type="button" data-a="all">Cek semua</button></div>'}
+     +'<button type="button" data-a="all">Cek semua</button></div></div>';b.classList.toggle('col',q.lvl!='ok'&&localStorage.getItem('dqCol')==='1')}
 function dqItemsMain(){const out=[];Object.keys(P).forEach(id=>{const p=P[id];(p.layers||[]).forEach((L,i)=>{const q=dqLayer(p,L);if(q)out.push({id,i,L,q,img:L.img})})});return out}
 function dqCount(it){const c={low:new Set(),warn:new Set(),high:new Set(),ok:new Set()};it.forEach(o=>c[o.q.lvl].add(o.img||o.key));return{low:c.low.size,warn:c.warn.size,high:c.high.size,ok:c.ok.size}}
 function dqSumText(c){const m=[];if(c.low)m.push(c.low+' gambar DPI-nya terlalu kecil');if(c.warn)m.push(c.warn+' gambar kurang tajam');if(c.high)m.push(c.high+' gambar terlalu besar');return m.join(', ')}
@@ -4886,6 +4886,7 @@ document.addEventListener('click',async e=>{const b=e.target&&e.target.closest&&
 .dq.low{background:#fdeceb;color:#9b1c14;border-color:#f1c2bd}
 .dq.high{background:#eaf1fd;color:#1d4b8f;border-color:#c6d8f5}
 .dq .dqa{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dq .dqh{display:flex;align-items:center;gap:6px;cursor:pointer}.dq .dqh b{flex:1}.dq .dqt{flex:0 0 auto;width:26px;height:22px;border:0;background:transparent;color:inherit;font:700 14px system-ui;padding:0;cursor:pointer}.dq .dqt::after{content:'▾'}.dq.col .dqt::after{content:'▸'}.dq.col .dqbody{display:none}.dq.col{padding:4px 10px}
 .dq .dqa button{min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #cfd5dd;background:#fff;color:#20242b;font:600 12.5px system-ui,sans-serif;cursor:pointer}
 #dqdlg{position:fixed;inset:0;z-index:880;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}
 #dqdlg[hidden]{display:none!important}
