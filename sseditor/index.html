@@ -4772,8 +4772,8 @@ function dqTip(q){const sz=dqCm(q.wmm)+' × '+dqCm(q.hmm)+' cm',d=Math.round(q.d
   if(q.lvl=='high')return q.dpi>DQ.HI?{h:'Gambar terlalu besar: '+d+' DPI',t:'Gambar '+px+mb+' dicetak '+sz+' jauh di atas kebutuhan sublim (300 DPI cukup: '+dqNeed(q,300)+'). File jadi berat, export lambat, dan bisa gagal di HP. Ganti gambar atau kecilkan ke 300 DPI.'}
     :{h:'File gambar sangat besar',t:'Gambar '+px+mb+' ('+d+' DPI di '+sz+') sangat berat untuk diproses. Export bisa lambat atau gagal di HP. Ganti gambar atau kecilkan.'};
   return{h:'DPI pas: '+d+' DPI',t:'Dicetak '+sz+', cukup untuk sublim.'}}
-/* faktor kecilkan: ke 300 DPI dan maks 60 MP, tidak pernah di bawah 150 DPI */
-function dqShrinkF(q){let f=q.dpi>300?300/q.dpi:1;if(q.px>DQ.MP)f=Math.min(f,Math.sqrt(DQ.MP/q.px));if(f*q.dpi<DQ.OK)f=DQ.OK/q.dpi;return f<.95?f:0}
+/* faktor kecilkan: ke 300 DPI; gambar yang berat (piksel/MB besar) dikecilkan sampai ±35 MP supaya ringan diproses; tidak pernah di bawah 150 DPI */
+function dqShrinkF(q){let f=q.dpi>300?300/q.dpi:1;if(q.px>DQ.MP*0.58||q.mb>DQ.MB)f=Math.min(f,Math.sqrt(35e6/q.px));if(f*q.dpi<DQ.OK)f=DQ.OK/q.dpi;return f<.95?f:0}
 /* faktor upscale: ke 300 DPI, maks 4×, maks 60 MP, sebatas memori perangkat */
 function dqUpF(q){let f=Math.min(4,300/q.dpi,Math.sqrt(DQ.MP/q.px));if(f<1.05)return 0;try{f*=hrFit(q.nw*f,q.nh*f)}catch(e){}return f>1.05?f:0}
 function dqResize(src,W,H){let cur=src,cw=src.naturalWidth||src.width,ch=src.naturalHeight||src.height;
@@ -4781,7 +4781,7 @@ function dqResize(src,W,H){let cur=src,cw=src.naturalWidth||src.width,ch=src.nat
   while(cw>W*2||ch>H*2){cw=Math.max(W,Math.round(cw/2));ch=Math.max(H,Math.round(ch/2));cur=step(cw,ch)}
   while(cw*2<W&&ch*2<H){cw*=2;ch*=2;cur=step(cw,ch)}
   return step(W,H)}
-function dqCanvasURL(c,mime){return mime=='image/jpeg'?c.toDataURL('image/jpeg',.95):c.toDataURL('image/png')}
+function dqCanvasURL(c,mime){return mime=='image/jpeg'?c.toDataURL('image/jpeg',1):c.toDataURL('image/png')}
 const dqUpMsg=(q,W,H,d2)=>'Upscale gambar dari '+q.nw+' × '+q.nh+' px ke '+W+' × '+H+' px (sekitar '+d2+' DPI di ukuran cetak '+dqCm(q.wmm)+' × '+dqCm(q.hmm)+' cm)?'
   +(d2<DQ.OK?'\n\nHasilnya masih di bawah 150 DPI'+(W>=q.nw*3.95?' karena upscale dibatasi 4×':' karena memori perangkat tidak cukup')+'. Untuk ukuran cetak ini sebaiknya pakai file asli yang lebih besar.':'')
   +'\n\nUpscale di aplikasi membuat tepi lebih halus, tapi tidak menambah detail yang hilang. Hasil terbaik tetap dari file asli yang lebih besar, atau upscaler AI di PC (misalnya Upscayl).';
