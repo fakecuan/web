@@ -4714,8 +4714,10 @@ async function pdfPageHR(doc,n){const pg=await doc.getPage(n),v0=pg.getViewport(
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return 'dl'};
   async function ieCopy(){if(!IE.c)return;const W=IE.c.width,H=IE.c.height,name='gambar-'+W+'x'+H+'-'+Date.now()+'.png';
     if(!isApk()&&navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem){
-      try{await navigator.clipboard.write([new ClipboardItem({'image/png':pngOf()})]);toast('Gambar disalin ('+W+' × '+H+' px). Tempel di ChatGPT dengan Ctrl+V.');return true}catch(e){console.warn('salin gambar',e)}}
-    if(window.__apkCopy){try{await window.__apkCopy(await pngOf(),name);toast('Gambar disalin ('+W+' × '+H+' px). Tempel di aplikasi lain.');return true}catch(e){console.warn('salin APK',e)}}
+      /* PNG transparan + salinan HTML berisi PNG yang sama (aplikasi yang membaca HTML tetap dapat latar transparan) */
+      try{const pb=await pngOf();let item;try{const du=await new Promise((rs,rj)=>{const r=new FileReader();r.onload=()=>rs(r.result);r.onerror=rj;r.readAsDataURL(pb)});item=new ClipboardItem({'image/png':pb,'text/html':new Blob(['<img src="'+du+'" width="'+W+'" height="'+H+'">'],{type:'text/html'})})}catch(x){item=new ClipboardItem({'image/png':pb})}
+        try{await navigator.clipboard.write([item])}catch(x){await navigator.clipboard.write([new ClipboardItem({'image/png':pb})])}toast('Gambar disalin ('+W+' × '+H+' px, latar transparan). Tempel dengan Ctrl+V.');return true}catch(e){console.warn('salin gambar',e)}}
+    if(window.__apkCopy){try{await window.__apkCopy(await pngOf(),name);toast('Gambar disalin ('+W+' × '+H+' px, latar transparan). Tempel di aplikasi lain.');return true}catch(e){console.warn('salin APK',e)}}
     try{const b=await pngOf(),r=await shareOrDl(b,name);
       if(r=='share')toast(isApk()?'Pilih ChatGPT di menu Bagikan':'Gambar dibagikan');
       else if(r=='dl')toast('Browser ini tidak bisa menyalin gambar, jadi gambarnya diunduh ('+W+' × '+H+' px). Lampirkan file itu di ChatGPT.');
