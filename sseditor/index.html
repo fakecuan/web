@@ -2704,7 +2704,23 @@ async function panelTexture(p){const live=liveSplit(p);const pt=ZP.patterns[p.d.
   if(!ZFLIPV){const b=fr(ty1/H)*ih;[[a,-b],[a-iw,-b],[a,ih-b],[a-iw,ih-b]].forEach(([x,y])=>oc.drawImage(cv,x,y))}
   else{oc.translate(0,ih);oc.scale(1,-1);const b=fr(-ty0/H)*ih;[[a,-b],[a-iw,-b],[a,ih-b],[a-iw,ih-b]].forEach(([x,y])=>oc.drawImage(cv,x,y))}
   const blob=await new Promise(r=>o.toBlob(r,'image/png'));return{data:new Uint8Array(await blob.arrayBuffer()),w:W,h:H}}
-async function zprjBlob(){try{return await zprjBlob_()}finally{busy(null)}}
+async function zprjBlob(){try{const r=await zprjBlob_();try{return await zprjSetThumb(r)}catch(e){console.warn('thumb',e);return r}}finally{busy(null)}}
+/* gambar kecil di kepala file CLO (dipakai Windows Explorer / Google Drive di PC) diganti motif badan depan.
+   Ditulis di tempat gambar lama (sisa diisi nol), jadi letak data lain di file tidak bergeser. */
+function frontThumbCanvas(S){const ids=Object.keys(P).filter(id=>kind(id)==='torsoF'&&P[id].m&&P[id].m.visible!==false);if(!ids.length)return null;ids.forEach(id=>{try{paint(id)}catch(e){}});
+  const pad=Math.round(S*0.03),cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,S,S);
+  const parts=ids.map(id=>{const p=P[id],c=document.createElement('canvas');c.width=p.cv.width;c.height=p.cv.height;const g=c.getContext('2d');g.drawImage(p.cv,0,0);try{const mk=mask(id);if(mk&&mk.m){g.globalCompositeOperation='destination-in';g.drawImage(mk.m,0,0,c.width,c.height)}}catch(e){}return c});
+  const tw=parts.reduce((s,c)=>s+c.width,0),th=Math.max(...parts.map(c=>c.height)),k=Math.min((S-2*pad)/tw,(S-2*pad)/th);let ox=(S-tw*k)/2;x.imageSmoothingQuality='high';
+  parts.forEach(c=>{x.drawImage(c,ox,(S-c.height*k)/2,c.width*k,c.height*k);ox+=c.width*k});return cv}
+async function zprjSetThumb(r){const u=r instanceof Uint8Array?r:new Uint8Array(await r.arrayBuffer());if(!(u[0]===0x20&&u[13]===0x4c))return r;
+  const dv=new DataView(u.buffer,u.byteOffset,u.byteLength),off=dv.getUint32(24,true),len=dv.getUint32(28,true),hs=dv.getUint32(32,true);
+  if(!(off>=40&&len>100&&off+len<=hs&&u[off]===0x89&&u[off+1]===0x50))return r;
+  /* semua gambar PNG berurutan di kepala file (tampak utama + pratinjau lain) */
+  const slots=[];let p=off;while(p+8<hs&&u[p]===0x89&&u[p+1]===0x50&&u[p+2]===0x4e&&u[p+3]===0x47){let q=p+8,end=-1;while(q+12<=hs){const L=dv.getUint32(q),t=String.fromCharCode(u[q+4],u[q+5],u[q+6],u[q+7]);q+=12+L;if(t==='IEND'){end=q;break}}if(end<0)break;slots.push([p,end-p]);p=end;while(p<hs&&u[p]===0)p++}
+  if(!slots.length)return r;const out=u.slice(),cache=new Map();let n=0;
+  for(const [o,l] of slots){let b=null;for(const S of [500,440,380,320,260,200,160,128]){if(!cache.has(S)){const cv=frontThumbCanvas(S);if(!cv)return r;cache.set(S,new Uint8Array(await (await new Promise(q=>cv.toBlob(q,'image/png'))).arrayBuffer()))}const c=cache.get(S);if(c.length<=l){b=c;break}}
+    if(b){out.set(b,o);out.fill(0,o+b.length,o+l);n++}}
+  return n?(r instanceof Uint8Array?out:new Blob([out],{type:r.type||'application/octet-stream'})):r}
 async function zprjBlob_(){const T0=performance.now();const panels=[],ps=Object.values(P),tag=Math.random().toString(36).slice(2,7);
   const gm=CLO.canBakeGraphics(ZP.pac),SHARE={tag,n:0,map:new Map()};SHARE_LAST=gm?SHARE:null;
   for(let i=0;i<ps.length;i++){const p=ps[i];busy('Menyimpan: motif '+(NAME[p.d.id]||p.d.id)+' ('+(i+1)+'/'+ps.length+')…',5+80*i/ps.length);await tick();
