@@ -720,7 +720,13 @@ function readAvatar(files){
   const m=parseMap(inner[dn]);const sc=m.get('listSkinController');if(!sc)return null;
   return sc.all().map(c=>{const me=c.get('mapMesh');return{name:(c.get('mapElement')&&c.get('mapElement').get('qsName'))||'',pos:f32(me.raw('baPosition')),idx:u32(me.raw('baIndex'))}})}
 
-const DESIGN='skinsuit3d-design.json';
+const DESIGN='skinsuit3d-design.json',DIMG='skinsuit3d-img/';
+/* gambar desain disimpan sebagai file biner di dalam .zprj (bukan teks base64 → ±25% lebih kecil, isi gambar tidak diubah) */
+function u8b64(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+function b64u8(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function designOut(design,files){Object.keys(files).forEach(n=>{if(n.startsWith(DIMG))delete files[n]});if(!design||!Array.isArray(design.imgs))return design;
+  const d={...design};d.imgs=design.imgs.map((u,i)=>{const m=typeof u=='string'&&/^data:([^;,]+);base64,/.exec(u);if(!m)return u;const ext=/png/.test(m[1])?'png':/jpe?g/.test(m[1])?'jpg':/webp/.test(m[1])?'webp':'bin',n=DIMG+i+'.'+ext;files[n]=b64u8(u.slice(m[0].length));return{f:n,mime:m[1]}});return d}
+function designIn(design,files){if(!design||!Array.isArray(design.imgs))return design;design.imgs=design.imgs.map(u=>u&&typeof u=='object'&&u.f&&files[u.f]?'data:'+(u.mime||'image/png')+';base64,'+u8b64(files[u.f]):u);return design}
 function sig(b){let h=0x811c9dc5;for(let i=0;i<b.length;i+=7)h=Math.imul(h^b[i],16777619)>>>0;return b.length+':'+h.toString(16)}
 /* CLO container = optional ' XXXX CLO ' header (u32@32 header size, u32@36 zip size) + zip */
 function splitCLO(b){if(b[0]===0x50&&b[1]===0x4b)return{hdr:null,zip:b};
@@ -736,7 +742,7 @@ function readZprj(buf){
   if(!zn){const w=Object.keys(files).find(n=>/\.zprj$/i.test(n));if(w)return readZprj(files[w]);throw new Error('Tidak ada .zpac di dalam file')}
   const zp=splitCLO(files[zn]);const zf=fflate.unzipSync(zp.zip);const pn=Object.keys(zf).find(n=>/\.pac$/i.test(n));if(!pn)throw new Error('Tidak ada .pac');
   const pac=parseMap(zf[pn]);GSTY=readGraphicStyles(pac);FABS=pac.get('listFabric');const patterns=readPatterns(pac);GSTY=null;FABS=null;
-  let design=null;if(files[DESIGN]){try{design=JSON.parse(TD.decode(files[DESIGN]))}catch(e){}}
+  let design=null;if(files[DESIGN]){try{design=designIn(JSON.parse(TD.decode(files[DESIGN])),files)}catch(e){}}
   return{hdr:outer.hdr,files,zn,zhdr:zp.hdr,zf,pn,pac,patterns,design,pacSig:sig(zf[pn]),avatar:()=>readAvatar(files)}}
 
 /* ---------- writing ---------- */
@@ -939,7 +945,7 @@ function writeZprj(st,panels,design,gfxOps,opts){BAKEPOS={};BAKESTYLE={};
   const avtRaw=b=>{try{for(let i=b.length-22;i>=Math.max(0,b.length-70000);i--){if(b[i]===0x50&&b[i+1]===0x4b&&b[i+2]===5&&b[i+3]===6){const dv=new DataView(b.buffer,b.byteOffset);const cn=dv.getUint16(i+10,true),cs=dv.getUint32(i+12,true);let p=i-cs;for(let k=0;k<cn&&p>0;k++){if(dv.getUint32(p,true)!==0x02014b50)break;const m=dv.getUint16(p+10,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);let nm='';for(let j=0;j<nl;j++)nm+=String.fromCharCode(b[p+46+j]);if(/\.dan$/i.test(nm)&&m===0)return true;p+=46+nl+el+cl}return false}}}catch(e){}return false};
   const lv=(o)=>{const r={};for(const n in o){const b=o[n];r[n]=[b,{level:(opts&&opts.pacLevel&&/\.pac$/i.test(n))?opts.pacLevel:(/\.avt$/i.test(n)&&avtRaw(b))?3:(/\.(avt|png|jpe?g|zpac)$/i.test(n)||b.length>8e6)?0:(/\.pac$/i.test(n)?((opts&&opts.pacLevel)||1):6)}]}return r};
   const files={...st.files};files[st.zn]=joinCLO(st.zhdr,fflate.zipSync(lv(zf)));
-  if(design)files[DESIGN]=TE.encode(JSON.stringify(design));
+  if(design)files[DESIGN]=TE.encode(JSON.stringify(designOut(design,files)));
   return joinCLO(st.hdr,fflate.zipSync(lv(files)))}
 
 /* find a file inside the .zpac: exact name, CLO's unique name, or the same name with CLO's _123456 suffix */
@@ -1617,16 +1623,22 @@ async function peAddFile(f){const st=CLO.readZprj(new Uint8Array(await f.arrayBu
 const peB64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const peUnB64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 async function peSaveProj(asNew){asNew=asNew===true;if(!PE.groups.length){toast('Belum ada susunan');return}busy('Menyimpan susunan…');await tick();
-  try{const keys=[...new Set([...PE.gfx,...PE.groups.flatMap(gr=>gr.pre?gr.pre.gfx:[])].map(G=>G.key))],imgs={};keys.forEach(k=>{const I=PE.imgs[k];if(I&&I.bytes)imgs[k]={mime:I.mime,b64:peB64(I.bytes)}});
-    const data=JSON.stringify({app:'dva-pola',v:1,groups:PE.groups,pats:PE.pats,gfx:PE.gfx,imgs,nest:PE.nest||null,vmode:PE.vmode||'susun',mesh:pe3dPack()});const blob=new Blob([data],{type:'application/json'});
+  try{const keys=[...new Set([...PE.gfx,...PE.groups.flatMap(gr=>gr.pre?gr.pre.gfx:[])].map(G=>G.key))],imgs={},zz={},seen=new Map();let n=0;
+    /* gambar disimpan sebagai file biner di dalam ZIP (tanpa kompresi); isi yang sama persis cukup satu file */
+    for(const k of keys){const I=PE.imgs[k];if(!I||!I.bytes)continue;const b=I.bytes,sg=b.length+':'+(()=>{let x=0x811c9dc5;for(let i=0;i<b.length;i+=7)x=Math.imul(x^b[i],16777619)>>>0;return x})();let f=null;for(const c of (seen.get(sg)||[])){const o=zz[c][0];if(o.length===b.length&&o.every((v,i)=>v===b[i])){f=c;break}}
+      if(!f){f='img/'+(n++)+'.'+(/jpe?g/.test(I.mime)?'jpg':/webp/.test(I.mime)?'webp':'png');zz[f]=[b,{level:0}];(seen.get(sg)||seen.set(sg,[]).get(sg)).push(f)}imgs[k]={mime:I.mime,f}}
+    zz['pola.json']=[new TextEncoder().encode(JSON.stringify({app:'dva-pola',v:2,groups:PE.groups,pats:PE.pats,gfx:PE.gfx,imgs,nest:PE.nest||null,vmode:PE.vmode||'susun',mesh:pe3dPack()})),{level:6}];
+    const blob=new Blob([fflate.zipSync(zz)],{type:'application/octet-stream'});
     const name=PE.fname||(PE.groups.length==1?PE.groups[0].name:'SUSUNAN_'+new Date().toISOString().slice(0,10))+'_POLA.dvapola';busy(null);
     let saved=false;if(PE.fh&&!asNew){try{const w=await PE.fh.createWritable();await w.write(blob);await w.close();saved=true;PE.dirty=false;toast('Tersimpan: '+PE.fh.name);return}catch(e){PE.fh=null}}
     if(typeof window.showSaveFilePicker=='function'){try{const h=await showSaveFilePicker({suggestedName:PE.fname||name,types:[{description:'Susunan pola',accept:{'application/json':['.dvapola']}}]});const w=await h.createWritable();await w.write(blob);await w.close();PE.fh=h;PE.fname=h.name;saved=true}catch(e){if(e&&e.name==='AbortError')return}}
     if(!saved){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},8000)}
     PE.dirty=false;toast('Susunan tersimpan: '+name)}catch(e){toast('Gagal menyimpan susunan: '+((e&&e.message)||e))}finally{busy(null)}}
-async function peOpenProj(f){const o=JSON.parse(await f.text());if(o.app!=='dva-pola')throw new Error('bukan file susunan pola');
+async function peOpenProj(f){const u=new Uint8Array(await f.arrayBuffer());let o,zf=null;
+  if(u[0]===0x50&&u[1]===0x4b){zf=fflate.unzipSync(u);if(!zf['pola.json'])throw new Error('bukan file susunan pola');o=JSON.parse(new TextDecoder().decode(zf['pola.json']))}else o=JSON.parse(new TextDecoder().decode(u));
+  if(o.app!=='dva-pola')throw new Error('bukan file susunan pola');if(zf)Object.values(o.imgs||{}).forEach(v=>{if(v.f&&zf[v.f])v.bytes=zf[v.f]});
   const pb=PE.pats.length,gb=PE.groups.length,had=peLive().length>0,right=peRightEdge(),pre='p'+Date.now().toString(36)+'_';
-  Object.entries(o.imgs||{}).forEach(([k,v])=>peImgReg(pre+k,peUnB64(v.b64),v.mime));try{pe3dUnpack(o.mesh)}catch(e){console.warn('3d',e)}
+  Object.entries(o.imgs||{}).forEach(([k,v])=>{const b=v.bytes||(v.b64?peUnB64(v.b64):null);if(b)peImgReg(pre+k,b,v.mime)});try{pe3dUnpack(o.mesh)}catch(e){console.warn('3d',e)}
   const pats=o.pats.map(P=>({...P,i:P.i+pb,g:P.g+gb}));if(o.vmode==='nest')pats.forEach(P=>{if(P.SM){P.NM=P.M;P.M=P.SM;delete P.SM}});if(had){let x0=1e18;pats.filter(P=>!P.del).forEach(P=>peSheetPts(P).forEach(q=>x0=Math.min(x0,q[0])));pats.forEach(P=>P.M[6]+=right+PE_GAP*4-x0)}
   PE.pats.push(...pats);PE.gfx.push(...o.gfx.map(G=>({...G,pi:G.pi+pb,key:pre+G.key})));PE.gfx.sort((a,b)=>a.z-b.z);PE.groups.push(...o.groups);if(!had){PE.nest=o.nest||null;if(o.nest&&!o.vmode){/* susunan lama (r94/95): posisi = hasil nesting */pats.forEach(P=>{P.NM=P.M.slice()});for(let g=gb;g<PE.groups.length;g++)peArrange(g);if(PE.nest)PE.nest.sig=peNestSig()}PE.vmode='susun';if(PE.nest&&o.vmode!=='susun')PE._openNest=1}peRenum()}
 function peRenum(){let n=0;PE.groups.forEach((gr,k)=>{if(PE.pats.some(P=>P.g===k&&!P.del))gr.num=++n});PE_MK=null}
@@ -2537,8 +2549,8 @@ async function peEdOpen(){const G=PE.gsel;if(!peEdOk(G)){toast('Pilih gambar mot
 async function peEdApply(G){try{const c=IE.c,u=(G.x1-G.x0)/IE.w0,v=(G.y1-G.y0)/IE.h0,ox=IE.ox||0,oy=IE.oy||0,w=IE.w,h=IE.h;
     const b=await new Promise(r=>c.toBlob(r,'image/png'));const key='ed'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);peImgReg(key,new Uint8Array(await b.arrayBuffer()),'image/png');await peImgReady(PE.imgs[key].im);
     pePush();const old=G.key,x0=G.x0+ox*u,y1=G.y1-oy*v;
-    /* gambar yang sama di pola lain (salinan / ulang) ikut diganti */
-    PE.gfx.filter(X=>X.key===old&&X.x0===G.x0&&X.x1===G.x1&&X.y0===G.y0&&X.y1===G.y1).forEach(X=>{X.key=key;X.x0=x0;X.x1=x0+w*u;X.y1=y1;X.y0=y1-h*v});
+    /* hanya gambar yang dipilih; salinan di tempat lain tidak ikut berubah */
+    G.key=key;G.x0=x0;G.x1=x0+w*u;G.y1=y1;G.y0=y1-h*v;
     PE.dirty=true;peDraw();toast('Gambar diperbarui')}catch(e){toast('Gagal menyimpan gambar: '+e.message)}}
 /* urutan lapisan gambar dalam satu pola */
 function peZ(dir){const G=PE.gsel;if(!G){toast('Pilih gambar dulu');return}const L=PE.gfx.filter(X=>X.pi===G.pi&&!X.tag).sort((a,b)=>(a.z||0)-(b.z||0));const i=L.indexOf(G),j=i+dir;
@@ -3408,7 +3420,12 @@ setTimeout(syncSlv,0);
 /* versi aplikasi ikut tersimpan di data desain (untuk melacak masalah) */
 {const _po=projObj;projObj=function(){const o=_po.apply(this,arguments);try{o.rv=($('#appver').textContent.match(/r\d+/)||[''])[0]}catch(e){}return o}}
 /* data desain: gambar yang sama hanya disimpan sekali (file lebih kecil) */
-{const _po2=projObj;projObj=function(){const o=_po2.apply(this,arguments);try{const tab=[],ix=new Map();Object.values(o.parts).forEach(p=>(p.layers||[]).forEach(l=>{if(typeof l.src=='string'&&l.src.length>200){let i=ix.get(l.src);if(i===undefined){i=tab.length;tab.push(l.src);ix.set(l.src,i)}l.src='#img:'+i}}));if(tab.length)o.imgs=tab}catch(e){}return o}}
+/* gambar yang isinya sama persis (ukuran piksel sama, piksel sama) disimpan sekali; ukuran berbeda tetap terpisah */
+const PXH=new Map(),SRCIMG=new Map();function pxHash(src){if(PXH.has(src))return PXH.get(src);let r=null;try{const im=SRCIMG.get(src);if(im&&im.naturalWidth){const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let a=0x811c9dc5,b=0x1234567;for(let i=0;i<d.length;i++){a=Math.imul(a^d[i],16777619);if((i&3)==0)b=Math.imul(b^d[i],2246822519)}r=c.width+'x'+c.height+':'+(a>>>0).toString(16)+(b>>>0).toString(16)}}catch(e){}PXH.set(src,r);return r}
+{const _po2=projObj;projObj=function(){const o=_po2.apply(this,arguments);try{const tab=[],ix=new Map(),dim=new Map();
+  Object.values(P).forEach(p=>(p.layers||[]).forEach(L=>{if(L&&L.img&&typeof L.src=='string'&&L.src.length>200){SRCIMG.set(L.src,L.img);const k=L.img.naturalWidth+'x'+L.img.naturalHeight;(dim.get(k)||dim.set(k,new Set()).get(k)).add(L.src)}}));
+  const alias=new Map();dim.forEach(S=>{if(S.size<2)return;const byH=new Map();S.forEach(s=>{const hh=pxHash(s);if(!hh)return;if(byH.has(hh))alias.set(s,byH.get(hh));else byH.set(hh,s)})});
+  Object.values(o.parts).forEach(p=>(p.layers||[]).forEach(l=>{if(typeof l.src=='string'&&l.src.length>200){const s=alias.get(l.src)||l.src;let i=ix.get(s);if(i===undefined){i=tab.length;tab.push(s);ix.set(s,i)}l.src='#img:'+i}}));if(tab.length)o.imgs=tab}catch(e){}return o}}
 {const _ap2=applyProject;applyProject=function(o){try{if(o&&o.imgs){o=JSON.parse(JSON.stringify(o));Object.values(o.parts||{}).forEach(p=>(p.layers||[]).forEach(l=>{const m=/^#img:(\d+)$/.exec(l.src||'');if(m)l.src=o.imgs[+m[1]]}));delete o.imgs}}catch(e){}return _ap2.call(this,o)}}
 /* bingkai pola tegak (r27): desain lama yang disimpan dengan bingkai miring dikonversi */
 {const _po3=projObj;projObj=function(){const o=_po3.apply(this,arguments);o.fr=2;return o}}
