@@ -365,6 +365,29 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Salin file gambar sementara ke papan klip (bisa ditempel di aplikasi lain). */
+        @JavascriptInterface
+        public String copyImage(String token, String label) {
+            Target t = get(token);
+            if (t == null) return "File tidak dikenal";
+            final String[] out = {"ok"};
+            final CountDownLatch done = new CountDownLatch(1);
+            runOnUiThread(() -> {
+                try {
+                    Uri u = t.file != null ? ShareProvider.uriFor(t.file) : t.uri;
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm == null) out[0] = "Papan klip tidak tersedia";
+                    else cm.setPrimaryClip(ClipData.newUri(getContentResolver(), label == null || label.isEmpty() ? "gambar" : label, u));
+                } catch (Exception e) {
+                    out[0] = "Gagal menyalin: " + e.getMessage();
+                } finally {
+                    done.countDown();
+                }
+            });
+            try { done.await(); } catch (InterruptedException ignored) { }
+            return out[0];
+        }
+
         @JavascriptInterface
         public void share(String token, String mime, String title) {
             Target t = get(token);

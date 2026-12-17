@@ -3371,6 +3371,8 @@ if(window.DivaNative){(function(){
   /* bagikan (video ke Instagram, dll.) */
   navigator.canShare=d=>!!(d&&d.files&&d.files.length);
   navigator.share=async d=>{const f=d&&d.files&&d.files[0];if(!f)throw new Error('Tidak ada file');const t=N.temp(f.name||'file');await writeAll(t,f);N.share(t,f.type||mimeOf(f.name||''),d.title||'Bagikan')};
+  /* salin gambar ke papan klip Android (APK 1.x baru) */
+  window.__apkCopy=typeof N.copyImage==='function'?async(blob,name)=>{const t=N.temp(name||'gambar.png');await writeAll(t,blob);const r=N.copyImage(t,'gambar');if(r!=='ok')throw new Error(r);return true}:null;
   /* file dari "Buka dengan" */
   async function openHandle(h){const f=await h.getFile();if(!/\.(zprj|zip|json)$/i.test(f.name)){toast('File ini bukan .zprj atau .json');return}
     const k=/\.(zprj|zip)$/i.test(f.name)?'zprj':'json',own=/\.(zprj|json)$/i.test(f.name);FS[k].h=own?h:null;FS[k].n=f.name.replace(/(\.zprj)?\.(zip|zprj|json)$/i,'');FS[k].named=true;lss('skn_'+k,FS[k].n);if(k==='json')FS.zprj.h=null;fnLabels();loadProject(f)}
@@ -4713,6 +4715,7 @@ async function pdfPageHR(doc,n){const pg=await doc.getPage(n),v0=pg.getViewport(
   async function ieCopy(){if(!IE.c)return;const W=IE.c.width,H=IE.c.height,name='gambar-'+W+'x'+H+'-'+Date.now()+'.png';
     if(!isApk()&&navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem){
       try{await navigator.clipboard.write([new ClipboardItem({'image/png':pngOf()})]);toast('Gambar disalin ('+W+' × '+H+' px). Tempel di ChatGPT dengan Ctrl+V.');return true}catch(e){console.warn('salin gambar',e)}}
+    if(window.__apkCopy){try{await window.__apkCopy(await pngOf(),name);toast('Gambar disalin ('+W+' × '+H+' px). Tempel di aplikasi lain.');return true}catch(e){console.warn('salin APK',e)}}
     try{const b=await pngOf(),r=await shareOrDl(b,name);
       if(r=='share')toast(isApk()?'Pilih ChatGPT di menu Bagikan':'Gambar dibagikan');
       else if(r=='dl')toast('Browser ini tidak bisa menyalin gambar, jadi gambarnya diunduh ('+W+' × '+H+' px). Lampirkan file itu di ChatGPT.');
