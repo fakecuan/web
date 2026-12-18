@@ -1,5 +1,9 @@
-Paket artwork sublimasi hasil rekonstruksi visual dari gambar referensi.
+Artwork sublimasi Champion hasil rekonstruksi visual dari gambar referensi.
 
-Isi ZIP: torsoF.png, torsoB.png, sleeve.png, leg.png, desain.txt.
+File sumber vector:
+- torsoF.svg — artwork badan depan
+- torsoB.svg — artwork badan belakang (rekonstruksi karena referensi hanya menampilkan depan)
+- sleeve.svg — artwork pasangan lengan
+- leg.svg — artwork pasangan kaki/paha
 
-Catatan: ini adalah artwork grafis full-print, bukan pola jahit ukuran potong/marker. Tampak belakang dan pembagian artwork yang tidak terlihat di referensi direkonstruksi secara konsisten dari desain depan.
+Semua file merupakan artwork grafis full-print pada kanvas persegi panjang, bukan pola jahit ukuran potong/marker. SVG adalah file sumber desain; importer ZIP SSEditor saat ini hanya mendeteksi PNG, JPG/JPEG, dan WebP, sehingga SVG perlu dirender ke format gambar sebelum diimpor melalui fitur Import ZIP.
