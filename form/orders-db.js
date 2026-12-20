@@ -57,13 +57,41 @@ const imgDocId=(id,k)=>k?id+'_'+k:id;
 const newKey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 // images (opsional): array {thumb, full} dari prepareImage().
-export async function submitOrder(data,images=[]){
+// opts.docId: ID tetap dari form (lihat order-guard.js). Kirim ulang dengan ID yang sama tidak
+// membuat pesanan kedua: dokumen yang sudah ada tidak ditulis ulang dan admin tidak dinotifikasi lagi.
+// Mengembalikan {id, already}.
+const deniedErr=e=>/permission|insufficient/i.test(String(e&&(e.code||e.message)||e));
+export async function submitOrder(data,images=[],opts={}){
   await ready();
-  const sealed=await seal(data);
-  const list=(images||[]).map(im=>({k:newKey(),thumb:im.thumb,full:im.full}));
-  const ref=await addDoc(collection(db,COLLECTION),{v:1,status:'Pending',createdAt:serverTimestamp(),...(list.length?{images:list.map(({k,thumb})=>({k,thumb}))}:{}),...sealed});
-  for(const im of list) await setDoc(doc(db,IMAGES,imgDocId(ref.id,im.k)),{full:im.full});
-  await notifyAdmin('dva','Order baru D.VA SKATE','Pesanan skinsuit baru masuk'+rupiah(data&&data.total_amount)+'. Buka admin untuk detail.');
+  const fixed=opts&&opts.docId?String(opts.docId).replace(/[^A-Za-z0-9_-]/g,'').slice(0,80):'';
+  const ref=fixed?doc(db,COLLECTION,fixed):doc(collection(db,COLLECTION));
+  if(fixed){try{if((await getDoc(ref)).exists())return {id:ref.id,already:true}}catch(e){/* tidak boleh baca: lanjut, setDoc di bawah yang menjaga */}}
+  // opts.replaces: ID pesanan lama yang diganti pelanggan (tombol Ubah pesanan / pilihan Ganti).
+  const replaces=opts&&opts.replaces?String(opts.replaces).replace(/[^A-Za-z0-9_-]/g,'').slice(0,80):'';
+  const sealed=await seal(replaces?{...data,replaces}:data);
+  // Gambar ditulis dulu; dokumen pesanan terakhir, jadi pesanan yang ada selalu lengkap.
+  const list=[];
+  for(const [i,im] of (images||[]).entries()){
+    const k=fixed?'i'+i:newKey();
+    try{await setDoc(doc(db,IMAGES,imgDocId(ref.id,k)),{full:im.full});list.push({k,thumb:im.thumb})}
+    catch(e){if(fixed&&deniedErr(e))list.push({k,thumb:im.thumb});else console.warn('Gambar desain gagal disimpan',e)}
+  }
+  // Pesanan pengganti tanpa gambar baru: pakai gambar desain pesanan lama (tautan, tidak disalin).
+  if(replaces&&!list.length){try{const o=await getDoc(doc(db,COLLECTION,replaces));const ims=o.exists()&&Array.isArray(o.data().images)?o.data().images:[];
+    ims.forEach((im,i)=>list.push({k:'l'+i,thumb:im.thumb,src:im.src?{id:im.src.id,k:im.src.k||''}:{id:replaces,k:im.k||''}}))}catch(e){}}
+  const body={v:1,status:'Pending',createdAt:serverTimestamp(),...(list.length?{images:list}:{}),...sealed};
+  try{await setDoc(ref,replaces?{...body,replaces}:body)}
+  catch(e){
+    if(fixed&&deniedErr(e)){
+      // Bisa karena sudah tersimpan, atau aturan database menolak kolom tambahan `replaces`:
+      // cek lalu coba sekali lagi tanpa kolom itu (ID lama tetap ada di data terenkripsi).
+      let exists=true;try{exists=(await getDoc(ref)).exists()}catch(e2){}
+      if(exists||!replaces)return {id:ref.id,already:true};
+      await setDoc(ref,body);
+    }else throw e;
+  }
+  await notifyAdmin('dva',replaces?'Pesanan D.VA SKATE diubah':'Order baru D.VA SKATE',replaces?'Pelanggan mengubah pesanannya; pesanan lama ditandai diganti. Buka admin untuk detail.':'Pesanan skinsuit baru masuk'+rupiah(data&&data.total_amount)+'. Buka admin untuk detail.');
+  return {id:ref.id,already:false};
 }
 
 
@@ -125,7 +153,7 @@ export async function unlock(password,username='admin'){
     for(const d of snap.docs){
       const r=d.data();let data={};
       try{data=await open(r,priv)}catch{data={customer_name:'(data tidak bisa dibuka)'}}
-      out.push({...data,id:d.id,status:r.status||'Pending',images:Array.isArray(r.images)?r.images:(r.thumb?[{k:'',thumb:r.thumb}]:[]),created_at:r.createdAt?.toDate?.()||new Date()});
+      out.push({...data,id:d.id,replaces:r.replaces||data.replaces||'',status:r.status||'Pending',images:Array.isArray(r.images)?r.images:(r.thumb?[{k:'',thumb:r.thumb}]:[]),created_at:r.createdAt?.toDate?.()||new Date()});
     }
     out.sort((a,b)=>b.created_at-a.created_at);
     return out;

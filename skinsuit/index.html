@@ -301,12 +301,14 @@ footer{text-align:center;color:#888;font-size:12px;padding:30px}
           <a class="btn secondary" href="https://lionparcel.com/ongkir" target="_blank" rel="noopener noreferrer">CEK ONGKIR</a>
         </div>
       </div>
+      <div id="cartEditNote" hidden style="background:#fdf0f6;border:1px solid #f3b6d0;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13px;color:#7a2048"></div>
       <h4>Data Pelanggan</h4>
       <div class="form-group"><label for="customerName">Nama</label><input id="customerName" type="text" placeholder="Nama lengkap"></div>
       <div class="form-group"><label for="customerPhone">No. Telepon</label><input id="customerPhone" type="tel" placeholder="Contoh: 08123456789"></div>
       <div class="form-group"><label for="customerAddress">Alamat</label><textarea id="customerAddress" rows="3" placeholder="Alamat lengkap pengiriman"></textarea></div>
       <button class="btn" id="sendOrderBtn" style="width:100%">PESAN VIA WHATSAPP</button>
     </div>
+    <div id="cartSentBox" hidden></div>
   </div>
 </div>
 
@@ -807,6 +809,10 @@ function renderCart(){
   const shippingNote=document.getElementById("cartShippingNote");
 
   itemsEl.innerHTML="";
+  const sentBox=document.getElementById("cartSentBox");
+  if(sentBox){sentBox.hidden=true;sentBox.innerHTML=""}
+  const editNote=document.getElementById("cartEditNote");
+  if(editNote){editNote.hidden=!catalogEditing;if(catalogEditing)editNote.innerHTML=`✏️ Mengubah pesanan pukul ${new Date(catalogEditing.at).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}. Saat dikirim, pesanan tadi diganti, tidak jadi dua. <button type="button" class="btn secondary" id="cartEditCancel" style="width:auto;padding:6px 10px;margin-left:6px">Batal ubah</button>`}
 
   if(!cart.length){
     emptyEl.classList.remove("hidden");
@@ -906,26 +912,81 @@ async function sendOrder(){
   const message = lines.join("\n");
   const url = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(message)}`;
 
-  // Simpan juga ke database admin (sama seperti form order utama).
-  // Kalau penyimpanan gagal, WhatsApp tetap dibuka.
+  // Simpan juga ke database admin (sama seperti form order utama), dengan pengaman order dobel:
+  // isi keranjang + data pelanggan yang sama dalam 24 jam memakai ID pesanan yang sama, dan
+  // perubahan pesanan (Ubah pesanan / Ganti pesanan tadi) mengganti pesanan lama, tidak jadi dua.
+  const btn=document.getElementById("sendOrderBtn");
+  if(btn.disabled)return;
+  btn.disabled=true;const label=btn.textContent;btn.textContent="MENYIMPAN PESANAN…";
+  let G=null,entry=null,state="unsure",msgOut=message,urlOut=url;
   try{
-    const { submitOrder } = await import("../form/orders-db.js?v=19");
+    G=await import("../form/order-guard.js?v=1");
+    const log=G.sentLog("dvaCatalogSent");
+    const sig=G.sigOf([name,G.digits(phone),address,...cart.map(i=>[i.productId,i.size,i.model,i.customName,i.height,i.weight,i.chest].join("|"))]);
+    entry=catalogForceNew?null:log.bySig(sig);
+    if(entry&&entry.saved&&!entry.replacedBy){
+      entry=log.patch(entry.id,{wa:url,msg:message})||entry;btn.disabled=false;btn.textContent=label;catalogEditing=null;
+      showCatalogSent(G,entry,"already");return;
+    }
+    if(entry&&entry.replacedBy)entry=null;
+    if(!catalogEditing&&!catalogForceNew){const prev=log.replaceable(sig);
+      if(prev){btn.disabled=false;btn.textContent=label;showCatalogBox(G.replacePanel({prev,
+        onReplace(){catalogEditing=prev;hideCatalogBox();sendOrder()},onNew(){catalogForceNew=true;hideCatalogBox();sendOrder()},onCancel:hideCatalogBox}));return}}
+    const replaces=catalogEditing?catalogEditing.id:"";
+    if(entry&&(entry.replaces||"")!==replaces)entry=null;
+    catalogForceNew=false;
+    if(replaces){msgOut=message.replace("saya ingin memesan skinsuit.","saya ingin MENGUBAH pesanan skinsuit saya (pesanan sebelumnya dibatalkan).");urlOut=`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msgOut)}`}
+    const snap=JSON.parse(JSON.stringify(cart));
+    if(!entry)entry=log.put({id:G.newOrderId("dvak"),sig,phone,at:Date.now(),saved:false,wa:urlOut,msg:msgOut,cart:snap,fields:{name,phone,address},replaces});
+    else entry=log.patch(entry.id,{wa:urlOut,msg:msgOut,cart:snap,fields:{name,phone,address}})||entry;
+    const { submitOrder } = await import("../form/orders-db.js?v=23");
     const sizeLines = cart.map(item=>{
       const extra=[item.height&&`T ${item.height} cm`,item.weight&&`BB ${item.weight} kg`,item.chest&&`LD ${item.chest} cm`].filter(Boolean);
       return `${item.size} ${item.model} — ${item.name}`+(item.customName?` (logo: ${item.customName})`:'')+(extra.length?` (${extra.join(', ')})`:'');
     });
     const note=`Dari katalog skinsuit · Kode: ${cart.map(i=>i.code||i.productId).join(', ')} · Total pembelian Rp${grandTotal.toLocaleString("id-ID")}`;
     await Promise.race([
-      submitOrder({customer_name:name,customer_phone:phone,shipping_address:address,size_details:sizeLines.join("\n"),admin_note:note},[]),
+      submitOrder({customer_name:name,customer_phone:phone,shipping_address:address,size_details:sizeLines.join("\n"),admin_note:note},[],{docId:entry.id,replaces}),
       new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),15000))
     ]);
+    state="saved";
+    entry=log.patch(entry.id,{saved:true,at:entry.saved?entry.at:Date.now()})||entry;
+    if(replaces)log.patch(replaces,{replacedBy:entry.id});
+    catalogEditing=null;
   }catch(err){
     console.warn("Simpan ke admin gagal:",err);
   }
+  btn.disabled=false;btn.textContent=label;
+  if(G&&entry){
+    // Tersimpan: kosongkan keranjang supaya tidak terkirim dua kali. Belum pasti: keranjang disimpan,
+    // kirim ulang memakai ID yang sama.
+    if(state==="saved"){cart=[];saveCart()}
+    showCatalogSent(G,entry,state);
+  }
+  // wa.me akan meneruskan ke aplikasi WhatsApp atau WhatsApp Web. Kalau diblokir browser,
+  // tombol Buka WhatsApp di keranjang tetap ada.
+  window.location.assign(urlOut);
+}
 
-  // Gunakan navigasi langsung agar bekerja saat HTML dibuka secara lokal.
-  // wa.me akan meneruskan ke aplikasi WhatsApp atau WhatsApp Web.
-  window.location.assign(url);
+var catalogForceNew=false,catalogEditing=null;
+function showCatalogBox(el){
+  const box=document.getElementById("cartSentBox");
+  box.innerHTML="";box.appendChild(el);box.hidden=false;
+  document.getElementById("customerForm").classList.add("hidden");
+  document.getElementById("cartItems").innerHTML="";document.getElementById("cartEmpty").classList.add("hidden");
+}
+function hideCatalogBox(){const box=document.getElementById("cartSentBox");box.hidden=true;box.innerHTML="";renderCart()}
+function showCatalogSent(G,entry,state){
+  const again=state==="already";
+  showCatalogBox(G.sentPanel({state,at:entry.at,waUrl:entry.wa,message:entry.msg||"",adminWa:WA_NUMBER,
+    newLabel:again?"Ini pesanan lain, kirim terpisah":"Tutup",
+    onEdit:entry.saved?()=>{
+      // Ubah pesanan: keranjang dan data pelanggan dikembalikan, kirim berikutnya mengganti pesanan ini.
+      catalogEditing=entry;if(Array.isArray(entry.cart)&&!cart.length){cart=entry.cart.map(x=>({...x}));saveCart()}
+      const f=entry.fields||{};if(f.name)document.getElementById("customerName").value=f.name;if(f.phone)document.getElementById("customerPhone").value=f.phone;if(f.address)document.getElementById("customerAddress").value=f.address;
+      hideCatalogBox();
+    }:null,
+    onNew(){if(again){catalogForceNew=true;hideCatalogBox();sendOrder();return}catalogEditing=null;hideCatalogBox();if(!cart.length)closeModal("cartModal")}}));
 }
 
 function pickRandomHeroImage(){
@@ -948,6 +1009,7 @@ function showPage(newMode){
 }
 
 document.getElementById("cartBtn").onclick=openCart;
+document.addEventListener("click",e=>{if(e.target&&e.target.id==="cartEditCancel"){catalogEditing=null;renderCart()}});
 document.getElementById("sendOrderBtn").addEventListener("click", function(e){
   e.preventDefault();
   sendOrder();

@@ -56,6 +56,7 @@ button{width:100%;border:0;border-radius:13px;padding:16px 18px;background:linea
   <p class="intro">Isi formulir di bawah ini untuk memulai pemesanan skinsuit custom. Pastikan data ukuran dan alamat sudah benar.</p>
   <div class="progress" aria-hidden="true"><i></i><i></i><i></i></div>
 </header>
+<div id="editBox" hidden></div>
 <form id="orderForm">
   <section class="card">
     <div class="section-head"><div class="num">01</div><div><h2>Data Pemesan</h2><div class="sub">Informasi kontak pelanggan</div></div></div>
@@ -86,13 +87,15 @@ button{width:100%;border:0;border-radius:13px;padding:16px 18px;background:linea
     <div class="helper" style="text-align:center;margin-top:10px">Pesanan akan dikirim ke WhatsApp admin D.VA SKATE untuk dikonfirmasi.</div>
   </section>
 </form>
+<div id="sentBox" hidden></div>
 <div class="foot">© D.VA SKATE · CUSTOM INLINE SKATE SKINSUIT</div>
 </main>
 <div class="guide-modal" id="guideModal" role="dialog" aria-modal="true" aria-label="Panduan ukuran D.VA SKATE">
   <div class="guide-dialog"><div class="guide-toolbar"><span>PANDUAN UKURAN D.VA SKATE</span><button class="guide-close" id="closeGuide" type="button">✕ Tutup</button></div><iframe class="guide-frame" id="guideFrame" title="Kalkulator dan tabel ukuran D.VA SKATE" loading="lazy"></iframe></div>
 </div>
 <script type="module">
-import { submitOrder, prepareImage } from "./orders-db.js?v=19";
+import { submitOrder, prepareImage } from "./orders-db.js?v=23";
+import { sentLog, sigOf, digits, newOrderId, sentPanel, replacePanel, editBanner } from "./order-guard.js?v=1";
 const ADMIN_WA = "628561902897";
 // ---------- Gambar desain (opsional) ----------
 let designs=[],designBusy=0,designWait=[];
@@ -116,27 +119,73 @@ $d("designClip").addEventListener("click",async()=>{
 document.addEventListener("paste",e=>{const its=[...(e.clipboardData?.items||[])].filter(x=>x.kind==="file"&&x.type.startsWith("image/"));if(its.length){e.preventDefault();its.forEach(it=>setDesign(it.getAsFile()));return}
   if(e.target.closest&&e.target.closest("#designPaste"))setTimeout(async()=>{for(const im of $d("designPaste").querySelectorAll("img")){try{setDesign(await (await fetch(im.src)).blob())}catch{alert("Gambar tidak bisa dibaca, coba Pilih dari perangkat.")}}$d("designPaste").innerHTML="Tekan lama di sini lalu pilih <b>Tempel</b>"},60)});
 ["dragover","dragleave","drop"].forEach(ev=>$d("designBox").addEventListener(ev,e=>{e.preventDefault();$d("designBox").classList.toggle("drag",ev==="dragover");if(ev==="drop")[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/")).forEach(setDesign)}));
-document.getElementById("orderForm").addEventListener("submit", async function(e){
+const log=sentLog("dvaFormSent");
+const formEl=document.getElementById("orderForm");
+const panelBox=document.getElementById("sentBox");
+const editBox=document.getElementById("editBox");
+let forceNew=false,editing=null;
+const FIELDS=["nama","hp","ukuran","alamat"];
+function showPanel(el){panelBox.innerHTML="";panelBox.appendChild(el);panelBox.hidden=false;formEl.hidden=true;editBox.hidden=true;window.scrollTo({top:panelBox.offsetTop-20,behavior:"smooth"})}
+function hidePanel(){panelBox.hidden=true;panelBox.innerHTML="";formEl.hidden=false;editBox.hidden=!editing}
+function setEditing(e){editing=e||null;editBox.innerHTML="";if(editing){editBox.appendChild(editBanner({prev:editing,onCancel(){setEditing(null)}}))}editBox.hidden=!editing||formEl.hidden}
+function startEdit(e){setEditing(e);if(e.fields)FIELDS.forEach(k=>{if(e.fields[k]!=null)document.getElementById(k).value=e.fields[k]});hidePanel();window.scrollTo({top:0,behavior:"smooth"})}
+function sentScreen(e,state){
+  const again=state==="already";
+  showPanel(sentPanel({state,at:e.at,waUrl:e.wa,message:e.msg||"",adminWa:ADMIN_WA,newLabel:again?"Ini pesanan lain, kirim terpisah":"Buat pesanan baru",
+    onEdit:e.saved?()=>startEdit(e):null,
+    onNew(){if(again){forceNew=true;hidePanel();formEl.requestSubmit();return}
+      forceNew=false;setEditing(null);formEl.reset();designs=[];drawDesigns();hidePanel();window.scrollTo({top:0,behavior:"smooth"})}}));
+}
+// Kembali ke halaman ini (tombol Kembali dari WhatsApp/wa.me): tunjukkan lagi pesanan terakhir.
+function restoreLast(){const e=log.last();if(e&&Date.now()-e.at<2*60*60e3&&e.wa)sentScreen(e,e.saved?"saved":"unsure")}
+restoreLast();
+window.addEventListener("pageshow",ev=>{if(ev.persisted&&formEl.hidden===false&&!editing)restoreLast()});
+formEl.addEventListener("submit", async function(e){
   e.preventDefault();
   if(!this.reportValidity()) return;
-  const v = id => document.getElementById(id).value.trim();
-  const lines = ["*FORMAT ORDER PEMESANAN D.VA SKATE*","",`Nama: ${v("nama")}`,`No. HP: ${v("hp")}`,`Ukuran Skinsuit:\n${v("ukuran")}`,"","*ALAMAT PENGIRIMAN*",`Nama Penerima: ${v("nama")}`,`No. HP Penerima: ${v("hp")}`,`Alamat: ${v("alamat")}`,...(designs.length||designBusy?["",`Gambar desain: ${designs.length+designBusy} gambar dilampirkan di form order`]:[]),"","*KETENTUAN PEMESANAN*","1. Konsultasi desain.","2. Setelah desain fix, pembayaran DP 50% ke rekening BCA 5260526296 a.n. Rifki Debi.","3. Proses produksi setiap Senin dan Kamis atau Selasa dan Jumat setiap minggu. Pengerjaan estimasi 4 hari jika tidak ada kendala printing dan jahit.","4. Skinsuit selesai proses produksi akan dikirim ke customer.","5. Pelunasan 100% + biaya ongkir saat barang akan dikirim.","","*REKENING PEMBAYARAN*","Bank: BCA","No. Rekening: 5260526296","Atas Nama: Rifki Debi"].filter(x => x !== "");
-  const waUrl = `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(lines.join("\n"))}`;
   const btn=this.querySelector('button[type="submit"]');
-  btn.disabled=true;const label=btn.innerHTML;btn.textContent="MENYIMPAN PESANAN…";
-  const waWindow=window.open("about:blank","_blank");
+  if(btn.disabled) return;
+  const v = id => document.getElementById(id).value.trim();
+  const nImg=designs.length+designBusy;
+  const imgLine=nImg?`Gambar desain: ${nImg} gambar dilampirkan di form order`:(editing&&editing.designCount?"Gambar desain: sama seperti pesanan sebelumnya":"");
+  const lines = ["*FORMAT ORDER PEMESANAN D.VA SKATE*",...(editing?["(PERUBAHAN pesanan sebelumnya, pesanan lama dibatalkan)"]:[]),"",`Nama: ${v("nama")}`,`No. HP: ${v("hp")}`,`Ukuran Skinsuit:\n${v("ukuran")}`,"","*ALAMAT PENGIRIMAN*",`Nama Penerima: ${v("nama")}`,`No. HP Penerima: ${v("hp")}`,`Alamat: ${v("alamat")}`,...(imgLine?["",imgLine]:[]),"","*KETENTUAN PEMESANAN*","1. Konsultasi desain.","2. Setelah desain fix, pembayaran DP 50% ke rekening BCA 5260526296 a.n. Rifki Debi.","3. Proses produksi setiap Senin dan Kamis atau Selasa dan Jumat setiap minggu. Pengerjaan estimasi 4 hari jika tidak ada kendala printing dan jahit.","4. Skinsuit selesai proses produksi akan dikirim ke customer.","5. Pelunasan 100% + biaya ongkir saat barang akan dikirim.","","*REKENING PEMBAYARAN*","Bank: BCA","No. Rekening: 5260526296","Atas Nama: Rifki Debi"].filter(x => x !== "");
+  const msg=lines.join("\n");
+  const waUrl = `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(msg)}`;
+  const sig=sigOf([v("nama"),digits(v("hp")),v("ukuran"),v("alamat"),nImg]);
+  // Isi sama dalam 24 jam: tidak membuat pesanan baru.
+  let entry=forceNew?null:log.bySig(sig);
+  if(entry&&entry.saved&&!entry.replacedBy){entry=log.patch(entry.id,{wa:waUrl,msg})||entry;setEditing(null);sentScreen(entry,"already");return}
+  if(entry&&entry.replacedBy)entry=null;
+  // Perangkat ini sudah memesan dalam 6 jam dengan isi lain: ganti pesanan tadi atau pesanan baru?
+  if(!editing&&!forceNew){const prev=log.replaceable(sig);
+    if(prev){showPanel(replacePanel({prev,onReplace(){setEditing(prev);hidePanel();formEl.requestSubmit()},onNew(){forceNew=true;hidePanel();formEl.requestSubmit()},onCancel:hidePanel}));return}}
+  const replaces=editing?editing.id:"";
+  if(entry&&(entry.replaces||"")!==replaces)entry=null;
+  forceNew=false;
+  const fields={nama:v("nama"),hp:v("hp"),ukuran:v("ukuran"),alamat:v("alamat")};
+  const designCount=nImg||(editing&&editing.designCount)||0;
+  if(!entry)entry=log.put({id:newOrderId("dva"),sig,phone:v("hp"),at:Date.now(),saved:false,wa:waUrl,msg,fields,designCount,replaces});
+  else entry=log.patch(entry.id,{wa:waUrl,msg,fields,designCount})||entry;
+  btn.disabled=true;const label=btn.innerHTML;btn.textContent=replaces?"MENYIMPAN PERUBAHAN…":"MENYIMPAN PESANAN…";
+  let state="unsure";
   try{
-    await Promise.race([
-      (async()=>{await Promise.allSettled(designWait);await submitOrder({customer_name:v("nama"),customer_phone:v("hp"),size_details:v("ukuran"),shipping_address:v("alamat")},designs)})(),
+    const r=await Promise.race([
+      (async()=>{await Promise.allSettled(designWait);return submitOrder({customer_name:v("nama"),customer_phone:v("hp"),size_details:v("ukuran"),shipping_address:v("alamat")},designs,{docId:entry.id,replaces})})(),
       new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),(designs.length||designBusy)?20000+designs.length*8000:12000))
     ]);
+    state="saved";
+    entry=log.patch(entry.id,{saved:true,at:entry.saved?entry.at:Date.now()})||entry;
+    if(replaces)log.patch(replaces,{replacedBy:entry.id});
+    setEditing(null);
   }catch(err){
-    // Pesanan tetap dikirim lewat WhatsApp walaupun penyimpanan gagal.
+    // Pesanan tetap dikirim lewat WhatsApp walaupun penyimpanan gagal/lambat.
+    // Kirim ulang memakai ID yang sama, jadi tidak membuat pesanan dobel.
     console.warn("Gagal menyimpan pesanan:",err);
   }
   btn.disabled=false;btn.innerHTML=label;
-  if(waWindow) waWindow.location.href=waUrl;
-  else window.location.href=waUrl;
+  sentScreen(entry,state);
+  // Coba buka WhatsApp otomatis. Kalau diblokir browser, tombol di layar tetap ada.
+  try{window.location.href=waUrl}catch{}
 });
 const modal=document.getElementById("guideModal"),frame=document.getElementById("guideFrame");
 document.getElementById("openGuide").addEventListener("click",()=>{if(!frame.src)frame.src="size-guide.html";modal.classList.add("open");document.body.style.overflow="hidden"});
