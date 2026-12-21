@@ -6,7 +6,7 @@
 <title>Divcut PC · editor video</title>
 <meta name="description" content="Editor video Divcut untuk PC: timeline manual dengan trek video, audio dan teks, potong, pisah, geser, transisi, plus auto highlight. Ekspor MP4 langsung dari browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;600;700;800&family=Anton&family=Bebas+Neue&family=Poppins:ital,wght@0,800;0,900;1,800&family=Montserrat:wght@900&family=Bangers&family=Permanent+Marker&family=Pacifico&family=Lilita+One&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#121014;--panel:#1b1820;--panel2:#25212b;--panel3:#2f2a36;--line:#36313d;--ink:#f5f2f7;--mute:#a79fb0;--hot:#ff4f3a;--teal:#2fd4c2;--bar:#ffd23f;--vid:#3a6fd8;--img:#7b5bd6;--aud:#1f9e7a;--txt:#d9862b;--headw:150px}
 *{box-sizing:border-box;min-width:0}
@@ -147,6 +147,14 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
 #pool{position:fixed;left:-20px;top:-20px;width:4px;height:4px;overflow:hidden;opacity:0;pointer-events:none}
 #outv{width:100%;max-height:50vh;background:#000;border-radius:10px}
 .small{font-size:12px;color:var(--mute)}
+.capbox{display:grid;gap:9px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.capbox strong,.tplhead strong{font-size:14px}
+.tplhead{display:grid;gap:6px;margin-top:4px}
+.tplgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tplgrid button{min-height:72px;padding:6px;background:#0c0b0e repeating-conic-gradient(#17151b 0 25%,#100e13 0 50%) 0 0/16px 16px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;white-space:normal}
+.tplgrid button .tv{font-size:19px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px}
+.tplgrid button small{font-size:10.5px;color:var(--mute);font-weight:600}
+.tbasic summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin:4px 0}
 @media(max-width:1180px){#app{grid-template-columns:250px minmax(0,1fr) 260px}#projName{width:130px}}
 </style>
 </head>
@@ -184,8 +192,23 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
       <p class="hint" id="mhint">Seret media ke timeline, atau tekan + untuk menaruhnya di posisi playhead.</p>
     </section>
     <section class="tab" id="tab-text" hidden>
-      <p class="hint">Tekan salah satu gaya untuk menambah teks di posisi playhead. Isi dan gaya bisa diubah di panel kanan.</p>
-      <div class="tpre" id="tpre"></div>
+      <div class="capbox" id="capBox">
+        <strong>Auto caption</strong>
+        <p class="hint">Divcut mendengarkan ucapan di video atau audio, lalu membuat teks yang pas waktunya di trek Caption. Tiap caption bisa diedit seperti teks biasa.</p>
+        <div class="fld"><span>Sumber suara</span><select id="capSrc"><option value="sel">Klip yang dipilih</option><option value="main">Semua klip di trek Utama</option><option value="audio">Semua klip di trek audio</option><option value="all">Trek Utama dan audio</option></select></div>
+        <div class="fld"><span>Bahasa ucapan</span><select id="capLang"><option value="indonesian">Indonesia</option><option value="english">Inggris</option><option value="javanese">Jawa</option><option value="sundanese">Sunda</option><option value="malay">Melayu</option><option value="">Deteksi otomatis</option></select></div>
+        <div class="fld"><span>Ketelitian</span><select id="capModel"><option value="tiny">Cepat · unduh sekitar 40 MB</option><option value="base" selected>Seimbang · unduh sekitar 80 MB</option><option value="small">Akurat · unduh sekitar 250 MB</option></select></div>
+        <div class="fld"><span>Kata per caption</span><div class="chips" id="capWords"><button data-v="1">1</button><button data-v="3" class="on">3</button><button data-v="5">5</button><button data-v="8">8</button><button data-v="0">Per kalimat</button></div></div>
+        <div class="fld"><span>Gaya caption</span><select id="capStyle"></select></div>
+        <label class="chk"><input type="checkbox" id="capReplace" checked> Ganti caption lama di bagian yang sama</label>
+        <button class="go" id="bCap" style="min-height:42px">Buat caption</button>
+        <div class="btnrow"><button id="bCapStyleAll" class="ghost">Ganti gaya semua caption</button><button id="bCapSrt" class="ghost">Simpan SRT</button></div>
+        <p class="hint">Butuh internet saat pertama kali untuk mengunduh model pengenal suara. Sesudah itu model tersimpan di perangkat ini. Suaramu diproses di perangkat ini, tidak dikirim ke server.</p>
+      </div>
+      <div class="tplhead"><strong>Template teks</strong><div class="chips" id="tplCats"></div></div>
+      <div class="tplgrid" id="tplGrid"></div>
+      <p class="hint">Tekan template untuk menambah teks di posisi playhead. Isi dan gaya bisa diubah di panel kanan.</p>
+      <details class="tbasic"><summary>Gaya dasar</summary><div class="tpre" id="tpre"></div></details>
     </section>
     <section class="tab" id="tab-auto" hidden>
       <p class="hint">Divcut memilih bagian terbaik dari video (gerakan, suara, ketajaman), lalu menyusunnya di trek utama. Setelah itu semuanya bisa diedit manual.</p>
@@ -257,6 +280,13 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
   </section>
 </div>
 
+<dialog id="dCap">
+  <h3>Membuat caption</h3>
+  <p id="capStat">Menyiapkan…</p>
+  <div class="pbar"><i id="capBar"></i></div>
+  <p class="small" id="capNote"></p>
+  <div class="acts"><button class="ghost" id="capCancel">Batalkan</button></div>
+</dialog>
 <div id="pool"></div>
 <input type="file" id="fImp" multiple accept="video/*,audio/*,image/*,.mkv,.mov,.m4a,.flac,.wav,.mp3,.webp,.heic" hidden>
 <input type="file" id="fRelink" hidden>
@@ -357,7 +387,7 @@ const MIX=['zoomin','whip','glitch','flash','slide','spin','circle','zoomout','s
 const RATIOS={'9:16':[1080,1920],'16:9':[1920,1080],'1:1':[1080,1080],'4:5':[1080,1350]};
 const KCOL={video:'var(--vid)',image:'var(--img)',audio:'var(--aud)',text:'var(--txt)'};
 const KNAME={video:'Video',image:'Gambar',audio:'Audio',text:'Teks'};
-const FONTS=[['Figtree, sans-serif','Figtree'],['Unbounded, sans-serif','Unbounded'],['Arial, sans-serif','Arial'],['"Arial Black", sans-serif','Arial Black'],['Impact, sans-serif','Impact'],['Georgia, serif','Georgia'],['"Times New Roman", serif','Times'],['"Comic Sans MS", cursive','Comic Sans'],['"Courier New", monospace','Courier'],['"Segoe UI", sans-serif','Segoe UI']];
+const FONTS=[['Figtree, sans-serif','Figtree'],['Unbounded, sans-serif','Unbounded'],['Poppins, sans-serif','Poppins'],['Montserrat, sans-serif','Montserrat'],['Anton, sans-serif','Anton'],['"Bebas Neue", sans-serif','Bebas Neue'],['Bangers, cursive','Bangers'],['"Lilita One", sans-serif','Lilita One'],['"Permanent Marker", cursive','Permanent Marker'],['Pacifico, cursive','Pacifico'],['Arial, sans-serif','Arial'],['"Arial Black", sans-serif','Arial Black'],['Impact, sans-serif','Impact'],['Georgia, serif','Georgia'],['"Times New Roman", serif','Times'],['"Comic Sans MS", cursive','Comic Sans'],['"Courier New", monospace','Courier'],['"Segoe UI", sans-serif','Segoe UI']];
 
 /* ---------- state ---------- */
 const P={name:'Proyek baru',ratio:'9:16',bg:'#000000',tracks:[],clips:[],total:0};
@@ -617,28 +647,77 @@ function drawClip(ctx,c,t,o){
 }
 function easeOutBack(p){const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(p-1,3)+c1*Math.pow(p-1,2);}
 function textFont(c,base){return `${c.bold?800:500} ${c.italic?'italic ':''}${Math.max(4,(c.size||80)*base)}px ${c.font||'Figtree, sans-serif'}`;}
+// wraps text into lines that fit maxW (0 = only the user's own line breaks)
+function textLines(ctx,txt,maxW){
+  const paras=txt.split('\n');if(!maxW)return paras;
+  const out=[];for(const p of paras){const ws=p.split(/ +/);let line='';
+    for(const w of ws){const t=line?line+' '+w:w;if(line&&ctx.measureText(t).width>maxW){out.push(line);line=w;}else line=t;}out.push(line);}
+  return out;
+}
+// start time of each word, relative to the clip start (from captions, or spread evenly)
+function wordTimes(c,n){
+  if(Array.isArray(c.wt)&&c.wt.length===n)return c.wt;
+  const d=Math.max(.2,c.dur*.9),r=[];for(let i=0;i<n;i++)r.push(i*d/Math.max(1,n));return r;
+}
 function drawText(ctx,c,t,o){
-  const W=LW,H=LH,base=Math.min(W,H)/1080,d=.35;
-  const pin=clamp((t-c.start)/d,0,1),pout=clamp((cEnd(c)-t)/d,0,1);
-  let a=(c.opacity??1)*(o.a??1),s=(c.scale??1)*(o.s||1),dy=0;
+  const W=LW,H=LH,base=Math.min(W,H)/1080,d=.35,lt=t-c.start;
+  const pin=clamp(lt/d,0,1),pout=clamp((cEnd(c)-t)/d,0,1);
+  let a=(c.opacity??1)*(o.a??1),s=(c.scale??1)*(o.s||1),dy=0,dx=0,rotx=0;
   const ai=c.animIn||'fade',ao=c.animOut||'fade';
-  if(ai==='fade')a*=ease(pin);else if(ai==='pop')s*=pin>=1?1:.4+.6*easeOutBack(pin);else if(ai==='slide'){a*=ease(pin);dy+=(1-ease(pin))*.06;}else if(ai==='type'){}
-  if(ao==='fade')a*=ease(pout);else if(ao==='pop')s*=pout>=1?1:.4+.6*ease(pout);else if(ao==='slide'){a*=ease(pout);dy-=(1-ease(pout))*.06;}
-  let txt=c.text||'';
-  if(ai==='type'){const n=Math.floor(clamp((t-c.start)/Math.max(.3,Math.min(2,c.dur*.6)),0,1)*txt.length);txt=txt.slice(0,n);}
-  const lines=txt.split('\n');
+  if(ai==='fade')a*=ease(pin);else if(ai==='pop')s*=pin>=1?1:.4+.6*easeOutBack(pin);else if(ai==='slide'){a*=ease(pin);dy+=(1-ease(pin))*.06;}
+  else if(ai==='zoom'){a*=ease(pin);s*=1+.8*(1-ease(pin));}else if(ai==='drop'){a*=ease(pin);dy-=(1-easeOutBack(pin))*.1;}
+  if(ao==='fade')a*=ease(pout);else if(ao==='pop')s*=pout>=1?1:.4+.6*ease(pout);else if(ao==='slide'){a*=ease(pout);dy-=(1-ease(pout))*.06;}else if(ao==='zoom'){a*=ease(pout);s*=1+.6*(1-ease(pout));}
+  const lp=c.loop||'';
+  if(lp==='pulse')s*=1+.045*Math.sin(lt*Math.PI*2*1.6);else if(lp==='float')dy+=.008*Math.sin(lt*Math.PI*2*.8);
+  else if(lp==='shake'){dx+=Math.sin(lt*57)*.004;dy+=Math.cos(lt*43)*.004;rotx=Math.sin(lt*31)*.012;}
+  let txt=c.text||'';if(c.upper)txt=txt.toLocaleUpperCase('id');
   ctx.save();ctx.globalAlpha=clamp(a,0,1);
   ctx.font=textFont(c,base);ctx.textAlign='center';ctx.textBaseline='middle';
+  if('letterSpacing' in ctx)ctx.letterSpacing=((c.ls||0)*base)+'px';
   const fs=Math.max(4,(c.size||80)*base),lh=fs*1.18;
-  const full=(c.text||'').split('\n');let mw=0;for(const l of full)mw=Math.max(mw,ctx.measureText(l).width);
+  const full=textLines(ctx,txt,c.wrap?c.wrap*W/Math.max(.05,c.scale??1):0);
+  let lines=full;
+  if(ai==='type'){let n=Math.floor(clamp(lt/Math.max(.3,Math.min(2,c.dur*.6)),0,1)*txt.length);lines=full.map(l=>{const k=Math.min(l.length,n);n=Math.max(0,n-l.length-1);return l.slice(0,k);});}
+  let mw=0;const lws=full.map(l=>{const w=ctx.measureText(l).width;if(w>mw)mw=w;return w;});
   const pad=fs*.32,bw=mw+pad*2,bh=full.length*lh+pad*1.2;
-  const cx=W/2+((c.x||0)+(o.x||0))*W,cy=H/2+((c.y||0)+(o.y||0)+dy)*H;
-  ctx.translate(cx,cy);const r=(c.rot||0)*Math.PI/180;if(r)ctx.rotate(r);ctx.scale(s,s);
-  if(c.box){ctx.fillStyle=c.boxColor||'#000000';ctx.globalAlpha=clamp(a,0,1)*(c.boxAlpha??.75);ctx.beginPath();if(ctx.roundRect)ctx.roundRect(-bw/2,-bh/2,bw,bh,fs*.25);else ctx.rect(-bw/2,-bh/2,bw,bh);ctx.fill();ctx.globalAlpha=clamp(a,0,1);}
-  const y0=-(full.length-1)*lh/2;
-  if(c.shadow){ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=fs*.18;ctx.shadowOffsetY=fs*.05;}
-  if(c.stroke>0){ctx.lineJoin='round';ctx.lineWidth=c.stroke*base*2;ctx.strokeStyle=c.strokeColor||'#000000';lines.forEach((l,i)=>ctx.strokeText(l,0,y0+i*lh));ctx.shadowColor='transparent';}
-  ctx.fillStyle=c.color||'#ffffff';lines.forEach((l,i)=>ctx.fillText(l,0,y0+i*lh));
+  const cx=W/2+((c.x||0)+(o.x||0)+dx)*W,cy=H/2+((c.y||0)+(o.y||0)+dy)*H;
+  ctx.translate(cx,cy);const r=(c.rot||0)*Math.PI/180+rotx;if(r)ctx.rotate(r);ctx.scale(s,s);
+  const y0=-(full.length-1)*lh/2,ba=clamp(a,0,1)*(c.boxAlpha??.75),rad=fs*(c.boxRound??.25);
+  const rr=(x,y,w,h)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,Math.min(rad,h/2));else ctx.rect(x,y,w,h);ctx.fill();};
+  if(c.box){ctx.fillStyle=c.boxColor||'#000000';ctx.globalAlpha=ba;
+    if(c.boxLines)full.forEach((l,i)=>{if(!l)return;const w=lws[i]+pad*1.4;rr(-w/2,y0+i*lh-lh/2-fs*.06,w,lh+fs*.12);});
+    else rr(-bw/2,-bh/2,bw,bh);
+    ctx.globalAlpha=clamp(a,0,1);}
+  let fill=c.color||'#ffffff';
+  if(c.grad){const g=ctx.createLinearGradient(0,y0-lh/2,0,y0+(full.length-1)*lh+lh/2);g.addColorStop(0,c.color||'#ffffff');g.addColorStop(1,c.color2||'#ff4f3a');fill=g;}
+  const words=c.hi||ai==='word';
+  // which words are spoken / visible (karaoke and word-by-word)
+  let wi=-1,nW=0,wt=null;
+  if(words){nW=txt.split(/\s+/).filter(Boolean).length;wt=wordTimes(c,nW);for(let i=0;i<nW;i++)if(lt>=wt[i])wi=i;}
+  const glow=()=>{if(c.glow){ctx.shadowColor=c.glowColor||'#2fd4c2';ctx.shadowBlur=fs*.45;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;}else if(c.shadow){ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=fs*.18;ctx.shadowOffsetX=0;ctx.shadowOffsetY=fs*.05;}};
+  const noShadow=()=>{ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;};
+  const paint=(str,x,y,col,boost)=>{
+    if(c.stroke2>0){ctx.lineJoin='round';ctx.lineWidth=((c.stroke||0)+c.stroke2)*base*2;ctx.strokeStyle=c.stroke2Color||'#ffffff';glow();ctx.strokeText(str,x,y);noShadow();}
+    if(c.stroke>0){ctx.lineJoin='round';ctx.lineWidth=c.stroke*base*2;ctx.strokeStyle=c.strokeColor||'#000000';if(!(c.stroke2>0))glow();ctx.strokeText(str,x,y);noShadow();}
+    if(!(c.stroke>0)&&!(c.stroke2>0))glow();
+    ctx.fillStyle=col;ctx.fillText(str,x,y);if(c.glow&&boost)ctx.fillText(str,x,y);noShadow();
+  };
+  if(!words){lines.forEach((l,i)=>paint(l,0,y0+i*lh,fill,true));}
+  else{
+    // draw word by word so one word can be lit up
+    ctx.textAlign='left';const sp=ctx.measureText(' ').width;let k=0;
+    full.forEach((l,i)=>{const ws=l.split(/\s+/).filter(Boolean);let x=-lws[i]/2;const y=y0+i*lh;
+      for(const w of ws){const ww=ctx.measureText(w).width,idx=k++;
+        if(ai==='word'&&idx>wi){x+=ww+sp;continue;}
+        const on=idx===wi,done=idx<wi,m=c.hiMode||'color';
+        let col=fill;if(c.hi&&((m==='color'||m==='pop')&&on||m==='fill'&&(on||done)))col=c.hiColor||'#ffd23f';
+        if(c.hi&&m==='box'&&on){ctx.save();ctx.fillStyle=c.hiColor||'#ffd23f';ctx.globalAlpha=clamp(a,0,1);const p2=fs*.14;rr(x-p2,y-lh/2+fs*.04,ww+p2*2,lh-fs*.02);ctx.restore();}
+        if(c.hi&&m==='pop'&&on){const q=clamp((lt-wt[idx])/.18,0,1),z=1+.18*Math.sin(Math.PI*Math.min(1,q*1.2))+.06;ctx.save();ctx.translate(x+ww/2,y);ctx.scale(z,z);paint(w,-ww/2,0,col,true);ctx.restore();}
+        else if(ai==='word'&&on){const q=clamp((lt-wt[idx])/.15,0,1);ctx.save();ctx.globalAlpha=clamp(a,0,1)*q;ctx.translate(x+ww/2,y);ctx.scale(.7+.3*easeOutBack(q),.7+.3*easeOutBack(q));paint(w,-ww/2,0,col,true);ctx.restore();}
+        else paint(w,x,y,col,true);
+        x+=ww+sp;}
+    });
+  }
   ctx.restore();
   c._bb={cx,cy,hw:bw*s/2,hh:bh*s/2,r,t};
 }
@@ -1075,8 +1154,27 @@ function renderProps(){
     color(s2,c,'Warna latar',x=>x.boxColor||'#000000',(x,v)=>x.boxColor=v);
     slider(s2,c,'Kepekatan latar',x=>x.boxAlpha??.75,(x,v)=>x.boxAlpha=v,0,1,.05,pct);
     const s3=sec(box,'Animasi');
-    select(s3,c,'Masuk',[['none','Tanpa'],['fade','Pudar'],['pop','Muncul membesar'],['slide','Naik'],['type','Ketik satu per satu']],x=>x.animIn||'fade',(x,v)=>x.animIn=v);
-    select(s3,c,'Keluar',[['none','Tanpa'],['fade','Pudar'],['pop','Mengecil'],['slide','Naik']],x=>x.animOut||'fade',(x,v)=>x.animOut=v);
+    select(s3,c,'Masuk',[['none','Tanpa'],['fade','Pudar'],['pop','Muncul membesar'],['zoom','Zoom dari dekat'],['slide','Naik'],['drop','Jatuh dari atas'],['type','Ketik satu per satu'],['word','Muncul per kata']],x=>x.animIn||'fade',(x,v)=>x.animIn=v);
+    select(s3,c,'Keluar',[['none','Tanpa'],['fade','Pudar'],['pop','Mengecil'],['zoom','Zoom menjauh'],['slide','Naik']],x=>x.animOut||'fade',(x,v)=>x.animOut=v);
+    select(s3,c,'Gerak terus',[['','Tanpa'],['pulse','Berdenyut'],['float','Melayang'],['shake','Bergetar']],x=>x.loop||'',(x,v)=>x.loop=v);
+    const s6=sec(box,'Sorot kata (karaoke)');
+    select(s6,c,'Sorot kata yang diucap',[['','Mati'],['color','Ganti warna'],['pop','Warna dan membesar'],['fill','Warna terisi bertahap'],['box','Kotak di belakang kata']],x=>x.hi?(x.hiMode||'color'):'',(x,v)=>{x.hi=!!v;if(v)x.hiMode=v;});
+    color(s6,c,'Warna sorot',x=>x.hiColor||'#ffd23f',(x,v)=>x.hiColor=v);
+    if(!c.cap){const p=document.createElement('p');p.className='small';p.textContent='Waktu tiap kata dibagi rata. Caption dari Auto caption mengikuti ucapan.';s6.appendChild(p);}
+    const s7=sec(box,'Gaya lanjut');
+    const r2=document.createElement('div');r2.style.cssText='display:flex;gap:14px;flex-wrap:wrap';s7.appendChild(r2);
+    check(r2,c,'Huruf kapital',x=>x.upper,(x,v)=>x.upper=v);check(r2,c,'Gradasi',x=>x.grad,(x,v)=>x.grad=v);check(r2,c,'Menyala',x=>x.glow,(x,v)=>x.glow=v);check(r2,c,'Latar per baris',x=>x.boxLines,(x,v)=>x.boxLines=v);
+    color(s7,c,'Warna kedua gradasi',x=>x.color2||'#ff4f3a',(x,v)=>x.color2=v);
+    color(s7,c,'Warna nyala',x=>x.glowColor||'#2fd4c2',(x,v)=>x.glowColor=v);
+    slider(s7,c,'Garis tepi luar',x=>x.stroke2||0,(x,v)=>x.stroke2=v,0,12,.5,v=>v?String(v).replace('.',','):'Mati');
+    color(s7,c,'Warna garis tepi luar',x=>x.stroke2Color||'#ffffff',(x,v)=>x.stroke2Color=v);
+    slider(s7,c,'Jarak huruf',x=>x.ls||0,(x,v)=>x.ls=v,-4,24,1,v=>String(v));
+    slider(s7,c,'Lebar baris',x=>x.wrap||0,(x,v)=>x.wrap=v,0,1,.02,v=>v?pct(v):'Bebas');
+    slider(s7,c,'Sudut kotak latar',x=>x.boxRound??.25,(x,v)=>x.boxRound=v,0,.6,.02,pct);
+    const s8=sec(box,'Template');
+    const ts=document.createElement('select');ts.innerHTML='<option value="">Pilih template untuk teks ini…</option>'+TPL.map((t,i)=>`<option value="${i}">${t.name}</option>`).join('');
+    ts.onchange=()=>{if(ts.value==='')return;const p=TPL[+ts.value].p;loadFont(p);mut(()=>{for(const x of targets(c))applyStyle(x,p,true);});};fld(s8,'Ganti gaya, teks tetap',ts);
+    if(c.cap){const ba=document.createElement('button');ba.textContent='Pakai gaya ini di semua caption';ba.onclick=()=>{const src={};for(const k of STYLE_KEYS)if(c[k]!==undefined)src[k]=c[k];src.y=c.y;src.x=c.x;src.rot=c.rot;mut(()=>{for(const x of capClips())if(x!==c){applyStyle(x,src,false);x.scale=c.scale;}});toast('Gaya caption disamakan.');};s8.appendChild(ba);}
     posSec(box,c);
   }else{
     if(isAV(c)){
@@ -1161,6 +1259,217 @@ cv.addEventListener('pointermove',e=>{
 });
 cv.addEventListener('pointerup',()=>{if(!pdrag)return;const d=pdrag;pdrag=null;guides.x=guides.y=false;dirty=true;if(d.moved){pushUndo(d.pre);changed(true);}});
 cv.addEventListener('dblclick',()=>{const c=prim();if(c&&c.kind==='text'){const t=$('#pText');if(t){t.focus();t.select();}}});
+
+/* ---------- text templates (CapCut style) ---------- */
+// keys that make up a text "look"; copied by templates and "apply to all captions"
+const STYLE_KEYS=['font','size','bold','italic','color','shadow','stroke','strokeColor','stroke2','stroke2Color','box','boxColor','boxAlpha','boxLines','boxRound','upper','ls','wrap','grad','color2','glow','glowColor','hi','hiMode','hiColor','animIn','animOut','loop'];
+const TPL_CATS=[['all','Semua'],['judul','Judul'],['caption','Caption'],['sosmed','Sosmed'],['efek','Efek']];
+const TPL=[
+  {cat:'judul',name:'Poster tebal',p:{text:'JUDUL BESAR',font:'Anton, sans-serif',size:150,bold:false,color:'#ffffff',stroke:5,strokeColor:'#000000',upper:true,ls:2,animIn:'zoom',animOut:'fade',y:-.22,wrap:.86}},
+  {cat:'judul',name:'Gradasi senja',p:{text:'Liburan Seru',font:'Poppins, sans-serif',size:120,bold:true,color:'#ffd23f',grad:true,color2:'#ff4f3a',stroke:4,strokeColor:'#2a0f00',animIn:'pop',animOut:'fade',y:-.2,wrap:.86}},
+  {cat:'judul',name:'Neon biru',p:{text:'NEON NIGHT',font:'Bebas Neue, sans-serif',size:150,bold:false,color:'#e9fffd',glow:true,glowColor:'#2fd4c2',ls:6,animIn:'fade',animOut:'fade',loop:'pulse',y:-.2}},
+  {cat:'judul',name:'Komik',p:{text:'BOOM!',font:'Bangers, cursive',size:170,bold:false,color:'#ffd23f',stroke:6,strokeColor:'#000000',stroke2:5,stroke2Color:'#ff4f3a',animIn:'pop',animOut:'pop',rot:-6,y:-.1}},
+  {cat:'judul',name:'Elegan',p:{text:'Our Story',font:'Pacifico, cursive',size:120,bold:false,color:'#ffffff',shadow:true,animIn:'fade',animOut:'fade',loop:'float',y:-.18}},
+  {cat:'judul',name:'Spidol',p:{text:'catatan hari ini',font:'"Permanent Marker", cursive',size:96,bold:false,color:'#121014',box:true,boxColor:'#ffffff',boxAlpha:1,boxRound:.1,rot:-3,animIn:'drop',animOut:'fade',y:-.15,wrap:.8}},
+  {cat:'caption',name:'Putih tepi hitam',cap:true,p:{text:'caption otomatis di sini',font:'Montserrat, sans-serif',size:64,bold:true,color:'#ffffff',stroke:5,strokeColor:'#000000',animIn:'pop',animOut:'none',y:.28,wrap:.82}},
+  {cat:'caption',name:'Kata menyala kuning',cap:true,p:{text:'kata yang diucap menyala',font:'Montserrat, sans-serif',size:66,bold:true,color:'#ffffff',stroke:5,strokeColor:'#000000',hi:true,hiMode:'pop',hiColor:'#ffd23f',upper:true,animIn:'none',animOut:'none',y:.24,wrap:.8}},
+  {cat:'caption',name:'Sorotan kotak',cap:true,p:{text:'kata aktif diberi kotak',font:'Poppins, sans-serif',size:60,bold:true,color:'#ffffff',stroke:3,strokeColor:'#000000',hi:true,hiMode:'box',hiColor:'#7b5bd6',animIn:'fade',animOut:'none',y:.26,wrap:.8}},
+  {cat:'caption',name:'Karaoke hijau',cap:true,p:{text:'warna mengikuti ucapan',font:'Lilita One, sans-serif',size:70,bold:false,color:'#ffffff',stroke:5,strokeColor:'#0b2b1c',hi:true,hiMode:'fill',hiColor:'#5cf08e',animIn:'none',animOut:'none',y:.26,wrap:.8}},
+  {cat:'caption',name:'Latar hitam per baris',cap:true,p:{text:'caption dengan latar per baris',font:'Figtree, sans-serif',size:54,bold:true,color:'#ffffff',box:true,boxLines:true,boxColor:'#000000',boxAlpha:.72,boxRound:.2,animIn:'fade',animOut:'fade',y:.32,wrap:.8}},
+  {cat:'caption',name:'Muncul per kata',cap:true,p:{text:'satu per satu kata',font:'Poppins, sans-serif',size:68,bold:true,color:'#ffffff',stroke:4,strokeColor:'#000000',animIn:'word',animOut:'none',y:.24,wrap:.8}},
+  {cat:'caption',name:'Minimal kecil',cap:true,p:{text:'caption kecil yang rapi',font:'Figtree, sans-serif',size:44,bold:true,color:'#ffffff',shadow:true,animIn:'fade',animOut:'fade',y:.38,wrap:.86}},
+  {cat:'sosmed',name:'Ikuti aku',p:{text:'@akunkamu',font:'Poppins, sans-serif',size:64,bold:true,color:'#ffffff',box:true,boxColor:'#ff4f3a',boxAlpha:1,boxRound:.5,animIn:'pop',animOut:'pop',loop:'pulse',y:.34}},
+  {cat:'sosmed',name:'Tombol suka',p:{text:'❤ SUKA & SIMPAN',font:'Montserrat, sans-serif',size:58,bold:true,color:'#121014',box:true,boxColor:'#ffffff',boxAlpha:1,boxRound:.5,animIn:'drop',animOut:'fade',y:.3}},
+  {cat:'sosmed',name:'Label harga',p:{text:'DISKON 50%',font:'Anton, sans-serif',size:110,bold:false,color:'#121014',box:true,boxColor:'#ffd23f',boxAlpha:1,boxRound:.15,rot:-5,animIn:'pop',animOut:'pop',loop:'shake',y:-.05}},
+  {cat:'sosmed',name:'Tanya penonton',p:{text:'Kamu tim yang mana?',font:'Lilita One, sans-serif',size:80,bold:false,color:'#ffffff',stroke:4,strokeColor:'#7b5bd6',animIn:'slide',animOut:'fade',y:-.3,wrap:.84}},
+  {cat:'efek',name:'Ketik',p:{text:'Halo semua!',font:'"Courier New", monospace',size:72,bold:true,color:'#2fd4c2',stroke:3,strokeColor:'#000000',animIn:'type',animOut:'fade',y:0}},
+  {cat:'efek',name:'Bergetar',p:{text:'WADUH!',font:'Bangers, cursive',size:160,bold:false,color:'#ff4f3a',stroke:6,strokeColor:'#ffffff',loop:'shake',animIn:'zoom',animOut:'pop',y:0}},
+  {cat:'efek',name:'Melayang',p:{text:'santai dulu',font:'Pacifico, cursive',size:96,bold:false,color:'#ffffff',glow:true,glowColor:'#ff4f3a',loop:'float',animIn:'fade',animOut:'fade',y:-.1}},
+  {cat:'efek',name:'Emas',p:{text:'JUARA 1',font:'Anton, sans-serif',size:150,bold:false,color:'#fff2a8',grad:true,color2:'#c9871a',stroke:3,strokeColor:'#3a2400',stroke2:4,stroke2Color:'#ffffff',shadow:true,animIn:'zoom',animOut:'fade',ls:3,y:-.1}}
+];
+const fontPx=(p,px)=>`${p.bold?800:500} ${p.italic?'italic ':''}${px}px ${p.font||'Figtree, sans-serif'}`;
+function loadFont(p){try{document.fonts.load(fontPx(p,40),p.text||'Aa').then(()=>{dirty=true;}).catch(()=>{});}catch(e){}}
+function tplCss(p){
+  let st=`font:${fontPx(p,19)};`;
+  if(p.grad)st+=`background:linear-gradient(${p.color},${p.color2});-webkit-background-clip:text;background-clip:text;color:transparent;`;else st+=`color:${p.color};`;
+  if(p.stroke)st+=`-webkit-text-stroke:${Math.min(2,p.stroke/3)}px ${p.strokeColor};`;
+  if(p.glow)st+=`text-shadow:0 0 8px ${p.glowColor},0 0 2px ${p.glowColor};`;else if(p.shadow)st+='text-shadow:0 2px 4px rgba(0,0,0,.7);';
+  if(p.box)st+=`background-color:${p.boxColor};border-radius:${(p.boxRound??.25)*20}px;`;
+  if(p.upper)st+='text-transform:uppercase;';if(p.ls)st+=`letter-spacing:${p.ls/2}px;`;
+  if(p.rot)st+=`transform:rotate(${p.rot}deg);`;
+  return st;
+}
+function addTemplate(t){
+  loadFont(t.p);
+  mut(()=>{const tr=freeTrack('text',T,3);
+    const c=Object.assign(baseClip('text',tr.id,T,3),{text:'Teks',size:80,color:'#ffffff',font:'Figtree, sans-serif',bold:true,animIn:'fade',animOut:'fade'},JSON.parse(JSON.stringify(t.p)));
+    if(t.p.hi||t.p.animIn==='word')c.dur=Math.max(3,c.text.split(/\s+/).length*.45);
+    delete c.speed;delete c.vol;delete c.in;P.clips.push(c);sel.clear();sel.add(c.id);primary=c.id;});
+}
+let tplCat='all';
+function renderTpl(){
+  const g=$('#tplGrid');g.innerHTML='';
+  for(const t of TPL){if(tplCat!=='all'&&t.cat!==tplCat)continue;
+    const b=document.createElement('button');b.title=t.name;
+    const v=document.createElement('span');v.className='tv';v.textContent=t.p.text;v.style.cssText=tplCss(t.p);
+    if(t.p.hi&&!t.p.grad){const ws=t.p.text.split(' ');v.textContent='';ws.forEach((w,i)=>{const s=document.createElement('span');s.textContent=(i?' ':'')+w;if(i===1){if(t.p.hiMode==='box'){s.style.background=t.p.hiColor;s.style.borderRadius='4px';}else s.style.color=t.p.hiColor;}v.appendChild(s);});}
+    const n=document.createElement('small');n.textContent=t.name;
+    b.append(v,n);b.onclick=()=>addTemplate(t);g.appendChild(b);loadFont(t.p);}
+}
+$('#tplCats').innerHTML='';
+for(const [k,n] of TPL_CATS){const b=document.createElement('button');b.textContent=n;b.dataset.v=k;if(k===tplCat)b.className='on';
+  b.onclick=()=>{tplCat=k;$$('#tplCats button').forEach(x=>x.classList.toggle('on',x===b));renderTpl();};$('#tplCats').appendChild(b);}
+renderTpl();
+// caption style list
+const capTpl=TPL.filter(t=>t.cap);
+$('#capStyle').innerHTML=capTpl.map((t,i)=>`<option value="${i}">${t.name}</option>`).join('');$('#capStyle').value='1';
+function applyStyle(c,p,keepPos){
+  const pos={x:c.x,y:c.y,rot:c.rot,scale:c.scale};
+  for(const k of STYLE_KEYS)delete c[k];
+  for(const k of STYLE_KEYS)if(p[k]!==undefined)c[k]=JSON.parse(JSON.stringify(p[k]));
+  if(keepPos)Object.assign(c,pos);else{c.y=p.y??c.y;c.x=p.x??0;c.rot=p.rot??0;}
+}
+const capClips=()=>P.clips.filter(c=>c.kind==='text'&&c.cap);
+$('#bCapStyleAll').onclick=()=>{const cs=capClips();if(!cs.length){toast('Belum ada caption. Tekan "Buat caption" dulu.',true);return;}
+  const p=capTpl[+$('#capStyle').value].p;loadFont(p);mut(()=>{for(const c of cs)applyStyle(c,p,false);});toast(`Gaya "${capTpl[+$('#capStyle').value].name}" dipakai di ${cs.length} caption.`);};
+
+/* ---------- SRT ---------- */
+function srtTime(t){t=Math.max(0,t);const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=Math.floor(t)%60,ms=Math.round((t-Math.floor(t))*1000);const p=(n,k=2)=>String(n).padStart(k,'0');return `${p(h)}:${p(m)}:${p(s)},${p(Math.min(999,ms),3)}`;}
+$('#bCapSrt').onclick=()=>{
+  const cs=capClips().sort((a,b)=>a.start-b.start);if(!cs.length){toast('Belum ada caption untuk disimpan.',true);return;}
+  const txt=cs.map((c,i)=>`${i+1}\n${srtTime(c.start)} --> ${srtTime(cEnd(c))}\n${(c.text||'').trim()}\n`).join('\n');
+  const name=(P.name||'caption').replace(/[^\w\- ]+/g,'').trim()+'.srt';
+  if(window.__hpSaveText){window.__hpSaveText(name,txt);return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);toast('File SRT diunduh.');
+};
+
+/* ---------- auto caption (speech to text, runs on this device) ---------- */
+$$('#capWords button').forEach(b=>b.onclick=()=>{$$('#capWords button').forEach(x=>x.classList.toggle('on',x===b));});
+const TJS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+const CAP_MODELS={tiny:['onnx-community/whisper-tiny','Xenova/whisper-tiny'],base:['onnx-community/whisper-base','Xenova/whisper-base'],small:['onnx-community/whisper-small','Xenova/whisper-small']};
+const WORKER_SRC=`
+import {pipeline,env} from '${TJS}';
+env.allowLocalModels=false;
+let asr=null,cur='',dev='';
+async function load(models,gpu){
+  const devs=(gpu&&self.navigator&&self.navigator.gpu)?['webgpu','wasm']:['wasm'];let last=null;
+  for(const d of devs)for(const m of models){
+    if(asr&&cur===m&&dev===d)return;
+    try{asr=await pipeline('automatic-speech-recognition',m,{device:d,dtype:d==='webgpu'?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',progress_callback:p=>self.postMessage({type:'dl',p:{status:p.status,file:p.file,loaded:p.loaded,total:p.total,progress:p.progress}})});cur=m;dev=d;return;}
+    catch(e){last=e;asr=null;}
+  }
+  throw last||new Error('model');
+}
+self.onmessage=async e=>{const d=e.data;
+  try{
+    if(d.type==='load'){await load(d.models,d.gpu);self.postMessage({type:'ready',dev});return;}
+    const opt={task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5};if(d.lang)opt.language=d.lang;
+    let out;
+    try{out=await asr(d.audio,opt);}
+    catch(e1){if(dev!=='webgpu')throw e1;asr=null;await load(d.models||[cur],false);out=await asr(d.audio,opt);}
+    self.postMessage({type:'done',id:d.id,text:out.text,chunks:(out.chunks||[]).map(c=>({text:c.text,ts:c.timestamp}))});
+  }catch(err){self.postMessage({type:'err',id:d.id,msg:String(err&&err.message||err)});}
+};`;
+let capWorker=null,capJob=null;
+function capW(){
+  if(!capWorker){capWorker=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'})),{type:'module'});
+    capWorker.onmessage=e=>{const m=e.data;if(capJob&&capJob.on)capJob.on(m);};
+    capWorker.onerror=e=>{if(capJob&&capJob.on)capJob.on({type:'err',msg:e.message||'worker'});};}
+  return capWorker;
+}
+function capAsk(msg,transfer){
+  return new Promise((res,rej)=>{const id=Math.random().toString(36).slice(2);msg.id=id;
+    capJob.on=m=>{if(m.type==='dl'){capProg(m.p);return;}if(m.id&&m.id!==id&&m.type!=='ready')return;
+      if(m.type==='err'){rej(new Error(m.msg));}else if(m.type==='done'||m.type==='ready')res(m);};
+    capW().postMessage(msg,transfer||[]);});
+}
+const dlFiles=new Map();
+function capProg(p){
+  if(!p||p.status!=='progress'||!p.file)return;dlFiles.set(p.file,{l:p.loaded||0,t:p.total||0});
+  let l=0,t=0;for(const v of dlFiles.values()){l+=v.l;t+=v.t;}
+  if(t>0){$('#capStat').textContent=`Mengunduh model pengenal suara (sekali saja): ${(l/1048576).toFixed(0)} dari ${(t/1048576).toFixed(0)} MB`;$('#capBar').style.width=(l/t*100).toFixed(1)+'%';}
+}
+// audio of one clip as 16 kHz mono, only the part used on the timeline
+async function clipAudio16(c){
+  const m=MEDIA.get(c.media);if(!m||!m.file)throw new Error(`File "${m?m.name:'?'}" belum tersambung.`);
+  const buf=await m.file.arrayBuffer();
+  const oac=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,16000);
+  const ab=await oac.decodeAudioData(buf);
+  const sr=ab.sampleRate,sp=c.speed||1,i0=Math.floor((c.in||0)*sr),i1=Math.min(ab.length,Math.ceil(((c.in||0)+c.dur*sp)*sr));
+  const out=new Float32Array(Math.max(0,i1-i0)),ch=ab.numberOfChannels;
+  for(let k=0;k<ch;k++){const d=ab.getChannelData(k);for(let i=i0;i<i1;i++)out[i-i0]+=d[i]/ch;}
+  if(sr!==16000){// rare: browser kept the file's rate
+    const n=Math.floor(out.length*16000/sr),r=new Float32Array(n);for(let i=0;i<n;i++)r[i]=out[Math.min(out.length-1,Math.floor(i*sr/16000))];return r;}
+  return out;
+}
+function capSources(){
+  const v=$('#capSrc').value,tk=id=>trk(id),ok=c=>isAV(c)&&c.media&&!tk(c.track)?.mute&&(c.vol??1)>0;
+  if(v==='sel')return selClips().filter(ok);
+  return P.clips.filter(c=>ok(c)&&(v==='all'?(tk(c.track)?.main||c.kind==='audio'):v==='main'?tk(c.track)?.main:c.kind==='audio')).sort((a,b)=>a.start-b.start);
+}
+// split recognised text into captions with estimated word times
+function toCaptions(chunks,c,maxW){
+  const sp=c.speed||1,end=cEnd(c),res=[];
+  for(const ch of chunks){
+    let txt=(ch.text||'').replace(/\[[^\]]*\]|\([^)]*\)|♪/g,' ').replace(/\s+/g,' ').trim();if(!txt)continue;
+    let a=ch.ts&&ch.ts[0]!=null?ch.ts[0]:0,b=ch.ts&&ch.ts[1]!=null?ch.ts[1]:a+Math.max(1,txt.length*.07);
+    a=c.start+a/sp;b=Math.min(end,c.start+b/sp);if(b<=a+.05)b=a+Math.max(.4,txt.length*.06/sp);
+    const ws=txt.split(' ');const L=ws.reduce((s,w)=>s+w.length+1,0);
+    const groups=[];let g=[];
+    for(const w of ws){g.push(w);if((maxW&&g.length>=maxW)||(!maxW&&/[.!?]$/.test(w))||(!maxW&&g.length>=12)){groups.push(g);g=[];}}if(g.length)groups.push(g);
+    let t=a,acc=0;
+    for(const gr of groups){const len=gr.reduce((s,w)=>s+w.length+1,0);const d=(b-a)*len/L;const wt=[];let x=0;for(const w of gr){wt.push(Math.round(x/len*d*1000)/1000);x+=w.length+1;}
+      res.push({start:t,dur:Math.max(.2,d),text:gr.join(' '),wt});t+=d;acc+=len;}
+  }
+  return res;
+}
+function capTrack(){
+  let tr=P.tracks.find(t=>t.cap);
+  if(!tr){tr=addTrack('text',true);tr.name='Caption';tr.cap=true;}
+  return tr;
+}
+$('#capCancel').onclick=()=>{if(capJob){capJob.cancel=true;try{capWorker&&capWorker.terminate();}catch(e){}capWorker=null;}$('#dCap').close();toast('Pembuatan caption dibatalkan.');};
+$('#bCap').onclick=async()=>{
+  if(capJob)return;
+  const srcs=capSources();
+  if(!srcs.length){toast($('#capSrc').value==='sel'?'Pilih dulu klip video atau audio yang ada suaranya di timeline.':'Tidak ada klip bersuara di trek itu.',true);return;}
+  const miss=srcs.map(c=>MEDIA.get(c.media)).filter(m=>!m||m.missing);if(miss.length){toast('Sambungkan dulu file yang hilang di tab Media.',true);return;}
+  const model=$('#capModel').value,lang=$('#capLang').value,maxW=+($('#capWords .on')||{dataset:{v:3}}).dataset.v,style=capTpl[+$('#capStyle').value].p,replace=$('#capReplace').checked;
+  capJob={cancel:false};dlFiles.clear();if(playing)pause();
+  $('#capStat').textContent='Menyiapkan pengenal suara…';$('#capBar').style.width='0%';$('#capNote').textContent='';$('#dCap').showModal();
+  try{
+    await capAsk({type:'load',models:CAP_MODELS[model],gpu:!window.SorotNative&&!matchMedia('(pointer:coarse)').matches});
+    const all=[];
+    for(let i=0;i<srcs.length&&!capJob.cancel;i++){const c=srcs[i],m=MEDIA.get(c.media);
+      $('#capStat').textContent=`Mendengarkan klip ${i+1} dari ${srcs.length}: ${m.name}`;$('#capBar').style.width=(i/srcs.length*100).toFixed(1)+'%';
+      $('#capNote').textContent='Klip panjang butuh waktu. Biarkan halaman ini tetap terbuka.';
+      let audio;try{audio=await clipAudio16(c);}catch(e){$('#capNote').textContent=`Suara "${m.name}" tidak bisa dibaca, dilewati.`;continue;}
+      if(audio.length<1600)continue;
+      const r=await capAsk({type:'run',audio,lang,models:CAP_MODELS[model]},[audio.buffer]);
+      for(const x of toCaptions(r.chunks||[],c,maxW))all.push({...x,src:c});
+    }
+    if(capJob.cancel)return;
+    $('#dCap').close();
+    if(!all.length){toast('Tidak ada ucapan yang terdengar di klip itu.',true);return;}
+    loadFont(style);
+    mut(()=>{const tr=capTrack();
+      if(replace){const rs=srcs.map(c=>[c.start,cEnd(c)]);P.clips=P.clips.filter(x=>!(x.kind==='text'&&x.cap&&x.track===tr.id&&rs.some(([a,b])=>x.start<b-1e-3&&cEnd(x)>a+1e-3)));}
+      // keep captions on one track: if they overlap old text, push them to a new caption track
+      let target=tr;const clash=(t,a,b)=>trackClips(t.id).some(x=>x.start<b-1e-3&&cEnd(x)>a+1e-3);
+      if(all.some(x=>clash(tr,x.start,x.start+x.dur))){target=addTrack('text',true);target.name='Caption '+P.tracks.filter(t=>t.cap).length;target.cap=true;}
+      let prevEnd=-1;sel.clear();
+      for(const x of all.sort((a,b)=>a.start-b.start)){let st=Math.max(x.start,prevEnd);const d=Math.max(.2,x.start+x.dur-st);
+        const c=Object.assign(baseClip('text',target.id,st,d),{text:x.text,cap:true,wt:x.wt.map(v=>Math.max(0,v-(st-x.start)))});
+        delete c.speed;delete c.vol;delete c.in;applyStyle(c,style,false);P.clips.push(c);prevEnd=st+d;}
+    });
+    toast(`${all.length} caption dibuat di trek Caption. Ketuk caption untuk mengedit teksnya.`);
+  }catch(err){
+    $('#dCap').close();
+    const msg=String(err&&err.message||err);
+    toast(/fetch|network|Failed to load|NetworkError|import/i.test(msg)?'Model pengenal suara belum bisa diunduh. Pastikan ada internet untuk pemakaian pertama, lalu coba lagi.':'Caption gagal dibuat: '+msg,true);
+    try{capWorker&&capWorker.terminate();}catch(e){}capWorker=null;
+  }finally{capJob=null;}
+};
 
 /* ---------- auto highlight (same analysis as Divcut HP) ---------- */
 const AS={total:15,clip:0,trans:'mix',td:.5,sync:true,kb:true,mode:'replace',music:''};
