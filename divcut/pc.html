@@ -1352,7 +1352,8 @@ import {pipeline,env} from '${TJS}';
 env.allowLocalModels=false;
 let asr=null,cur='',dev='';
 async function load(models,gpu){
-  const devs=(gpu&&self.navigator&&self.navigator.gpu)?['webgpu','wasm']:['wasm'];let last=null;
+  let ok=false;if(gpu&&self.navigator&&self.navigator.gpu){try{ok=!!(await self.navigator.gpu.requestAdapter());}catch(e){ok=false;}}
+  const devs=ok?['webgpu']:['wasm'];let last=null;
   for(const d of devs)for(const m of models){
     if(asr&&cur===m&&dev===d)return;
     try{asr=await pipeline('automatic-speech-recognition',m,{device:d,dtype:d==='webgpu'?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',progress_callback:p=>self.postMessage({type:'dl',p:{status:p.status,file:p.file,loaded:p.loaded,total:p.total,progress:p.progress}})});cur=m;dev=d;return;}
@@ -1366,7 +1367,7 @@ self.onmessage=async e=>{const d=e.data;
     const opt={task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5};if(d.lang)opt.language=d.lang;
     let out;
     try{out=await asr(d.audio,opt);}
-    catch(e1){if(dev!=='webgpu')throw e1;asr=null;await load(d.models||[cur],false);out=await asr(d.audio,opt);}
+    catch(e1){if(dev!=='webgpu')throw e1;throw new Error('GPU_RUN:'+(e1&&e1.message||e1));}
     self.postMessage({type:'done',id:d.id,text:out.text,chunks:(out.chunks||[]).map(c=>({text:c.text,ts:c.timestamp}))});
   }catch(err){self.postMessage({type:'err',id:d.id,msg:String(err&&err.message||err)});}
 };`;
@@ -1438,14 +1439,20 @@ $('#bCap').onclick=async()=>{
   capJob={cancel:false};dlFiles.clear();if(playing)pause();
   $('#capStat').textContent='Menyiapkan pengenal suara…';$('#capBar').style.width='0%';$('#capNote').textContent='';$('#dCap').showModal();
   try{
-    await capAsk({type:'load',models:CAP_MODELS[model],gpu:!window.SorotNative&&!matchMedia('(pointer:coarse)').matches});
+    const gpu=!window.SorotNative&&!matchMedia('(pointer:coarse)').matches;
+    try{await capAsk({type:'load',models:CAP_MODELS[model],gpu});}
+    catch(e){if(!gpu||capJob.cancel)throw e;// graphics chip failed: start a fresh engine without it
+      try{capWorker&&capWorker.terminate();}catch(x){}capWorker=null;await capAsk({type:'load',models:CAP_MODELS[model],gpu:false});}
     const all=[];
     for(let i=0;i<srcs.length&&!capJob.cancel;i++){const c=srcs[i],m=MEDIA.get(c.media);
       $('#capStat').textContent=`Mendengarkan klip ${i+1} dari ${srcs.length}: ${m.name}`;$('#capBar').style.width=(i/srcs.length*100).toFixed(1)+'%';
       $('#capNote').textContent='Klip panjang butuh waktu. Biarkan halaman ini tetap terbuka.';
       let audio;try{audio=await clipAudio16(c);}catch(e){$('#capNote').textContent=`Suara "${m.name}" tidak bisa dibaca, dilewati.`;continue;}
       if(audio.length<1600)continue;
-      const r=await capAsk({type:'run',audio,lang,models:CAP_MODELS[model]},[audio.buffer]);
+      let r;const copy=audio.slice();
+      try{r=await capAsk({type:'run',audio,lang},[audio.buffer]);}
+      catch(e){if(!/GPU_RUN/.test(String(e&&e.message)))throw e;try{capWorker&&capWorker.terminate();}catch(x){}capWorker=null;
+        await capAsk({type:'load',models:CAP_MODELS[model],gpu:false});r=await capAsk({type:'run',audio:copy,lang},[copy.buffer]);}
       for(const x of toCaptions(r.chunks||[],c,maxW))all.push({...x,src:c});
     }
     if(capJob.cancel)return;
