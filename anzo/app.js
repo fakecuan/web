@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '2.3';          // naikkan setiap ada perubahan
+const APP_VERSION = '2.4';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -997,8 +997,12 @@ function setEdTitle() { const ids = STATE.proj ? STATE.proj.pages : [], i = ids.
 function navPage(d) { // pindah halaman langsung dari editor (tanpa kembali dulu); edit tersimpan otomatis
   if (!ED.pg || !STATE.proj) return; const ids = STATE.proj.pages, j = ids.indexOf(ED.pg.id) + d;
   if (j < 0 || j >= ids.length) { toast(d < 0 ? 'Ini halaman pertama' : 'Ini halaman terakhir'); return; }
-  location.replace('#e-' + ids[j]);
+  if (NAV_BUSY) return; NAV_BUSY = true;
+  try { history.replaceState(null, '', '#e-' + ids[j]); } catch (e) {}
+  busy('Memuat halaman…');
+  openEditor(ids[j]).then(() => busy()).catch(e => { console.error(e); toast('Gagal pindah halaman: ' + e.message, 5000); }).finally(() => { NAV_BUSY = false; busy(); });
 }
+let NAV_BUSY = false;
 function renderVersionSelect() {
   const s = $('#edVersion'); const pg = ED.pg;
   s.innerHTML = pg.versions.map((v, i) => `<option value="${i}">${esc(v.name)}${hasEdit(v.edit) ? ' ✎' : ''}</option>`).join('');
@@ -2159,6 +2163,17 @@ async function apkIncoming() {
 window.__anzoIncoming = apkIncoming;
 
 /* ---------------- mulai ---------------- */
+/* versi baru di server? muat ulang sekali supaya tidak memakai kode lama dari cache */
+async function checkFresh() {
+  try {
+    const t = await (await fetch('./?fresh=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/app\.js\?v=([\w.]+)/); if (!m || m[1] === APP_VERSION) return;
+    let done = null; try { done = sessionStorage.getItem('anzo-reload'); } catch (e) {}
+    if (done === m[1]) return; try { sessionStorage.setItem('anzo-reload', m[1]); } catch (e) {}
+    if (ED.saveT) await saveEdit();
+    toast('Versi baru ' + m[1] + ' tersedia, memuat ulang…'); setTimeout(() => location.reload(), 800);
+  } catch (e) {}
+}
 (async function init() {
   bindUI();
   if (APK) $('#lockBtn').hidden = true;
@@ -2171,6 +2186,7 @@ window.__anzoIncoming = apkIncoming;
   // kembali dari login Google di browser (tanpa popup)
   if (location.hash.startsWith('#gdauth')) { const q = location.hash.slice(8); history.replaceState(null, '', location.pathname + location.search); window.__anzoAuth(q); }
   await route();
+  setTimeout(checkFresh, 1500);
   if (BR) { setTimeout(apkIncoming, 300); setTimeout(window.__gdAuth, 800); }
 })();
 })();
