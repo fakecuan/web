@@ -202,8 +202,10 @@ body.fs #stage{padding:0}
 .lane .sfxempty{position:absolute;left:8px;top:50%;transform:translateY(-50%);min-height:26px;padding:0 10px;font-size:12px;border:1px dashed var(--line);background:transparent;color:var(--mute);border-radius:8px;white-space:nowrap}
 #sfxGrid button b{font-size:13px;opacity:.8}
 #sfxGrid button{position:relative}
-.sfxdel{position:absolute;top:2px;right:4px;width:22px;height:22px;line-height:22px;border-radius:50%;font-size:15px;opacity:.7}
-.sfxdel:hover{background:var(--line);opacity:1}
+.sfxdel{position:absolute;top:3px;right:3px;width:26px;height:26px;line-height:25px;border-radius:50%;font-size:14px;background:rgba(0,0,0,.55);border:1px solid var(--line);color:#ff8a80;text-align:center;cursor:pointer}
+.sfxdel:hover{background:#c62828;color:#fff}
+#sfxDel{background:transparent;border:1px solid #c62828;color:#ff8a80;margin-right:auto}
+#sfxDel:hover{background:#c62828;color:#fff}
 .tbasic summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin:4px 0}
 @media(max-width:1180px){#app{grid-template-columns:250px minmax(0,1fr) 260px}#projName{width:130px}}
 </style>
@@ -395,7 +397,7 @@ body.fs #stage{padding:0}
     <div class="sfximp"><a id="sfxMi" class="dlbtn" href="https://www.myinstants.com/en/search/?name=meme" target="_blank" rel="noopener">⬇ Unduh suara lagi di Myinstants ↗</a><button class="ghost" id="sfxImp">Impor file suara</button><input type="file" id="fSfxLib" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple hidden></div>
     <p class="small" id="sfxMiHint">Unduh MP3 di Myinstants, lalu tekan Impor file suara atau seret file-nya ke sini. Suaranya masuk Pustaka saya dan bisa dipakai di semua proyek. Suara Myinstants diunggah orang lain dan banyak yang berhak cipta, jadi pakai yang memang boleh kamu pakai.</p>
   </div>
-  <div class="acts"><button class="ghost" id="sfxClose">Tutup</button><button class="go" id="sfxGo" disabled>Tambah di playhead</button></div>
+  <div class="acts"><button class="del" id="sfxDel" hidden>🗑 Hapus dari pustaka</button><button class="ghost" id="sfxClose">Tutup</button><button class="go" id="sfxGo" disabled>Tambah di playhead</button></div>
 </dialog>
 <dialog id="dFx">
   <h3 id="fxTitle">Tambah efek video</h3>
@@ -1930,11 +1932,19 @@ function renderSfx(){
     if(sfxCat==='own'){const own=ownSounds();
       if(!SFXLIB.length&&!own.length)sfxEmpty(g,IN_APP?'Pustaka saya masih kosong. Tekan "Unduh suara lagi dari Myinstants", lalu ketuk + Divcut di samping suara yang kamu mau.':'Pustaka saya masih kosong. Unduh MP3 dari Myinstants, lalu tekan "Impor file suara" atau seret file-nya ke sini.');
       for(const it of SFXLIB){const id='l:'+it.id;const b=sfxTile(g,id);if(!b)continue;
-        const x=document.createElement('span');x.className='sfxdel';x.textContent='×';x.title='Hapus dari Pustaka saya';x.onclick=async e=>{e.stopPropagation();if(!(await ask(`Hapus "${it.name}" dari Pustaka saya? Klip yang sudah memakai suara ini di proyek lain tidak bisa diputar lagi.`,'Hapus')))return;await libDel(it.id);if(sfxPick===id)sfxPick=null;renderSfx();};b.appendChild(x);}
+        const x=document.createElement('span');x.className='sfxdel';x.textContent='🗑';x.setAttribute('role','button');x.setAttribute('aria-label','Hapus '+it.name+' dari Pustaka saya');x.title='Hapus dari Pustaka saya';x.onclick=e=>{e.stopPropagation();sfxLibDelete(it);};b.appendChild(x);}
       for(const m of own)sfxTile(g,'m:'+m.id);
     }else for(const [k,d] of Object.entries(SFX))if(d.c===sfxCat)sfxTile(g,k);
   }
   $('#sfxGo').disabled=!sfxPick;
+  const li=sfxPick&&sfxPick.startsWith('l:')?SFXLIB.find(x=>'l:'+x.id===sfxPick):null;
+  $('#sfxDel').hidden=!li;$('#sfxDel').onclick=()=>{if(li)sfxLibDelete(li);};
+}
+async function sfxLibDelete(it){
+  if(!(await ask(`Hapus "${it.name}" dari Pustaka saya? Klip yang sudah memakai suara ini di proyek lain tidak bisa diputar lagi.`,'Hapus')))return;
+  if(sfxPrev)sfxPrev.pause();await libDel(it.id);
+  try{const k='divcut.sfx.recent';const r=JSON.parse(localStorage.getItem(k)||'[]').filter(x=>x!=='l:'+it.id);localStorage.setItem(k,JSON.stringify(r));}catch(e){}
+  if(sfxPick==='l:'+it.id)sfxPick=null;renderSfx();toast(`${it.name} dihapus dari Pustaka saya.`);
 }
 $('#sfxGo').onclick=async()=>{
   if(!sfxPick)return;let m;

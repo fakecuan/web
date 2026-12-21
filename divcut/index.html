@@ -28,6 +28,7 @@ header{padding:22px 16px 14px;max-width:1240px;margin:auto;display:flex;flex-wra
 header p{color:var(--mute);max-width:48ch}
 main{max-width:1240px;margin:auto;padding:0 16px 60px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,420px);align-items:start}#stageCol{position:sticky;top:12px;order:2}}
+@media(orientation:landscape) and (min-width:600px) and (max-width:899px){main{grid-template-columns:minmax(0,1fr) minmax(0,300px);align-items:start}#stageCol{position:sticky;top:8px;order:2}}
 .card{background:var(--panel);border-radius:18px;padding:16px}
 .pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--line);border-radius:16px;min-height:120px;text-align:center;padding:16px;cursor:pointer}
 .pick strong{font-size:18px}
