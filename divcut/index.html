@@ -1108,8 +1108,51 @@ $('#bPSave').onclick=()=>{
 
 /* ---------- find highlights ---------- */
 $('#ovX').onclick=()=>{cancelAn=true;};
+// APK: the phone does the search in the background, so the user can switch to other apps meanwhile.
+function applyWork(v){
+  let r=null;try{const t=NV.workResult(v.ref,v.size||0);r=t?JSON.parse(t):null;}catch(e){r=null;}
+  if(!r)return false;
+  return r;
+}
+async function nativeFind(list){
+  const jobs=list.map(v=>({ref:v.ref,size:v.size||0,name:v.name,proxy:!!(NV.proxy&&!v.pref&&!v.proxyTried),an:!v.ok&&!v.bad}));
+  const st0=NV.workStart(JSON.stringify(jobs));
+  if(st0!=='ok'&&st0!=='busy')return false;
+  cancelAn=false;$('#ov').classList.add('on');$('#ovT').textContent='Mencari momen terbaik';
+  $('#ovS').textContent='Kamu boleh buka aplikasi lain. Prosesnya jalan terus, dan ada notifikasi saat selesai.';
+  let wake=null;window.__sorotWork=()=>{if(wake)wake();};
+  for(;;){
+    await new Promise(r=>{wake=r;setTimeout(r,600);});wake=null;
+    let st={};try{st=JSON.parse(NV.workStatus()||'{}');}catch(e){}
+    if(cancelAn){NV.workCancel();break;}
+    if(st.state==='run'&&st.n){const f=(st.i+clamp(st.f||0,0,1))/st.n;$('#ovBar').style.width=(f*100).toFixed(1)+'%';
+      $('#ovS').textContent=`${st.phase==='proxy'?'Memperkecil video 4K':'Menganalisis'} ${st.i+1} dari ${st.n}: ${st.name||''} · ${Math.round(f*100)}%. Boleh buka aplikasi lain, nanti ada notifikasi.`;}
+    if(st.state&&st.state!=='run')break;
+  }
+  window.__sorotWork=null;
+  let proxied=0;
+  for(const v of list){const r=applyWork(v);if(!r)continue;
+    if(r.proxy&&!v.pref){v.proxyTried=true;if(await useProxy(v,r.proxy)){proxied++;thumb(v.url,.5,v.canvas);}}else v.proxyTried=true;
+    if(r.bad){v.bad=true;continue;}
+    if(r.samples){v.dur=r.dur||v.dur;v.w=r.w||v.w;v.h=r.h||v.h;
+      v.samples=r.samples.map(a=>({t:a[0],mo:a[1],sc:a[2],sh:a[3],br:a[4],sat:a[5]}));
+      v.rms=r.rms?Float32Array.from(r.rms):null;v.ok=v.samples.length>1;if(!v.ok)v.bad=true;}
+  }
+  $('#ov').classList.remove('on');
+  if(proxied)segThumbs.clear();
+  renderVids();renderTL();
+  return true;
+}
 $('#bFind').onclick=async()=>{
   audioInit();stopEngine();
+  const nlist=S.videos.filter(v=>!v.missing&&!v.bad&&(!v.ok||(NV&&NV.proxy&&v.ref&&!v.pref&&!v.proxyTried)));
+  if(NV&&NV.workStart&&nlist.length&&nlist.every(v=>v.ref)){
+    if(await nativeFind(nlist)){
+      if(cancelAn){say('Dibatalkan.');return;}
+      const bad=S.videos.filter(v=>v.bad).length;reselect(false);
+      say(S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.',!S.segs.length);
+      return;}
+  }
   if(NV&&NV.proxy&&S.videos.some(v=>v.ref&&!v.pref&&!v.proxyTried&&!v.missing)){
     cancelAn=false;$('#ov').classList.add('on');$('#ovT').textContent='Menyiapkan video';
     const made=await ensureProxies(S.videos);
