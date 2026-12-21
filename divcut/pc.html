@@ -446,7 +446,7 @@ function addFiles(files,dropAt){
     const m={id:nid(),kind:k,name:file.name,size:file.size,mod:file.lastModified||0,file,url:URL.createObjectURL(file),dur:0,w:0,h:0,frames:[],ready:false};
     MEDIA.set(m.id,m);if(handle)idbPut(m.id,handle);loadMeta(m);added.push(m);
   }
-  renderLib();renderAutoVids();scheduleSave();
+  renderLib();renderAutoVids();scheduleSave();if(!prim())renderProps();
   if(relinked)toast(`${relinked} file tersambung lagi ke proyek.`);
   if(dropAt&&added.length){metaBusy.then(()=>{mut(()=>{let t=dropAt.t;for(const m of added){if(m.bad)continue;const c=newMediaClip(m,dropAt.track,t);if(c)t=cEnd(c);}});});}
   return added;
@@ -605,8 +605,8 @@ function drawClip(ctx,c,t,o){
   if(!ms){const m=MEDIA.get(c.media);if(m&&m.missing){ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#3a1515';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ff9a8c';ctx.font=`600 ${Math.round(Math.min(W,H)/22)}px Figtree,sans-serif`;ctx.textAlign='center';ctx.fillText('File "'+m.name+'" belum disambungkan',W/2,H/2);ctx.restore();}return;}
   const {src,w,h}=ms;
   ctx.save();ctx.globalAlpha=a;
-  if(fit==='blur'){bgC.width=40;bgC.height=Math.max(8,Math.round(40*H/W));const k0=Math.max(bgC.width/w,bgC.height/h);bgX.drawImage(src,(bgC.width-w*k0)/2,(bgC.height-h*k0)/2,w*k0,h*k0);
-    ctx.drawImage(bgC,-W*.05,-H*.05,W*1.1,H*1.1);ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(0,0,W,H);}
+  if(fit==='blur'){bgC.width=48;bgC.height=Math.max(8,Math.round(48*H/W));const k0=Math.max(bgC.width/w,bgC.height/h);bgX.filter='blur(3px)';bgX.drawImage(src,(bgC.width-w*k0)/2,(bgC.height-h*k0)/2,w*k0,h*k0);bgX.filter='none';
+    ctx.drawImage(bgC,-W*.1,-H*.1,W*1.2,H*1.2);ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(0,0,W,H);}
   const cx=W/2+((c.x||0)+(o.x||0))*W,cy=H/2+((c.y||0)+(o.y||0))*H;
   ctx.translate(cx,cy);const r=(c.rot||0)*Math.PI/180+(o.r||0);if(r)ctx.rotate(r);
   const sc=(c.scale??1)*(o.s||1)*kb;ctx.scale(sc,sc);
@@ -692,8 +692,11 @@ function sizeCanvas(){
   $('#stageInfo').textContent=`${P.ratio} · ${W}×${H}`;dirty=true;
 }
 new ResizeObserver(sizeCanvas).observe($('#stage'));
+function framesReady(t){for(const c of P.clips){if(c.kind!=='video'||!(t>=c._vs&&t<c._ve)||trk(c.track)?.hide)continue;const m=MEDIA.get(c.media);if(!m||m.missing||m.bad)continue;const s=slotOf(c);if(!s||s.el.readyState<2||s.el.seeking)return false;}return true;}
+let holdSince=0;
 function drawPreview(){
   if(exp&&exp.running){cx.setTransform(1,0,0,1,0,0);cx.drawImage(exp.c,0,0,cv.width,cv.height);return;}
+  if(!framesReady(T)){const n=performance.now();if(!holdSince)holdSince=n;if(n-holdSince<1500){dirty=true;return;}}holdSince=0;
   [LW,LH]=dims();cx.setTransform(cv.width/LW,0,0,cv.height/LH,0,0);
   compose(cx,T);
   if(!P.clips.length){cx.fillStyle='rgba(255,255,255,.45)';cx.font=`600 ${Math.round(Math.min(LW,LH)/24)}px Figtree,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Impor media lalu seret ke timeline',LW/2,LH/2);}
@@ -947,7 +950,7 @@ function newMediaClip(m,trackId,t){
   P.clips.push(c);settle(tr.id,[c]);pack();sel.clear();sel.add(c.id);primary=c.id;
   return c;
 }
-function addAtPlayhead(m){if(!m.ready||m.bad){toast('Media ini belum siap dipakai.',true);return;}mut(()=>newMediaClip(m,null,T));}
+function addAtPlayhead(m){if(!m.ready||m.bad){toast('Media ini belum siap dipakai.',true);return;}let c=null;mut(()=>{c=newMediaClip(m,null,T);});if(c&&trk(c.track)?.main)seek(cEnd(c));}
 const TEXTPRE=[
   {name:'Judul besar',p:{text:'JUDUL KAMU',font:'Unbounded, sans-serif',size:110,bold:true,color:'#ffffff',stroke:4,strokeColor:'#000000',animIn:'pop',animOut:'fade',y:-.25}},
   {name:'Subjudul',p:{text:'Tulis subjudul di sini',font:'Figtree, sans-serif',size:64,bold:true,color:'#ffffff',shadow:true,animIn:'slide',animOut:'fade',y:-.12}},
@@ -961,6 +964,7 @@ $('#tpre').innerHTML='';TEXTPRE.forEach(p=>{const b=document.createElement('butt
 /* editing commands */
 function splitAt(t){
   let targets=selClips().filter(c=>t>c.start+MINLEN/2&&t<cEnd(c)-MINLEN/2);
+  if(!targets.length&&sel.size){toast('Playhead tidak berada di klip yang dipilih. Geser playhead ke klip itu, atau tekan Esc untuk memisah semua klip di playhead.');return;}
   if(!targets.length)targets=P.clips.filter(c=>t>c.start+MINLEN/2&&t<cEnd(c)-MINLEN/2&&!trk(c.track)?.hide);
   if(!targets.length){toast('Taruh playhead di tengah klip untuk memisah.');return;}
   mut(()=>{const nw=[];for(const c of targets){const r=JSON.parse(JSON.stringify(c,strip));r.id=nid();const d=t-c.start;r.start=t;r.dur=c.dur-d;if(isAV(c))r.in=(c.in||0)+d*(c.speed||1);r.trans=null;r.fadeIn=0;c.dur=d;c.fadeOut=0;P.clips.push(r);nw.push(r);}
