@@ -623,7 +623,7 @@ html,body{overscroll-behavior:none}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-21 r143</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-21 r144</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -5130,6 +5130,139 @@ $('#lnkb').onclick=()=>{const L=cur();if(!L)return;if(lnPartners(L).length)lnUnl
 #dupbox .lnseg button.on{background:var(--ac,#e8701a);color:#fff}
 #dupbox .lnexp{display:block;margin-bottom:6px}
 `;document.head.appendChild(css)}
+/* ================= r144: PANEL PROPERTI GAMBAR di Edit pola =================
+   Ukuran gambar (cm) dan posisinya bisa diketik, gembok proporsional, Salin/Terapkan ukuran & posisi ke gambar di pola lain.
+   Posisi diukur di bingkai pola itu sendiri (arah pola seperti di CLO, ikut kalau pola diputar/di-nesting):
+   X = jarak dari kiri pola, Y = jarak dari atas pola, antara titik acuan pola dan titik acuan gambar yang sama (9 titik, bawaan tengah).
+   Ukuran = lebar/tinggi gambar itu sendiri (bukan kotak miringnya). Badan depan yang dibelah resleting: diukur dari badan depan utuh. */
+const PP={anc:(()=>{try{const a=localStorage.getItem('skn_peanc');return /^[0-2][0-2]$/.test(a||'')?a:'11'}catch(e){return '11'}})(),
+  lock:(()=>{try{return localStorage.getItem('skn_pelock')!=='0'}catch(e){return true}})(),
+  min:(()=>{try{return localStorage.getItem('skn_ppmin')==='1'}catch(e){return false}})(),
+  clip:(()=>{try{const c=JSON.parse(localStorage.getItem('skn_ppclip')||'null');return c&&c.w>0&&c.h>0?c:null}catch(e){return null}})(),force:false};
+function ppSx(P){return(P.M[0]*P.M[4]-P.M[1]*P.M[3])<0?-1:1}
+/* titik lokal pola → bingkai pola (X ke kanan, Y ke atas) */
+function ppF(P,q){return[ppSx(P)*q[0],q[1]]}
+function ppSibs(P){return(/Body_Front/i.test(P.name)&&!P.lis&&P.zipSide)?peLive().filter(Q=>Q!==P&&Q.g===P.g&&!Q.lis&&/Body_Front/i.test(Q.name)&&Q.zipSide):[]}
+function ppBox(pts){let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;pts.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});return{x0,x1,y0,y1}}
+function ppPatBox(P){const Mi=peInv(P.M),pts=peOutline(P,12).slice();ppSibs(P).forEach(Q=>peOutline(Q,12).forEach(q=>pts.push(peM(Mi,peM(Q.M,q)))));return ppBox(pts.map(q=>ppF(P,q)))}
+function ppImgBox(P,G){return ppBox([[G.x0,G.y0],[G.x1,G.y0],[G.x1,G.y1],[G.x0,G.y1]].map(q=>ppF(P,peM(G.Mo,q))))}
+function ppAncXY(b,anc){const ax=+anc[1]/2,ay=+anc[0]/2;return[b.x0+ax*(b.x1-b.x0),b.y1-ay*(b.y1-b.y0)]}
+/* nilai sekarang (mm, derajat) */
+function ppGet(G,anc){const P=PE.pats[G.pi],s=peGfxSheet(P,G),pb=ppPatBox(P),ib=ppImgBox(P,G),pa=ppAncXY(pb,anc||PP.anc),ia=ppAncXY(ib,anc||PP.anc),sx=ppSx(P);
+  let ang=Math.atan2(G.Mo[1],sx*G.Mo[0])*180/Math.PI;if(ang<=-180+1e-9)ang+=360;
+  return{w:s.w,h:s.h,x:ia[0]-pa[0],y:pa[1]-ia[1],ang,P}}
+function ppEach(G,f){peGfxLinked(G).forEach(f)}
+function ppMove(G,dxF,dyF){const P=PE.pats[G.pi],T=[1,0,0,0,1,0,ppSx(P)*dxF,dyF,1];ppEach(G,H=>H.Mo=peMul(T,H.Mo))}
+function ppSetPos(G,x,y,anc){const v=ppGet(G,anc);ppMove(G,x==null?0:x-v.x,y==null?0:-(y-v.y))}
+function ppScale(G,kx,ky){const cx=(G.x0+G.x1)/2,cy=(G.y0+G.y1)/2,S=[kx,0,0,0,ky,0,cx*(1-kx),cy*(1-ky),1];ppEach(G,H=>H.Mo=peMul(H.Mo,S))}
+function ppRotate(G,deg){const P=PE.pats[G.pi],a=ppSx(P)*deg*Math.PI/180,c=peM(G.Mo,[(G.x0+G.x1)/2,(G.y0+G.y1)/2]),co=Math.cos(a),si=Math.sin(a),T=[co,si,0,-si,co,0,c[0]-co*c[0]+si*c[1],c[1]-si*c[0]-co*c[1],1];ppEach(G,H=>H.Mo=peMul(T,H.Mo))}
+/* ukuran baru (mm); titik acuan gambar tetap di tempatnya, seperti Illustrator */
+function ppSetSize(G,w,h){const v=ppGet(G);if(!(w>0.1&&h>0.1))return;ppScale(G,w/v.w,h/v.h);ppSetPos(G,v.x,v.y);ppAfterSize(G)}
+function ppAfterSize(G){const s=peGfxSheet(PE.pats[G.pi],G);if(G.logo)G.lh=s.h;if(G.stag)G.sh=s.h}
+function ppAncNm(an){return an==='11'?'tengah':(an[0]==='0'?'atas':an[0]==='1'?'tengah':'bawah')+' '+(an[1]==='0'?'kiri':an[1]==='1'?'tengah':'kanan')}
+function ppDone(){PE.dirty=true;PE._chg=(PE._chg||0)+1;PP.force=true;peDraw()}
+function ppNum(v){v=parseFloat(String(v).replace(',','.').trim());return isFinite(v)?v:null}
+function ppFmt(v,d){const k=Math.pow(10,d==null?2:d);let r=Math.round(v*k)/k;if(Object.is(r,-0))r=0;return String(r)}
+/* ---- tampilan ---- */
+function ppBuild(){if($('#peprop'))return;const pe=$('#pe');if(!pe)return;
+  const css=document.createElement('style');css.id='ppcss';css.textContent=`
+#peprop{position:absolute;right:10px;top:120px;z-index:35;width:262px;background:#fff;border:1px solid #cfd5dd;border-radius:12px;box-shadow:0 6px 22px #0002;font:13px system-ui,sans-serif;color:#20242b}
+#peprop[hidden]{display:none!important}
+#peprop .pph{display:flex;align-items:center;gap:6px;padding:7px 8px 7px 10px;border-bottom:1px solid #e6e9ed;cursor:pointer;user-select:none}
+#peprop.min .pph{border-bottom:0}
+#peprop .pph b{white-space:nowrap}#peprop .pph span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7a828e;font-size:11px}
+#peprop .pph button{border:0;background:none;font:700 14px system-ui;cursor:pointer;padding:2px 6px;color:#20242b}
+#peprop.min .ppb{display:none}
+#peprop .ppb{padding:8px 10px 10px;display:flex;flex-direction:column;gap:7px}
+#peprop .ppr{display:flex;align-items:center;gap:6px}
+#peprop .ppf{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
+#peprop .ppf i{font-style:normal;font-weight:700;width:14px;color:#4b5563}
+#peprop .ppf em{font-style:normal;color:#7a828e;font-size:12px}
+#peprop input{width:100%;min-width:0;padding:6px 7px;border:1px solid #cfd5dd;border-radius:8px;font:600 13px system-ui,sans-serif;text-align:right}
+#peprop input:focus{outline:2px solid var(--ac2,#00a2ff);outline-offset:-1px}
+#peprop .pplk{flex:0 0 auto;width:32px;height:30px;border:1px solid #cfd5dd;border-radius:8px;background:#fff;cursor:pointer;font-size:15px;padding:0}
+#peprop .pplk.on{background:#20242b;border-color:#20242b}
+#peprop .ppanc{display:grid;grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);gap:3px;padding:4px;border:1px solid #cfd5dd;border-radius:8px;flex:0 0 auto}
+#peprop .ppanc button{width:13px;height:13px;padding:0;border:1.5px solid #9aa3ad;border-radius:2px;background:#fff;cursor:pointer}
+#peprop .ppanc button.on{background:var(--ac,#e8701a);border-color:var(--ac,#e8701a)}
+#peprop .ppn{font-size:11px;color:#7a828e;line-height:1.35}
+#peprop .ppbt{display:flex;gap:6px}
+#peprop .ppbt button{flex:1;border:1px solid #cfd5dd;background:#fff;border-radius:9px;padding:7px 6px;font:600 12px system-ui,sans-serif;cursor:pointer}
+#peprop .ppbt button.pri{background:var(--ac,#e8701a);border-color:var(--ac,#e8701a);color:#fff}
+#peprop .ppbt button:disabled{opacity:.45;cursor:default}
+@media (max-width:720px){
+ #peprop{left:6px;right:6px;width:auto;border-radius:10px}
+ #peprop .ppb{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;padding:6px 8px 8px}
+ #peprop .ppr.ppwide,#peprop .ppn,#peprop .ppbt{grid-column:1 / -1}
+ #peprop input{font-size:16px;min-height:36px;padding:5px 6px}
+ #peprop .pplk{height:36px;width:38px}
+ #peprop .ppbt button{min-height:38px;font-size:13px}
+ #peprop .ppanc{grid-template-columns:repeat(3,16px);grid-template-rows:repeat(3,16px)}
+ #peprop .ppanc button{width:16px;height:16px}
+ #peprop .ppn.pphelp{display:none}
+}
+@media (pointer:coarse){#peprop .pph{padding:9px 8px 9px 10px}#peprop .pph button{font-size:16px;padding:4px 10px}}
+`;document.head.appendChild(css);
+  const d=document.createElement('div');d.id='peprop';d.hidden=true;if(PP.min)d.classList.add('min');
+  d.innerHTML='<div class="pph" title="Ketuk untuk ciutkan / buka"><b>Properti gambar</b><span id="ppnm"></span><button type="button" id="ppmin" aria-label="Ciutkan">▾</button></div>'+
+  '<div class="ppb">'+
+   '<div class="ppr ppwide"><label class="ppf" title="Lebar gambar"><i>L</i><input id="ppw" type="text" inputmode="decimal" autocomplete="off"><em>cm</em></label>'+
+     '<button type="button" class="pplk" id="pplock" title="Gembok: ubah lebar/tinggi tetap proporsional"></button>'+
+     '<label class="ppf" title="Tinggi gambar"><i>T</i><input id="pph" type="text" inputmode="decimal" autocomplete="off"><em>cm</em></label></div>'+
+   '<div class="ppr"><label class="ppf" title="Jarak dari kiri pola (ke kanan +)"><i>X</i><input id="ppx" type="text" inputmode="decimal" autocomplete="off"><em>cm</em></label></div>'+
+   '<div class="ppr"><label class="ppf" title="Jarak dari atas pola (ke bawah +)"><i>Y</i><input id="ppy" type="text" inputmode="decimal" autocomplete="off"><em>cm</em></label></div>'+
+   '<div class="ppr ppwide"><div class="ppanc" id="ppanc" title="Titik acuan: posisi diukur dari titik ini di pola ke titik yang sama di gambar"></div>'+
+     '<label class="ppf" title="Putar gambar (berlawanan jarum jam +)"><i>↻</i><input id="ppr" type="text" inputmode="decimal" autocomplete="off"><em>°</em></label></div>'+
+   '<div class="ppn" id="ppref"></div>'+
+   '<div class="ppbt"><button type="button" id="ppcopy" title="Simpan ukuran, posisi dan putaran gambar ini">Salin ukuran &amp; posisi</button><button type="button" id="pppaste" class="pri" title="Pasang ukuran, posisi dan putaran yang disalin ke gambar yang dipilih" disabled>Terapkan</button></div>'+
+   '<div class="ppn" id="ppclip"></div>'+
+   '<div class="ppn pphelp">Panah ↑↓ di kotak angka: ±0,1 cm (Shift ±1 cm, putar ±1°/15°). Enter untuk pasang.</div>'+
+  '</div>';
+  pe.appendChild(d);
+  const an=$('#ppanc');for(let r=0;r<3;r++)for(let c=0;c<3;c++){const b=document.createElement('button');b.type='button';b.dataset.a=''+r+c;b.title=['Atas','Tengah','Bawah'][r]+' '+['kiri','tengah','kanan'][c];b.onclick=e=>{e.stopPropagation();PP.anc=b.dataset.a;try{localStorage.setItem('skn_peanc',PP.anc)}catch(_){}PP.force=true;ppUpdate()};an.appendChild(b)}
+  $('#peprop .pph').onclick=()=>{PP.min=!PP.min;d.classList.toggle('min',PP.min);try{localStorage.setItem('skn_ppmin',PP.min?'1':'0')}catch(_){}PP.force=true;ppUpdate()};
+  $('#pplock').onclick=()=>{PP.lock=!PP.lock;try{localStorage.setItem('skn_pelock',PP.lock?'1':'0')}catch(_){}ppUpdate();toast(PP.lock?'Gembok aktif: lebar dan tinggi berubah proporsional':'Gembok lepas: lebar dan tinggi bisa diubah sendiri-sendiri')};
+  const on=(id,f)=>{const i=$(id);i.addEventListener('change',()=>{const G=PE.gsel;if(!G||!PE.pats[G.pi]){return}const v=ppNum(i.value);if(v==null){PP.force=true;ppUpdate();return}f(G,v)});
+    i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();PP.force=true;ppUpdate();i.blur()}
+      else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const v=ppNum(i.value);if(v==null)return;const st=id==='#ppr'?(e.shiftKey?15:1):(e.shiftKey?1:0.1);i.value=ppFmt(v+(e.key==='ArrowUp'?st:-st));i.dispatchEvent(new Event('change'))}});
+    i.addEventListener('focus',()=>{try{i.select()}catch(_){}})};
+  on('#ppw',(G,v)=>{const c=ppGet(G);if(!(v>0.01)){PP.force=true;ppUpdate();return}pePush();const w=v*10,h=PP.lock?c.h*w/c.w:c.h;ppSetSize(G,w,h);ppDone()});
+  on('#pph',(G,v)=>{const c=ppGet(G);if(!(v>0.01)){PP.force=true;ppUpdate();return}pePush();const h=v*10,w=PP.lock?c.w*h/c.h:c.w;ppSetSize(G,w,h);ppDone()});
+  on('#ppx',(G,v)=>{pePush();ppSetPos(G,v*10,null);ppDone()});
+  on('#ppy',(G,v)=>{pePush();ppSetPos(G,null,v*10);ppDone()});
+  on('#ppr',(G,v)=>{const c=ppGet(G);let dlt=v-c.ang;dlt=((dlt%360)+540)%360-180;if(Math.abs(dlt)<1e-6){PP.force=true;ppUpdate();return}pePush();ppRotate(G,dlt);ppDone()});
+  $('#ppcopy').onclick=ppCopy;$('#pppaste').onclick=ppApply;
+  /* ketukan di panel tidak boleh sampai ke kanvas / menutup pilihan */
+  ['pointerdown','mousedown','touchstart','wheel'].forEach(t=>d.addEventListener(t,e=>e.stopPropagation(),{passive:true}))}
+function ppCopy(){const G=PE.gsel;if(!G||!PE.pats[G.pi]){toast('Pilih gambar dulu (mode Atur motif)');return}const v=ppGet(G),P=v.P;
+  PP.clip={w:v.w,h:v.h,x:v.x,y:v.y,ang:v.ang,anc:PP.anc,pat:P.name,grp:PE.groups[P.g]?PE.groups[P.g].name:''};try{localStorage.setItem('skn_ppclip',JSON.stringify(PP.clip))}catch(_){}
+  ppUpdate();toast('Ukuran & posisi disalin dari '+P.name+'. Pilih gambar di pola lain, lalu Terapkan')}
+function ppApply(){const G=PE.gsel,C=PP.clip;if(!C){toast('Belum ada ukuran & posisi yang disalin');return}if(!G||!PE.pats[G.pi]){toast('Pilih gambar tujuan dulu');return}
+  pePush();const c0=ppGet(G,C.anc);let dlt=C.ang-c0.ang;dlt=((dlt%360)+540)%360-180;if(Math.abs(dlt)>1e-6)ppRotate(G,dlt);
+  const c1=ppGet(G,C.anc);let kx=C.w/c1.w,ky=C.h/c1.h;if(PP.lock){const k=Math.min(kx,ky);kx=ky=k}ppScale(G,kx,ky);ppAfterSize(G);
+  ppSetPos(G,C.x,C.y,C.anc);if(PP.anc!==C.anc){PP.anc=C.anc;try{localStorage.setItem('skn_peanc',PP.anc)}catch(_){}}ppDone();
+  const v=ppGet(G),same=Math.abs(v.w-C.w)<0.05&&Math.abs(v.h-C.h)<0.05;
+  toast('Ukuran & posisi diterapkan ke '+PE.pats[G.pi].name+(same?'':' — gembok aktif, rasio gambar ini dipertahankan (muat dalam '+ppFmt(C.w/10,1)+'×'+ppFmt(C.h/10,1)+' cm)'))}
+function ppUpdate(){const d=$('#peprop');if(!d)return;const G=PE.gsel,pe=$('#pe'),mot=$('#pemot');
+  const show=!!(pe&&!pe.hidden&&mot&&mot.classList.contains('on')&&G&&PE.pats[G.pi]&&!PE.pats[G.pi].del&&PE.gfx.includes(G));
+  if(!show){if(!d.hidden)d.hidden=true;PP.force=false;return}d.hidden=false;
+  const cv=$('#pecv');if(cv){const t=cv.offsetTop+8;if(d.style.top!==t+'px')d.style.top=t+'px'}
+  const v=ppGet(G),P=v.P,ae=document.activeElement,set=(id,val)=>{const i=$(id);if(i&&(PP.force||ae!==i))i.value=val};
+  $('#ppnm').textContent=(PP.min?ppFmt(v.w/10,1)+' × '+ppFmt(v.h/10,1)+' cm · ':'')+P.name+(PE.groups[P.g]?' · '+PE.groups[P.g].name:'');$('#ppmin').textContent=PP.min?'▸':'▾';
+  set('#ppw',ppFmt(v.w/10));set('#pph',ppFmt(v.h/10));set('#ppx',ppFmt(v.x/10));set('#ppy',ppFmt(v.y/10));set('#ppr',ppFmt(v.ang,1));PP.force=false;
+  const lk=$('#pplock');lk.classList.toggle('on',PP.lock);lk.textContent=PP.lock?'🔒':'🔓';lk.title=PP.lock?'Gembok aktif: lebar dan tinggi berubah proporsional (ketuk untuk lepas)':'Gembok lepas: lebar dan tinggi diubah sendiri-sendiri (ketuk untuk kunci)';
+  [...$('#ppanc').children].forEach(b=>b.classList.toggle('on',b.dataset.a===PP.anc));
+  const an=PP.anc,nm=ppAncNm(an);
+  $('#ppref').textContent='X dari kiri pola, Y dari atas pola · acuan '+(an==='11'?'tengah':nm)+(ppSibs(P).length?' · badan depan diukur utuh':'');
+  const C=PP.clip,pb=$('#pppaste');pb.disabled=!C;$('#ppclip').textContent=C?('Disalin: '+ppFmt(C.w/10,1)+'×'+ppFmt(C.h/10,1)+' cm · X '+ppFmt(C.x/10,1)+' Y '+ppFmt(C.y/10,1)+(Math.abs(C.ang)>0.05?' · '+ppFmt(C.ang,1)+'°':'')+' · acuan '+ppAncNm(C.anc)+' · dari '+C.pat+(C.grp?' ('+C.grp+')':'')):'Salin dulu dari gambar yang sudah pas, lalu pilih gambar di pola lain dan tekan Terapkan.'}
+{ppBuild();const _d=peDraw;peDraw=function(){_d.apply(this,arguments);try{ppUpdate()}catch(e){console.warn('peprop',e)}};
+  addEventListener('resize',()=>{try{ppUpdate()}catch(e){}})}
+{const t=$('#pemt');if(t)t.addEventListener('click',()=>requestAnimationFrame(()=>{try{ppUpdate()}catch(e){}}))}
+/* Undo/Redo: gambar yang sedang diatur tetap terpilih (panel tidak hilang) */
+{const keep=()=>{const G=PE.gsel;return G?{i:PE.gfx.indexOf(G),key:G.key,pi:G.pi}:null},back=k=>{if(!k||PE.gsel)return;const H=PE.gfx[k.i];if(H&&H.key===k.key&&H.pi===k.pi&&PE.pats[H.pi]&&!PE.pats[H.pi].del){PE.gsel=H;peDraw()}};
+  const _u=peUndo;peUndo=function(){const k=keep();const r=_u.apply(this,arguments);back(k);return r};
+  const _r=peRedo;peRedo=function(){const k=keep();const r=_r.apply(this,arguments);back(k);return r};
+  const u=$('#peundo'),rd=$('#peredo');if(u)u.onclick=()=>peUndo();if(rd)rd.onclick=()=>peRedo()}
 /* ================= r143: TAB FILE — bagian editor yang berjalan di dalam satu tab (bingkai tab ada di awal file) ================= */
 addEventListener('storage',e=>{if(e.key==='skinsuitLib'){try{LIB=JSON.parse(e.newValue||'[]')}catch(_){LIB=[]}try{libRender()}catch(_){}}});
 if(window.__TABMODE){(function(){
