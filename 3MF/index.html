@@ -349,7 +349,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = s => document.querySelector(s);
 const FONTS = window.FONTS;
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0';
 const APK = window.Editor3MF || null, IS_APK = !!(APK && APK.pickSave);
 let APK_VER = ''; try { APK_VER = IS_APK ? APK.version() : ''; } catch (e) {}
 document.getElementById('ver').textContent = `3MF Editor HP · versi ${APP_VERSION}${IS_APK ? ' · APK ' + APK_VER : ''}`;
@@ -782,6 +782,7 @@ function rebuild() {
       m.matrixAutoUpdate = false; m.matrix.copy(tM(p)); m.userData = { oid: o.id, pid: p.id, solid: p.subtype === 'normal_part', cut: !!cg };
       if (p.subtype !== 'normal_part') m.renderOrder = 2;
       g.add(m);
+      if (!cg && p.subtype === 'normal_part' && paintHas(p.data)) g.add(paintMesh(o.id, p, isSelMesh(o.id, p.id)));
     }
     root.add(g);
   }
@@ -876,9 +877,14 @@ function parseMesh(body) {
   const vre = /<vertex\b([^>]*?)\/?>/g, fv = /x="([^"]+)"\s+y="([^"]+)"\s+z="([^"]+)"/;
   while ((m = vre.exec(vs))) { const f = fv.exec(m[1]); if (f) pos.push(+f[1], +f[2], +f[3]); else { const a = attrs(m[1]); pos.push(+a.x, +a.y, +a.z); } }
   const tre = /<triangle\b([^>]*?)\/?>/g, ft = /v1="(\d+)"\s+v2="(\d+)"\s+v3="(\d+)"/;
-  while ((m = tre.exec(ts))) { const f = ft.exec(m[1]); if (f) idx.push(+f[1], +f[2], +f[3]); else { const a = attrs(m[1]); idx.push(+a.v1, +a.v2, +a.v3); } }
-  const nv = pos.length / 3; if (idx.some(v => !(v < nv))) { const ok = []; for (let i = 0; i < idx.length; i += 3) if (idx[i] < nv && idx[i+1] < nv && idx[i+2] < nv) ok.push(idx[i], idx[i+1], idx[i+2]); idx.length = 0; for (let i = 0; i < ok.length; i++) idx.push(ok[i]); }
-  return { pos: new Float32Array(pos), idx: new Uint32Array(idx) };
+  const paint = []; let anyPaint = false; // cat warna per permukaan (Bambu: paint_color, Prusa: slic3rpe:mmu_segmentation)
+  while ((m = tre.exec(ts))) { const f = ft.exec(m[1]); if (f) idx.push(+f[1], +f[2], +f[3]); else { const a = attrs(m[1]); idx.push(+a.v1, +a.v2, +a.v3); }
+    let pc = ''; const ta = m[1]; let pi = ta.indexOf('paint_color="'), pl = 13; if (pi < 0) { pi = ta.indexOf('mmu_segmentation="'); pl = 18; }
+    if (pi >= 0) { pc = ta.slice(pi + pl, ta.indexOf('"', pi + pl)).trim(); if (pc) anyPaint = true; } paint.push(pc); }
+  const nv = pos.length / 3; if (idx.some(v => !(v < nv))) { const ok = [], okp = []; for (let i = 0; i < idx.length; i += 3) if (idx[i] < nv && idx[i+1] < nv && idx[i+2] < nv) { ok.push(idx[i], idx[i+1], idx[i+2]); okp.push(paint[i / 3]); } idx.length = 0; for (let i = 0; i < ok.length; i++) idx.push(ok[i]); paint.length = 0; paint.push(...okp); }
+  const out = { pos: new Float32Array(pos), idx: new Uint32Array(idx) };
+  if (anyPaint) { out.paint = paint; out.paintIdx = out.idx; }
+  return out;
 }
 function parseModel(txt) {
   const r = { objects: {}, items: [], meta: {}, base: {} };
@@ -1567,7 +1573,8 @@ async function build3MF(objs = state.objects, opt = {}) {
       const a = p.data.pos, ix = p.data.idx; const vs = new Array(a.length / 3), ts = new Array(ix.length / 3);
       for (let j = 0, v = 0; j < a.length; j += 3, v++) { const x = a[j], y = a[j + 1], z = a[j + 2];
         vs[v] = `<vertex x="${+(e[0]*x+e[4]*y+e[8]*z+e[12]-C.x).toFixed(5)}" y="${+(e[1]*x+e[5]*y+e[9]*z+e[13]-C.y).toFixed(5)}" z="${+(e[2]*x+e[6]*y+e[10]*z+e[14]-C.z).toFixed(5)}"/>`; }
-      for (let j = 0, t = 0; j < ix.length; j += 3, t++) ts[t] = flip ? `<triangle v1="${ix[j]}" v2="${ix[j+2]}" v3="${ix[j+1]}"/>` : `<triangle v1="${ix[j]}" v2="${ix[j+1]}" v3="${ix[j+2]}"/>`;
+      const pt = !flip && p.data.paint && p.data.paintIdx === ix && p.data.paint.length === ix.length / 3 ? p.data.paint : null; // cat ikut disimpan selama segitiganya tidak berubah
+      for (let j = 0, t = 0; j < ix.length; j += 3, t++) ts[t] = flip ? `<triangle v1="${ix[j]}" v2="${ix[j+2]}" v3="${ix[j+1]}"/>` : `<triangle v1="${ix[j]}" v2="${ix[j+1]}" v3="${ix[j+2]}"${pt && pt[t] ? ` paint_color="${pt[t]}"` : ''}/>`;
       subs.push(`<object id="${sid}" p:UUID="${uuid()}" type="${p.subtype === 'normal_part' ? 'model' : 'other'}"><mesh><vertices>${vs.join('')}</vertices><triangles>${ts.join('')}</triangles></mesh></object>`);
       comps.push(`<component p:path="/${path}" objectid="${sid}" p:UUID="${uuid()}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>`);
       cps.push(`    <part id="${sid}" subtype="${p.subtype}">\n      <metadata key="name" value="${xe(p.name)}"/>\n      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="${p.extruder}"/>\n      <mesh_stat face_count="${ix.length / 3}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n    </part>`);
@@ -2077,7 +2084,8 @@ function renderPanel() {
       <div class="sub">Gabung (tetap terpisah per part)</div>${objSel ? `<button class="btn pri" data-a="mergesel" style="width:100%">Gabungkan ${ts.length} objek terpilih jadi 1</button>` : `<button class="btn" data-a="merge" style="width:100%">Gabungkan objek lain ke "${esc(ts[0].obj.name)}"</button>`}
       <div class="sub"><span>Pecah</span></div>
       <div class="grid2" style="margin-bottom:8px"><button class="btn" data-a="s2o">Pecah ke objek</button><button class="btn" data-a="s2p">Pecah ke part</button></div>
-      <p class="hint" style="margin-top:0"><b>Pecah ke objek</b>: tiap bagian terpisah jadi objek sendiri. <b>Pecah ke part</b>: tetap 1 objek, tiap bagian terpisah (misal per huruf) jadi part supaya bisa diberi warna berbeda.</p>`;
+      <p class="hint" style="margin-top:0"><b>Pecah ke objek</b>: tiap bagian terpisah jadi objek sendiri. <b>Pecah ke part</b>: tetap 1 objek, tiap bagian terpisah (misal per huruf) jadi part supaya bisa diberi warna berbeda.</p>
+      ${csPanel(ts)}`;
     }
   } else if (tool === 'color') {
     const ex = ts.length ? (ts[0].part ? ts[0].part.extruder : (solidParts(ts[0].obj)[0] || ts[0].obj.parts[0]).extruder) : 0;
@@ -2100,7 +2108,7 @@ function renderPanel() {
       <div class="seg" style="margin-bottom:6px">${[['auto', 'Otomatis'], ['pc', 'PC'], ['hp', 'HP / APK']].map(([v, l]) => `<button data-layout="${v}" class="${layPref() === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <p class="hint" style="margin-top:2px">Otomatis: komputer dengan mouse memakai tata letak PC; HP dan APK memakai tata letak HP, potret atau landscape mengikuti posisi HP. Sekarang: <b>${LNAME[LAY] || ''}</b>.${LAY === 'pc' ? ' Tekan <b>?</b> untuk daftar shortcut.' : ''}</p>
       <p class="hint">Pindah tempat sejak v1.10: <b>Duplikat</b> dan <b>Hapus</b> ada di kanan atas panel tiap alat saat ada pilihan. <b>Kubus, Silinder, Bola, Lubang</b> ada di Buat → Bentuk. <b>Atur otomatis</b> dan <b>Atur per warna</b> ada di Ubah → Pindah → Susun.</p>
-      <p class="hint">Teks dari Bambu Studio dan teks buatan editor ini tersimpan sebagai bentuk 3D (di Bambu tidak bisa diketik ulang; edit teksnya di sini selama belum ditutup). Cat warna per-permukaan (paint) tidak dibawa.</p>`;
+      <p class="hint">Teks dari Bambu Studio dan teks buatan editor ini tersimpan sebagai bentuk 3D (di Bambu tidak bisa diketik ulang; edit teksnya di sini selama belum ditutup). Cat warna per-permukaan (paint) dari Bambu Studio ikut tampil dan tersimpan selama bentuknya tidak diubah. Untuk mencetak tiap warna terpisah: <b>Operasi → Boolean &amp; pecah → Pecah per warna</b>.</p>`;
   }
   if (tool === 'vector') h = vectorPanel(ts); else if (tool === 'shape') h = shapePanel(ts); else if (tool === 'join') h = joinPanel(ts); else if (tool === 'print') h = printPanel(ts); else if (tool === 'kc') h = kcPanel();
   if (LAY === 'pc') {
@@ -2118,6 +2126,7 @@ function renderPanel() {
   if (vec) { bindVectorPanel(); requestAnimationFrame(drawSketch); }
   if (tool === 'join') bindJoinPanel(); else jnG.clear();
   if (tool === 'print') bindPrintPanel();
+  if (tool === 'split') bindCsPanel();
   if (tool === 'kc') bindKcPanel();
 }
 function bindPanel(P) {
@@ -2179,6 +2188,7 @@ $('#panel').addEventListener('click', e => {
     case 'sq': { if (!ts.length) break; push(); const T = ts[0].part || ts[0].obj; scaleUniform((+b.dataset.v / 100) / Math.abs(T.scl.x || 1)); refresh(false); break; }
     case 'mir': mirror(+b.dataset.ax); break;
     case 's2o': splitToObjects(); break;
+    case 'csgo': colorSplit(); break;
     case 's2p': splitToParts(); break;
     case 'mergesel': mergeInto(ts[0].obj, ts.slice(1).map(t => t.obj)); break;
     case 'merge': {
@@ -2913,6 +2923,449 @@ $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-a
   if (b.dataset.a === 'jndraw') { jnDraw = !jnDraw; if (jnDraw) toast('Tarik garis melintasi objek di bagian yang mau dipotong'); renderPanel(); }
   if (b.dataset.a === 'jnoff') { JN.off += +b.dataset.v; renderPanel(); } });
 
+// ================= PECAH PER WARNA (cat permukaan Bambu + warna per part) =================
+// Cat Bambu/Prusa (paint_color / slic3rpe:mmu_segmentation): tiap segitiga punya string hex = pohon pembagian segitiga
+// (TriangleSelector). Dibaca dari karakter terakhir, 1 karakter = 1 nibble. state 0 = warna part, state n = filamen n.
+function paintNibbles(s) {
+  const out = []; for (let i = s.length - 1; i >= 0; i--) { const ch = s.charCodeAt(i);
+    const v = ch >= 48 && ch <= 57 ? ch - 48 : ch >= 65 && ch <= 70 ? ch - 55 : ch >= 97 && ch <= 102 ? ch - 87 : -1; if (v < 0) return null; out.push(v); }
+  return out;
+}
+// emit(a, b, c, state) dengan a,b,c = [x,y,z]
+function paintDecode(str, A, B, C, emit) {
+  const nb = paintNibbles(str); if (!nb || !nb.length) { emit(A, B, C, 0); return; }
+  let k = 0; const next = () => k < nb.length ? nb[k++] : -1;
+  const mid = (P, Q) => [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2, (P[2] + Q[2]) / 2];
+  const rec = (v0, v1, v2, dep) => {
+    const code = next(); if (code < 0 || dep > 24) { emit(v0, v1, v2, 0); return; }
+    const ns = code & 3;
+    if (!ns) { let st; if ((code & 12) === 12) { let n = next(), num = 0; while (n === 15) { num++; n = next(); } st = n < 0 ? 0 : n + 15 * num + 3; } else st = code >> 2;
+      emit(v0, v1, v2, st); return; }
+    const ss = code >> 2; if (ns === 3 ? ss !== 0 : ss > 2) { emit(v0, v1, v2, 0); return; }
+    const V = [v0, v1, v2], a = V[ss], b = V[(ss + 1) % 3], c = V[(ss + 2) % 3]; let ch;
+    if (ns === 1) { const m = mid(c, b); ch = [[a, b, m], [m, c, a]]; }
+    else if (ns === 2) { const mab = mid(b, a), mac = mid(a, c); ch = [[a, mab, mac], [mab, b, mac], [b, c, mac]]; }
+    else { const mab = mid(b, a), mbc = mid(c, b), mca = mid(a, c); ch = [[a, mab, mca], [mab, b, mbc], [mbc, c, mca], [mab, mbc, mca]]; }
+    for (let i = ch.length - 1; i >= 0; i--) rec(ch[i][0], ch[i][1], ch[i][2], dep + 1);
+  };
+  rec(A, B, C, 0);
+}
+const paintHas = d => !!(d && d.paint && d.paint.length && d.paint.some(s => s && s !== '0'));
+// segitiga (sudah dibagi sesuai cat) + nomor filamen tiap segitiga. M = THREE.Matrix4 (opsional), def = filamen part.
+// onlyPaint: hanya segitiga yang dicat (state != 0), untuk tampilan.
+function paintSoup(d, M, def, onlyPaint) {
+  const P = [], Cc = []; const a = d.pos, ix = d.idx, pt = d.paint || [];
+  const e = M ? M.elements : null;
+  const tv = i => { const x = a[3*i], y = a[3*i+1], z = a[3*i+2]; return e ? [e[0]*x+e[4]*y+e[8]*z+e[12], e[1]*x+e[5]*y+e[9]*z+e[13], e[2]*x+e[6]*y+e[10]*z+e[14]] : [x, y, z]; };
+  const flip = M ? M.determinant() < 0 : false;
+  const emit = (A, B, C, st) => { if (onlyPaint && !st) return; const col = st || def; if (flip) P.push(A[0], A[1], A[2], C[0], C[1], C[2], B[0], B[1], B[2]); else P.push(A[0], A[1], A[2], B[0], B[1], B[2], C[0], C[1], C[2]); Cc.push(col); };
+  for (let t = 0, n = ix.length / 3; t < n; t++) {
+    const s = pt[t]; if (onlyPaint && (!s || s === '0')) continue;
+    const A = tv(ix[3*t]), B = tv(ix[3*t+1]), C = tv(ix[3*t+2]);
+    if (!s) emit(A, B, C, 0); else paintDecode(s, A, B, C, emit);
+  }
+  return { p: new Float32Array(P), c: Uint16Array.from(Cc) };
+}
+
+// Pisah satu solid (Manifold) jadi potongan per warna dari cat permukaannya.
+// Tiap titik di dalam benda ikut warna permukaan terdekat, sampai sedalam `depth` mm; lebih dalam ikut warna dasar
+// (warna dengan luas permukaan terbesar). Batas antar warna dibentuk dengan marching tetrahedra pada grid jarak.
+// Hasil: { pieces: Map(filamen -> Manifold) }. Potongan saling menempel persis (dihitung dari grid yang sama).
+const CS_MAXCELLS = 3e6;
+async function fieldSplit(W, solid, soup, depth, prog, T) {
+  const nT = soup.c.length; const P = soup.p, CL = soup.c;
+  const area = new Map();
+  for (let t = 0; t < nT; t++) { const o = 9 * t; const ux = P[o+3]-P[o], uy = P[o+4]-P[o+1], uz = P[o+5]-P[o+2], vx = P[o+6]-P[o], vy = P[o+7]-P[o+1], vz = P[o+8]-P[o+2];
+    const cx = uy*vz-uz*vy, cy = uz*vx-ux*vz, cz = ux*vy-uy*vx; area.set(CL[t], (area.get(CL[t]) || 0) + Math.sqrt(cx*cx+cy*cy+cz*cz) / 2); }
+  const cols = [...area.keys()]; if (cols.length < 2) return { pieces: new Map([[cols[0], solid]]), base: cols[0], h: 0 };
+  const base = cols.reduce((a, b) => area.get(a) >= area.get(b) ? a : b);
+  const bb = solid.boundingBox(); const mn = bb.min, mx = bb.max;
+  const sx = mx[0] - mn[0], sy = mx[1] - mn[1], sz = mx[2] - mn[2];
+  let h = Math.max(0.25, Math.cbrt((sx + 1) * (sy + 1) * (sz + 1) / CS_MAXCELLS));
+  const pad = 2, ox = mn[0] - pad * h, oy = mn[1] - pad * h, oz = mn[2] - pad * h;
+  const nx = Math.ceil(sx / h) + 2 * pad + 1, ny = Math.ceil(sy / h) + 2 * pad + 1, nz = Math.ceil(sz / h) + 2 * pad + 1;
+  const NX = nx, NXY = nx * ny, N = NXY * nz;
+  const Bd = depth + 2 * h, B2 = Bd * Bd;
+  const d1 = new Float32Array(N).fill(Bd), d2 = new Float32Array(N).fill(Bd), lab = new Uint8Array(N).fill(255);
+  const lmap = new Map(); cols.forEach((c, i) => lmap.set(c, i)); // label 0..n-1
+  // ---- jarak ke permukaan tiap warna: pita tipis dihitung persis, lalu diteruskan ke dalam dengan
+  // transformasi jarak Euclid (Felzenszwalb) yang membawa "segitiga terdekat", lalu jarak dihitung ulang persis.
+  const seedT = new Int32Array(N), Dq = new Float32Array(N), feat = new Int32Array(N);
+  const nb = 1.5 * h, NB2 = nb * nb;
+  const triD2 = (t, px, py, pz) => { // jarak^2 titik-segitiga (Ericson)
+    const o = 9 * t, ax = P[o], ay = P[o+1], az = P[o+2], bx = P[o+3], by = P[o+4], bz = P[o+5], cx = P[o+6], cy = P[o+7], cz = P[o+8];
+    const abx = bx-ax, aby = by-ay, abz = bz-az, acx = cx-ax, acy = cy-ay, acz = cz-az, apx = px-ax, apy = py-ay, apz = pz-az;
+    const e1 = abx*apx+aby*apy+abz*apz, e2 = acx*apx+acy*apy+acz*apz; if (e1 <= 0 && e2 <= 0) return apx*apx+apy*apy+apz*apz;
+    const bpx = px-bx, bpy = py-by, bpz = pz-bz; const e3 = abx*bpx+aby*bpy+abz*bpz, e4 = acx*bpx+acy*bpy+acz*bpz; if (e3 >= 0 && e4 <= e3) return bpx*bpx+bpy*bpy+bpz*bpz;
+    const vc = e1*e4 - e3*e2; if (vc <= 0 && e1 >= 0 && e3 <= 0) { const v = e1 / (e1 - e3); const qx = apx - v*abx, qy = apy - v*aby, qz = apz - v*abz; return qx*qx+qy*qy+qz*qz; }
+    const cpx = px-cx, cpy = py-cy, cpz = pz-cz; const e5 = abx*cpx+aby*cpy+abz*cpz, e6 = acx*cpx+acy*cpy+acz*cpz; if (e6 >= 0 && e5 <= e6) return cpx*cpx+cpy*cpy+cpz*cpz;
+    const vb = e5*e2 - e1*e6; if (vb <= 0 && e2 >= 0 && e6 <= 0) { const w = e2 / (e2 - e6); const qx = apx - w*acx, qy = apy - w*acy, qz = apz - w*acz; return qx*qx+qy*qy+qz*qz; }
+    const va = e3*e6 - e5*e4; if (va <= 0 && (e4 - e3) >= 0 && (e5 - e6) >= 0) { const w = (e4 - e3) / ((e4 - e3) + (e5 - e6)); const qx = px - (bx + w*(cx-bx)), qy = py - (by + w*(cy-by)), qz = pz - (bz + w*(cz-bz)); return qx*qx+qy*qy+qz*qz; }
+    const nx = aby*acz-abz*acy, ny = abz*acx-abx*acz, nz = abx*acy-aby*acx, nn = nx*nx+ny*ny+nz*nz; if (nn < 1e-30) return apx*apx+apy*apy+apz*apz;
+    const dd = (apx*nx+apy*ny+apz*nz); return dd*dd / nn; };
+  const M = Math.max(nx, ny, nz) + 2, lf = new Float64Array(M), ld = new Float64Array(M), lz = new Float64Array(M + 1), lv = new Int32Array(M), la = new Int32Array(M), lfe = new Int32Array(M);
+  const edt1 = n => { let k = 0; lv[0] = 0; lz[0] = -Infinity; lz[1] = Infinity;
+    for (let q = 1; q < n; q++) { let s = ((lf[q] + q*q) - (lf[lv[k]] + lv[k]*lv[k])) / (2*q - 2*lv[k]);
+      while (s <= lz[k]) { k--; s = ((lf[q] + q*q) - (lf[lv[k]] + lv[k]*lv[k])) / (2*q - 2*lv[k]); }
+      k++; lv[k] = q; lz[k] = s; lz[k+1] = Infinity; }
+    k = 0; for (let q = 0; q < n; q++) { while (lz[k+1] < q) k++; const dq = q - lv[k]; ld[q] = dq*dq + lf[lv[k]]; la[q] = lv[k]; } };
+  const BIG = 1e20, lim = (Bd / h + 1.8) ** 2;
+  let tick = performance.now();
+  const byCol = cols.map(() => []); for (let t = 0; t < nT; t++) byCol[lmap.get(CL[t])].push(t);
+  for (let L = 0; L < cols.length; L++) {
+    seedT.fill(-1); Dq.fill(BIG);
+    let bi0 = nx, bi1 = -1, bj0 = ny, bj1 = -1, bk0 = nz, bk1 = -1;
+    for (const t of byCol[L]) {
+      if (performance.now() - tick > 60) { tick = performance.now(); if (prog) await prog(0.6 * (L + 0.3 * t / nT) / cols.length); }
+      const o = 9 * t;
+      const i0 = Math.max(0, Math.ceil((Math.min(P[o], P[o+3], P[o+6]) - nb - ox) / h)), i1 = Math.min(nx - 1, Math.floor((Math.max(P[o], P[o+3], P[o+6]) + nb - ox) / h));
+      const j0 = Math.max(0, Math.ceil((Math.min(P[o+1], P[o+4], P[o+7]) - nb - oy) / h)), j1 = Math.min(ny - 1, Math.floor((Math.max(P[o+1], P[o+4], P[o+7]) + nb - oy) / h));
+      const k0 = Math.max(0, Math.ceil((Math.min(P[o+2], P[o+5], P[o+8]) - nb - oz) / h)), k1 = Math.min(nz - 1, Math.floor((Math.max(P[o+2], P[o+5], P[o+8]) + nb - oz) / h));
+      if (i0 < bi0) bi0 = i0; if (i1 > bi1) bi1 = i1; if (j0 < bj0) bj0 = j0; if (j1 > bj1) bj1 = j1; if (k0 < bk0) bk0 = k0; if (k1 > bk1) bk1 = k1;
+      for (let k = k0; k <= k1; k++) { const pz = oz + k*h; for (let j = j0; j <= j1; j++) { const py = oy + j*h; let idx = i0 + NX*j + NXY*k;
+        for (let i = i0; i <= i1; i++, idx++) { const q = triD2(t, ox + i*h, py, pz); if (q < NB2) { const qq = q / (h*h); if (qq < Dq[idx]) { Dq[idx] = qq; seedT[idx] = t; } } } } }
+    }
+    if (bi1 < 0) continue;
+    const g = Math.ceil(Bd / h) + 2;
+    bi0 = Math.max(0, bi0 - g); bi1 = Math.min(nx - 1, bi1 + g); bj0 = Math.max(0, bj0 - g); bj1 = Math.min(ny - 1, bj1 + g); bk0 = Math.max(0, bk0 - g); bk1 = Math.min(nz - 1, bk1 + g);
+    for (let idx = 0; idx < N; idx++) feat[idx] = idx;
+    const ni = bi1 - bi0 + 1, nj = bj1 - bj0 + 1, nk = bk1 - bk0 + 1;
+    for (let k = bk0; k <= bk1; k++) for (let j = bj0; j <= bj1; j++) { const b0 = bi0 + NX*j + NXY*k;
+      for (let q = 0; q < ni; q++) lf[q] = Dq[b0 + q]; edt1(ni); for (let q = 0; q < ni; q++) { Dq[b0 + q] = ld[q]; feat[b0 + q] = b0 + la[q]; } }
+    if (prog) await prog(0.6 * (L + 0.5) / cols.length);
+    for (let k = bk0; k <= bk1; k++) for (let i = bi0; i <= bi1; i++) { const b0 = i + NX*bj0 + NXY*k;
+      for (let q = 0; q < nj; q++) { lf[q] = Dq[b0 + q*NX]; lfe[q] = feat[b0 + q*NX]; } edt1(nj); for (let q = 0; q < nj; q++) { Dq[b0 + q*NX] = ld[q]; feat[b0 + q*NX] = lfe[la[q]]; } }
+    for (let j = bj0; j <= bj1; j++) for (let i = bi0; i <= bi1; i++) { const b0 = i + NX*j + NXY*bk0;
+      for (let q = 0; q < nk; q++) { lf[q] = Dq[b0 + q*NXY]; lfe[q] = feat[b0 + q*NXY]; } edt1(nk); for (let q = 0; q < nk; q++) { Dq[b0 + q*NXY] = ld[q]; feat[b0 + q*NXY] = lfe[la[q]]; } }
+    if (prog) await prog(0.6 * (L + 0.75) / cols.length);
+    for (let k = bk0; k <= bk1; k++) { const pz = oz + k*h; for (let j = bj0; j <= bj1; j++) { const py = oy + j*h; let idx = bi0 + NX*j + NXY*k;
+      for (let i = bi0; i <= bi1; i++, idx++) { if (Dq[idx] > lim) continue; const t = seedT[feat[idx]]; if (t < 0) continue;
+        const q = triD2(t, ox + i*h, py, pz); if (q >= B2) continue; const dist = Math.sqrt(q);
+        if (dist < d1[idx]) { if (lab[idx] !== L) { if (lab[idx] !== 255) d2[idx] = d1[idx]; lab[idx] = L; } d1[idx] = dist; }
+        else if (lab[idx] !== L && dist < d2[idx]) d2[idx] = dist; } } }
+  }
+  // ---- fungsi bidang per warna: positif = milik warna c
+  const EPS = 1e-6;
+  const phi = (c, idx, i, j, k) => {
+    if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) return -h;
+    const L = lab[idx]; let v;
+    if (L === 255) return -h;
+    if (L === c) v = Math.min(d2[idx] - d1[idx], depth - d1[idx]); else v = d1[idx] - d2[idx];
+    return v > 0 ? (v < EPS ? EPS : v) : (v > -EPS ? -EPS : v);
+  };
+  // kotak grid per label
+  const nl = cols.length, bx0 = new Int32Array(nl).fill(1 << 30), bx1 = new Int32Array(nl).fill(-1), by0 = new Int32Array(nl).fill(1 << 30), by1 = new Int32Array(nl).fill(-1), bz0 = new Int32Array(nl).fill(1 << 30), bz1 = new Int32Array(nl).fill(-1);
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) { let idx = NX*j + NXY*k; for (let i = 0; i < nx; i++, idx++) { const L = lab[idx]; if (L === 255) continue;
+    if (phi(L, idx, i, j, k) <= 0) continue;
+    if (i < bx0[L]) bx0[L] = i; if (i > bx1[L]) bx1[L] = i; if (j < by0[L]) by0[L] = j; if (j > by1[L]) by1[L] = j; if (k < bz0[L]) bz0[L] = k; if (k > bz1[L]) bz1[L] = k; } }
+  if (prog) await prog(0.62);
+  // ---- marching tetrahedra (6 tetra Kuhn per sel, konsisten antar sel)
+  const TETS = [[0, 1, 3, 7], [0, 1, 5, 7], [0, 2, 3, 7], [0, 2, 6, 7], [0, 4, 5, 7], [0, 4, 6, 7]];
+  const out = new Map();
+  const Lbase = lmap.get(base);
+  const others = cols.filter(c => c !== base);
+  const S = [];
+  for (let ci = 0; ci < others.length; ci++) {
+    const c = others[ci], L = lmap.get(c); if (bx1[L] < 0) continue;
+    const vp = [], tv = [], vmap = new Map();
+    const ia = Math.max(0, bx0[L] - 1), ib = Math.min(nx - 2, bx1[L]), ja = Math.max(0, by0[L] - 1), jb = Math.min(ny - 2, by1[L]), ka = Math.max(0, bz0[L] - 1), kb = Math.min(nz - 2, bz1[L]);
+    const f = new Float64Array(8), pid = new Float64Array(8), cx = new Float64Array(8), cy = new Float64Array(8), cz = new Float64Array(8);
+    const vert = (s, t) => { const a = pid[s] < pid[t] ? s : t, b = a === s ? t : s; const key = pid[a] * 8 + ((a ^ b) & 7);
+      let id = vmap.get(key); if (id !== undefined) return id;
+      const u = f[a] / (f[a] - f[b]); id = vp.length / 3; vp.push(cx[a] + u * (cx[b] - cx[a]), cy[a] + u * (cy[b] - cy[a]), cz[a] + u * (cz[b] - cz[a])); vmap.set(key, id); return id; };
+    const tri = (A, Bv, C, pin, pout) => { // urutkan supaya normal mengarah dari dalam (pin) ke luar (pout)
+      const p = vp; const ux = p[3*Bv]-p[3*A], uy = p[3*Bv+1]-p[3*A+1], uz = p[3*Bv+2]-p[3*A+2], wx = p[3*C]-p[3*A], wy = p[3*C+1]-p[3*A+1], wz = p[3*C+2]-p[3*A+2];
+      const qx = uy*wz-uz*wy, qy = uz*wx-ux*wz, qz = ux*wy-uy*wx;
+      if (qx*(pout[0]-pin[0]) + qy*(pout[1]-pin[1]) + qz*(pout[2]-pin[2]) >= 0) tv.push(A, Bv, C); else tv.push(A, C, Bv); };
+    for (let k = ka; k <= kb; k++) {
+      if (prog && performance.now() - tick > 60) { tick = performance.now(); await prog(0.62 + 0.3 * (ci + (k - ka) / (kb - ka + 1)) / others.length); }
+      for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) {
+        let np = 0;
+        for (let b = 0; b < 8; b++) { const ii = i + (b & 1), jj = j + ((b >> 1) & 1), kk = k + ((b >> 2) & 1); const idx = ii + NX*jj + NXY*kk; pid[b] = idx;
+          f[b] = phi(L, idx, ii, jj, kk); if (f[b] > 0) np++; cx[b] = ox + ii*h; cy[b] = oy + jj*h; cz[b] = oz + kk*h; }
+        if (np === 0 || np === 8) continue;
+        for (const tt of TETS) {
+          const pos = [], neg = []; for (const b of tt) (f[b] > 0 ? pos : neg).push(b);
+          if (!pos.length || !neg.length) continue;
+          const cen = arr => { let x = 0, y = 0, z = 0; for (const b of arr) { x += cx[b]; y += cy[b]; z += cz[b]; } return [x / arr.length, y / arr.length, z / arr.length]; };
+          const pin = cen(pos), pout = cen(neg);
+          if (pos.length === 1) { const a = pos[0]; tri(vert(a, neg[0]), vert(a, neg[1]), vert(a, neg[2]), pin, pout); }
+          else if (pos.length === 3) { const a = neg[0]; tri(vert(pos[0], a), vert(pos[1], a), vert(pos[2], a), pin, pout); }
+          else { const q0 = vert(pos[0], neg[0]), q1 = vert(pos[0], neg[1]), q2 = vert(pos[1], neg[1]), q3 = vert(pos[1], neg[0]);
+            tri(q0, q1, q2, pin, pout); tri(q0, q2, q3, pin, pout); }
+        }
+      }
+    }
+    if (!tv.length) continue;
+    const mesh = new W.Mesh({ numProp: 3, vertProperties: new Float32Array(vp), triVerts: new Uint32Array(tv) }); mesh.merge();
+    let man; try { man = T(new W.Manifold(mesh)); } catch (e) { console.warn('level set tidak manifold', e); continue; }
+    if (man.volume() < 0) continue;
+    man = T(man.simplify(h * 0.15)); // kurangi segitiga; batas bersama tetap sama untuk potongan warna & dasar
+    S.push(man); const piece = T(solid.intersect(man)); if (piece.volume() > 1e-3) out.set(c, piece);
+  }
+  if (prog) await prog(0.95);
+  const cut = S.length > 1 ? T(W.Manifold.union(S)) : S[0];
+  const rest = cut ? T(solid.subtract(cut)) : solid; if (rest.volume() > 1e-3) out.set(base, rest);
+  return { pieces: out, base, h };
+}
+
+// ---- tampilan cat (overlay di atas part, tidak ikut dipilih/diklik)
+const paintGeoCache = new WeakMap();
+function paintGeo(d) {
+  const key = state.filaments.join(',');
+  let e = paintGeoCache.get(d); if (e && e.key === key) return e.g;
+  if (e) e.g.dispose();
+  const s = paintSoup(d, null, 0, true); const n = s.c.length;
+  const col = new Float32Array(n * 9); const c3 = new THREE.Color();
+  for (let t = 0; t < n; t++) { c3.set(state.filaments[s.c[t] - 1] || '#888888'); for (let v = 0; v < 3; v++) { col[9*t+3*v] = c3.r; col[9*t+3*v+1] = c3.g; col[9*t+3*v+2] = c3.b; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+  paintGeoCache.set(d, { key, g }); return g;
+}
+function paintMesh(oid, p, hi) {
+  const m = new THREE.Mesh(paintGeo(p.data), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .05, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, emissive: hi ? 0x0b5a2a : 0x000000, emissiveIntensity: hi ? .5 : 0 }));
+  m.raycast = () => {}; m.matrixAutoUpdate = false; m.matrix.copy(tM(p)); m.userData = { oid, pid: p.id, solid: false, paint: true }; return m;
+}
+// daftar filamen yang dipakai cat sebuah mesh
+const paintColCache = new WeakMap();
+// (0 = bagian yang tidak dicat, ikut warna part)
+function paintCols(d) {
+  let s = paintColCache.get(d); if (s) return s; s = new Set();
+  const A = [0, 0, 0]; const seen = new Set();
+  for (const str of d.paint || []) { if (!str) { s.add(0); continue; } if (seen.has(str)) continue; seen.add(str); paintDecode(str, A, A, A, (a, b, c, st) => s.add(st)); }
+  paintColCache.set(d, s); return s;
+}
+function objColors(o) {
+  const s = new Set();
+  for (const p of o.parts) { if (p.subtype !== 'normal_part') continue;     if (paintHas(p.data)) for (const c of paintCols(p.data)) s.add(c || p.extruder || 1);
+    else s.add(p.extruder || 1); }
+  return s;
+}
+
+// ---- pecah per warna
+const CS = { depth: 2, peg: true, n: 2, d: 2, len: 1, tol: 0.15, apart: true };
+async function csObject(w, o, prog, T, rep) {
+  const parts = o.parts.filter(p => p.subtype === 'normal_part');
+  const negs = o.parts.filter(p => p.subtype === 'negative_part').map(p => T(mkMan(w, o, p)));
+  const cutter = negs.length ? (negs.length > 1 ? T(w.Manifold.union(negs)) : negs[0]) : null;
+  const OM = tM(o); const items = [];
+  for (let pi = 0; pi < parts.length; pi++) {
+    const p = parts[pi]; let m = T(mkMan(w, o, p)); if (cutter) m = T(m.subtract(cutter)); if (m.isEmpty()) continue;
+    if (paintHas(p.data)) {
+      const soup = paintSoup(p.data, OM.clone().multiply(tM(p)), p.extruder || 1, false);
+      const r = await fieldSplit(w, m, soup, CS.depth, f => prog((pi + f * 0.85) / parts.length), T);
+      if (r) { rep.h = Math.max(rep.h || 0, r.h); for (const [c, man] of r.pieces) items.push({ col: c, man, pi }); continue; }
+    }
+    items.push({ col: p.extruder || 1, man: m, pi });
+  }
+  // bagian yang tumpang tindih: part yang lebih belakang di daftar menang (seperti Bambu Studio)
+  for (const it of items) {
+    const bb = it.man.boundingBox();
+    const later = items.filter(j => j.pi > it.pi && j.col !== it.col).filter(j => { const b = j.man.boundingBox(); return b.min[0] <= bb.max[0] && b.max[0] >= bb.min[0] && b.min[1] <= bb.max[1] && b.max[1] >= bb.min[1] && b.min[2] <= bb.max[2] && b.max[2] >= bb.min[2]; });
+    if (later.length) it.man = T(it.man.subtract(later.length > 1 ? T(w.Manifold.union(later.map(j => j.man))) : later[0].man));
+  }
+  const byCol = new Map(); for (const it of items) { if (!byCol.has(it.col)) byCol.set(it.col, []); byCol.get(it.col).push(it.man); }
+  const out = [];
+  for (const [col, ms] of byCol) { const u = ms.length > 1 ? T(w.Manifold.union(ms)) : ms[0];
+    for (const isl of u.decompose()) { T(isl); const v = isl.volume(); if (v < 0.05) { rep.dropped++; continue; } out.push({ col, man: isl, vol: v }); } }
+  return out;
+}
+// silinder (pasak / lubang) sepanjang sumbu ax dari titik p: t0..t1, ujung atas sedikit menguncup (tip > 0)
+function cylMan(w, p, ax, r, t0, t1, tip) {
+  const u = new THREE.Vector3(); (Math.abs(ax.x) < 0.9 ? u.set(1, 0, 0) : u.set(0, 1, 0)).cross(ax).normalize(); const v = ax.clone().cross(u);
+  const seg = 24, rings = tip > 0 ? [[t0, r], [t1 - tip, r], [t1, Math.max(r * 0.6, r - tip * 0.7)]] : [[t0, r], [t1, r]];
+  const P = [], I = [];
+  for (const [t, rr] of rings) for (let s = 0; s < seg; s++) { const a = s / seg * Math.PI * 2, c = Math.cos(a) * rr, sn = Math.sin(a) * rr;
+    P.push(p.x + ax.x*t + u.x*c + v.x*sn, p.y + ax.y*t + u.y*c + v.y*sn, p.z + ax.z*t + u.z*c + v.z*sn); }
+  const nr = rings.length, cb = P.length / 3; P.push(p.x + ax.x*t0, p.y + ax.y*t0, p.z + ax.z*t0); const ct = cb + 1; P.push(p.x + ax.x*t1, p.y + ax.y*t1, p.z + ax.z*t1);
+  for (let k = 0; k < nr - 1; k++) for (let s = 0; s < seg; s++) { const a = k*seg + s, b = k*seg + (s + 1) % seg, c = a + seg, d = b + seg; I.push(a, b, d, a, d, c); }
+  for (let s = 0; s < seg; s++) { I.push(cb, (s + 1) % seg, s); const o = (nr - 1) * seg; I.push(ct, o + s, o + (s + 1) % seg); }
+  const mesh = new w.Mesh({ numProp: 3, vertProperties: new Float32Array(P), triVerts: new Uint32Array(I) }); mesh.merge(); return new w.Manifold(mesh);
+}
+function csPrep(pc) {
+  const d = manToData(pc.man); pc.data = d;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(d.idx), 1));
+  g.computeBoundingBox(); g.computeBoundsTree(); pc.geo = g; pc.box = g.boundingBox.clone();
+}
+const CS_RAY = new THREE.Vector3(0.5372, 0.6114, 0.5810).normalize();
+function csInside(pc, q) {
+  if (!pc.box.containsPoint(q)) return false;
+  const hits = pc.geo.boundsTree.raycast(new THREE.Ray(q, CS_RAY), THREE.DoubleSide); if (!hits.length) return false;
+  const ds = hits.map(h => h.distance).sort((a, b) => a - b); let n = 0, last = -1; for (const d of ds) { if (d - last > 1e-5) n++; last = d; } return n % 2 === 1;
+}
+// segitiga A yang menempel ke permukaan B
+function csContact(A, B) {
+  const bA = A.box, bB = B.box, e = 0.2;
+  if (bA.min.x > bB.max.x + e || bA.max.x < bB.min.x - e || bA.min.y > bB.max.y + e || bA.max.y < bB.min.y - e || bA.min.z > bB.max.z + e || bA.max.z < bB.min.z - e) return null;
+  const P = A.data.pos, I = A.data.idx; const gi = B.geo.index.array, gp = B.geo.attributes.position.array;
+  const q = new THREE.Vector3(), tgt = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }; const out = []; let area = 0;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = 3*I[t], b = 3*I[t+1], c = 3*I[t+2];
+    const ux = P[b]-P[a], uy = P[b+1]-P[a+1], uz = P[b+2]-P[a+2], vx = P[c]-P[a], vy = P[c+1]-P[a+1], vz = P[c+2]-P[a+2];
+    let nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx; const l = Math.hypot(nx, ny, nz); if (l < 1e-10) continue; nx /= l; ny /= l; nz /= l;
+    const tx0 = Math.min(P[a], P[b], P[c]), tx1 = Math.max(P[a], P[b], P[c]), ty0 = Math.min(P[a+1], P[b+1], P[c+1]), ty1 = Math.max(P[a+1], P[b+1], P[c+1]), tz0 = Math.min(P[a+2], P[b+2], P[c+2]), tz1 = Math.max(P[a+2], P[b+2], P[c+2]);
+    if (tx0 > bB.max.x + e || tx1 < bB.min.x - e || ty0 > bB.max.y + e || ty1 < bB.min.y - e || tz0 > bB.max.z + e || tz1 < bB.min.z - e) continue;
+    // segitiga besar dicek di beberapa titik (jarak ±0.5 mm), supaya bidang tempel datar dari model low-poly tetap punya titik calon pasak
+    const L = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(P[c]-P[b], P[c+1]-P[b+1], P[c+2]-P[b+2]));
+    const ns = Math.min(80, Math.max(1, Math.ceil(L / 0.5))); const pts = [];
+    if (ns === 1) pts.push([1/3, 1/3]); else for (let i = 0; i < ns; i++) for (let j = 0; i + j < ns; j++) pts.push([(i + 1/3) / ns, (j + 1/3) / ns]);
+    const ar = l / 2 / pts.length;
+    for (const [s1, s2] of pts) {
+      const cx = P[a] + ux*s1 + vx*s2, cy = P[a+1] + uy*s1 + vy*s2, cz = P[a+2] + uz*s1 + vz*s2;
+      q.set(cx + nx*0.04, cy + ny*0.04, cz + nz*0.04); if (!bB.containsPoint(q)) continue;
+      const h = B.geo.boundsTree.closestPointToPoint(q, tgt, 0, 0.09); if (!h) continue;
+      const f = 3*h.faceIndex, i0 = 3*gi[f], i1 = 3*gi[f+1], i2 = 3*gi[f+2];
+      const px = gp[i1]-gp[i0], py = gp[i1+1]-gp[i0+1], pz = gp[i1+2]-gp[i0+2], wx = gp[i2]-gp[i0], wy = gp[i2+1]-gp[i0+1], wz = gp[i2+2]-gp[i0+2];
+      const mx = py*wz-pz*wy, my = pz*wx-px*wz, mz = px*wy-py*wx;
+      if ((q.x - h.point.x)*mx + (q.y - h.point.y)*my + (q.z - h.point.z)*mz >= 0) continue;
+      area += ar; out.push({ c: new THREE.Vector3(cx, cy, cz), n: new THREE.Vector3(nx, ny, nz), a: ar }); }
+  }
+  return out.length ? { tris: out, area } : null;
+}
+// coba letakkan pasak: X dapat tonjolan, Y dapat lubang, sumbu ax dari X ke Y
+function csFits(X, Y, p, ax, dia) {
+  const r = dia / 2, rh = r + CS.tol, hd = CS.len + 0.3;
+  const u = new THREE.Vector3(); (Math.abs(ax.x) < 0.9 ? u.set(1, 0, 0) : u.set(0, 1, 0)).cross(ax).normalize(); const v = ax.clone().cross(u);
+  const pt = (t, rr, k) => { const a = k / 8 * Math.PI * 2; return p.clone().addScaledVector(ax, t).addScaledVector(u, Math.cos(a) * rr).addScaledVector(v, Math.sin(a) * rr); };
+  if (!csInside(Y, pt(hd + 0.4, 0, 0)) || !csInside(X, pt(-1.0, 0, 0))) return false;
+  for (let k = 0; k < 8; k++) if (!csInside(Y, pt(0.25, rh + 0.35, k)) || !csInside(Y, pt(hd, rh + 0.35, k)) || !csInside(X, pt(-0.25, rh + 0.25, k))) return false;
+  return true;
+}
+function csPegs(w, pcs, T, rep) {
+  pcs.forEach(csPrep);
+  const ops = pcs.map(() => ({ add: [], sub: [] }));
+  const order = pcs.map((x, i) => i).sort((a, b) => pcs[a].vol - pcs[b].vol);
+  const rank = new Map(order.map((i, k) => [i, k]));
+  const r = CS.d / 2, rh = r + CS.tol, hd = CS.len + 0.3, minA = Math.PI * (rh + 0.5) ** 2;
+  const dias = [CS.d]; if (CS.d * 0.75 >= 1.2) dias.push(+(CS.d * 0.75).toFixed(2));
+  for (const ia of order) {
+    const A = pcs[ia]; let best = null;
+    let touch = false;
+    for (let ib = 0; ib < pcs.length; ib++) { if (ib === ia || rank.get(ib) < rank.get(ia)) continue; const B = pcs[ib];
+      const ct = csContact(A, B); if (ct) touch = true; if (ct && ct.area >= minA && (!best || ct.area > best.ct.area)) best = { ib, ct }; }
+    if (!best) { if (touch) rep.noPeg.push(A); continue; }
+    const B = pcs[best.ib], tris = best.ct.tris;
+    const G = new THREE.Vector3(); let sa = 0; for (const t of tris) { G.addScaledVector(t.c, t.a); sa += t.a; } G.divideScalar(sa);
+    // grid hash pusat segitiga untuk cari tetangga cepat
+    const HR = rh + 0.6, hk = (x, y, z) => `${Math.floor(x / HR)},${Math.floor(y / HR)},${Math.floor(z / HR)}`, hash = new Map();
+    for (const t of tris) { const k = hk(t.c.x, t.c.y, t.c.z); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(t); }
+    const near = (p, R, fn) => { const R2 = R * R, cx = Math.floor(p.x / HR), cy = Math.floor(p.y / HR), cz = Math.floor(p.z / HR);
+      const m = Math.ceil(R / HR); for (let a = -m; a <= m; a++) for (let b = -m; b <= m; b++) for (let c = -m; c <= m; c++) { const l = hash.get(`${cx + a},${cy + b},${cz + c}`); if (l) for (const t of l) if (t.c.distanceToSquared(p) <= R2) fn(t); } };
+    // normal rata-rata di sekitar titik; null kalau bidangnya tidak cukup datar (dekat dinding/tepi)
+    let FR = HR; const avgN = p => { const n = new THREE.Vector3(); let sa = 0; near(p, FR, t => { n.addScaledVector(t.n, t.a); sa += t.a; }); const l = n.length(); return sa > 0 && l / sa > 0.94 ? n.divideScalar(l) : null; };
+    const cands = tris.slice().sort((a, b) => a.c.distanceToSquared(G) - b.c.distanceToSquared(G));
+    // arah: tonjolan di bagian besar (B) masuk ke lubang di bagian kecil (A) lebih mudah dicetak; kalau A terlalu tipis, dibalik
+    const tryAt = (list, dirs, skip, max = 150) => { let tests = 0, seen = 0;
+      for (const t of list) { if (skip && skip(t.c)) continue; if (++seen > 4000) break; const n = avgN(t.c); if (!n) continue; if (++tests > max) break;
+        for (const dir of dirs) { const ax = dir === 'B' ? n.clone().negate() : n; const [X, Y] = dir === 'B' ? [B, A] : [A, B];
+          if (csFits(X, Y, t.c, ax, dia)) return { p: t.c.clone(), ax, dir }; } }
+      return null; };
+    // sumbu panjang bidang tempel (PCA), untuk 2 pasak simetris
+    let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+    for (const t of tris) { const dx = t.c.x - G.x, dy = t.c.y - G.y, dz = t.c.z - G.z; xx += t.a*dx*dx; xy += t.a*dx*dy; xz += t.a*dx*dz; yy += t.a*dy*dy; yz += t.a*dy*dz; zz += t.a*dz*dz; }
+    const e = new THREE.Vector3(0.577, 0.578, 0.579); for (let it = 0; it < 40; it++) { e.set(xx*e.x + xy*e.y + xz*e.z, xy*e.x + yy*e.y + yz*e.z, xz*e.x + yz*e.y + zz*e.z); if (e.lengthSq() < 1e-24) { e.set(1, 0, 0); break; } e.normalize(); }
+    const snap = q => { const l = []; near(q, HR, t => l.push(t)); l.sort((a, b) => a.c.distanceToSquared(q) - b.c.distanceToSquared(q)); for (const t of l.slice(0, 40)) if (avgN(t.c)) return t; return null; };
+    let pegs = null, dia = 0;
+    for (dia of dias) { FR = dia / 2 + CS.tol + 0.3;
+    if (CS.n > 1) {
+      const sep = Math.max(4, dia * 3); let smax = 0; for (const t of tris) smax = Math.max(smax, Math.abs(t.c.clone().sub(G).dot(e)));
+      let tests = 0;
+      for (let sv = smax; sv >= sep / 2 && !pegs && tests < 60; sv -= 0.5) {
+        const ta = snap(G.clone().addScaledVector(e, sv)), tb = snap(G.clone().addScaledVector(e, -sv)); if (!ta || !tb || ta.c.distanceTo(tb.c) < sep) continue; tests++;
+        const na = avgN(ta.c), nb = avgN(tb.c); if (!na || !nb) continue;
+        for (const dir of ['B', 'A']) { const [X, Y] = dir === 'B' ? [B, A] : [A, B]; const aa = dir === 'B' ? na.clone().negate() : na, ab = dir === 'B' ? nb.clone().negate() : nb;
+          if (csFits(X, Y, ta.c, aa, dia) && csFits(X, Y, tb.c, ab, dia)) { pegs = [{ p: ta.c.clone(), ax: aa, dir }, { p: tb.c.clone(), ax: ab, dir }]; break; } }
+      }
+    }
+    if (!pegs) { const p1 = tryAt(cands, ['B', 'A']); if (p1) { pegs = [p1];
+      if (CS.n > 1) { const sep = Math.max(4, dia * 3); const far = tris.filter(t => t.c.distanceTo(p1.p) >= sep).sort((a, b) => b.c.distanceToSquared(p1.p) - a.c.distanceToSquared(p1.p));
+        const p2 = tryAt(far, [p1.dir]); if (p2) pegs.push(p2); } } }
+    if (pegs) break; }
+    if (!pegs) { rep.noPeg.push(A); continue; }
+    if (dia !== CS.d) rep.small++;
+    for (const pg of pegs) { const [xi, yi] = pg.dir === 'B' ? [best.ib, ia] : [ia, best.ib];
+      ops[xi].add.push(T(cylMan(w, pg.p, pg.ax, dia / 2, -0.5, CS.len, 0.3))); ops[yi].sub.push(T(cylMan(w, pg.p, pg.ax, dia / 2 + CS.tol, -0.3, hd, 0))); rep.pegs++; }
+  }
+  pcs.forEach((pc, i) => { const o = ops[i]; let m = pc.man;
+    if (o.add.length) m = T(m.add(o.add.length > 1 ? T(w.Manifold.union(o.add)) : o.add[0]));
+    if (o.sub.length) m = T(m.subtract(o.sub.length > 1 ? T(w.Manifold.union(o.sub)) : o.sub[0]));
+    if (m !== pc.man) { pc.man = m; pc.data = manToData(m); } pc.geo.dispose(); });
+}
+async function colorSplit() {
+  const objs = [...new Set(tgts().map(t => t.obj))].filter(o => state.objects.includes(o)); if (!objs.length) return toast('Pilih objek dulu');
+  const todo = objs.filter(o => objColors(o).size > 1); if (!todo.length) return toast('Objek ini hanya punya 1 warna, tidak ada yang dipecah');
+  busy(true, 'Memecah per warna…'); const trash = []; const T = m => { trash.push(m); return m; };
+  const rep = { pegs: 0, noPeg: [], dropped: 0, h: 0, small: 0 }; const made = [];
+  try {
+    const w = await getMF();
+    for (let oi = 0; oi < todo.length; oi++) {
+      const o = todo[oi];
+      const prog = async f => { $('#busyTxt').textContent = `Memecah per warna… ${Math.round(Math.min(0.99, (oi + f * 0.8) / todo.length) * 100)}%`; await new Promise(r => setTimeout(r, 0)); };
+      const pcs = await csObject(w, o, prog, T, rep);
+      if (pcs.length < 2) continue;
+      await prog(0.85); $('#busyTxt').textContent = 'Memasang pasak penanda…'; await new Promise(r => setTimeout(r, 30));
+      if (CS.peg) csPegs(w, pcs, T, rep); else pcs.forEach(pc => pc.data = manToData(pc.man));
+      const cnt = {}; pcs.forEach(pc => cnt[pc.col] = (cnt[pc.col] || 0) + 1); const k = {};
+      pcs.sort((a, b) => a.col - b.col || b.vol - a.vol);
+      const objsNew = pcs.map(pc => { const d = pc.data; if (!d.idx.length) return null;
+        const b = boxOf([d], [new THREE.Matrix4()]); const C = V((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.min.z);
+        for (let i = 0; i < d.pos.length; i += 3) { d.pos[i] -= C.x; d.pos[i+1] -= C.y; d.pos[i+2] -= C.z; }
+        k[pc.col] = (k[pc.col] || 0) + 1; const nm = `${o.name} · warna ${pc.col}${cnt[pc.col] > 1 ? ' (' + k[pc.col] + ')' : ''}`;
+        const n = { id: nid++, name: nm, ...T0(), plate: o.plate, cfg: { ...(o.cfg || {}) }, parts: [{ id: nid++, name: nm, data: d, extruder: pc.col, subtype: 'normal_part', ...T0() }] };
+        n.pos.copy(C); return n; }).filter(Boolean);
+      made.push({ o, objs: objsNew });
+    }
+    if (!made.length) throw new Error('tidak ada bagian warna yang terpisah');
+    push();
+    for (const { o, objs: ns } of made) { const at = state.objects.indexOf(o); state.objects.splice(at, 1, ...ns); if (CS.apart) csLayout(o, ns); }
+    const all = made.flatMap(m => m.objs); sel = all.map(n => ({ oid: n.id, pid: null })); selMode = 'object'; multi = all.length > 1;
+    refresh(true); if (CS.apart) camView('fit');
+    let msg = `Dipecah jadi ${all.length} bagian`; if (CS.peg) msg += rep.pegs ? ` · ${rep.pegs} pasak` : ' · pasak tidak muat';
+    if (CS.peg && rep.small) msg += ` · ${rep.small} bagian sempit pakai pasak Ø${fx(CS.d * 0.75)}`;
+    if (CS.peg && rep.noPeg.length) msg += ` · ${rep.noPeg.length} bagian terlalu kecil/tipis untuk pasak`;
+    toast(msg);
+  } catch (e) { console.error(e); toast('Gagal pecah per warna: ' + (e.message || e)); }
+  trash.forEach(m => { try { m.delete(); } catch (e) {} });
+  busy(false);
+}
+// susun hasil pecahan per warna di sekitar posisi objek asal: satu blok per warna, berjajar
+function csLayout(o0, ns) {
+  const groups = new Map(); for (const n of ns) { const c = n.parts[0].extruder; if (!groups.has(c)) groups.set(c, []); const b = worldBox(n); groups.get(c).push({ o: n, b, w: b.max.x - b.min.x, d: b.max.y - b.min.y }); }
+  const S = state.plate; const all = ns.map(n => worldBox(n)); const x0 = Math.min(...all.map(b => b.min.x)), y0 = Math.min(...all.map(b => b.min.y));
+  let x = 0, y = 0, rh = 0;
+  for (const [, items] of [...groups].sort((a, b) => a[0] - b[0])) { const g = packBox(items, COL_GAP_IN, S - 12);
+    if (x > 0 && x0 + x + g.w > S - 6) { x = 0; y += rh + COL_GAP_OUT; rh = 0; }
+    for (const it of items) { it.o.pos.x += x0 + x + it.x - it.b.min.x; it.o.pos.y += y0 + y + it.y - it.b.min.y; it.o.pos.z -= it.b.min.z; }
+    x += g.w + COL_GAP_OUT; rh = Math.max(rh, g.d); }
+}
+
+
+function csPanel(ts) {
+  const objs = [...new Set(ts.map(t => t.obj))].filter(o => objColors(o).size > 1); const cols = new Set(); let painted = false;
+  for (const o of objs) { for (const c of objColors(o)) cols.add(c); if (o.parts.some(p => p.subtype === 'normal_part' && paintHas(p.data))) painted = true; }
+  const sw = [...cols].sort((a, b) => a - b).map(c => `<span title="Filamen ${c}" style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:3px;border:1px solid rgba(255,255,255,.25);background:${state.filaments[c - 1] || '#888'}"></span>`).join('');
+  const nf = (id, l, val, unit) => `<div class="fld"><label style="width:84px">${l}</label><input data-cs="${id}" inputmode="decimal" type="number" step="any" value="${val}"><em>${unit}</em></div>`;
+  let h = `<div class="sub" id="csSec"><span>Pecah per warna</span></div>
+  <p class="hint" style="margin-top:0">${cols.size > 1 ? `${objs.length > 1 ? objs.length + ' objek · ' : ''}${cols.size} warna ${sw}${painted ? ' · dari cat permukaan' : ''}` : 'Objek terpilih hanya punya 1 warna. Fitur ini untuk objek berwarna: part dengan filamen berbeda, atau dicat per permukaan di Bambu Studio.'}</p>`;
+  if (painted) h += `<div class="row"><span class="hint" style="margin:0;width:78px">Tebal warna</span><div class="seg" id="csdepth">${[1, 2, 3, 5].map(v => `<button data-v="${v}" class="${CS.depth === v ? 'on' : ''}">${v} mm</button>`).join('')}</div></div>
+  <p class="hint" style="margin-top:0">Bagian yang dicat dipotong sedalam ini dari permukaan, sisanya ikut warna utama.</p>`;
+  h += `<label class="chk" style="padding:8px 10px"><input type="checkbox" id="cspeg" ${CS.peg ? 'checked' : ''}> Pasak kecil penanda posisi</label>`;
+  if (CS.peg) h += `<div class="row" style="margin-bottom:6px"><span class="hint" style="margin:0;width:78px">Jumlah</span><div class="seg" id="csn">${[1, 2].map(v => `<button data-v="${v}" class="${CS.n === v ? 'on' : ''}">${v} per bagian</button>`).join('')}</div></div>
+  <div class="vstack">${nf('d', 'Diameter', fx(CS.d), 'mm')}${nf('len', 'Panjang', fx(CS.len), 'mm')}${nf('tol', 'Celah', fx(CS.tol), 'mm')}</div>`;
+  h += `<label class="chk" style="padding:8px 10px"><input type="checkbox" id="csapart" ${CS.apart ? 'checked' : ''}> Langsung susun terpisah per warna</label>
+  <button class="btn pri" data-a="csgo" style="width:100%" ${cols.size > 1 ? '' : 'disabled'}>Pecah per warna</button>
+  <p class="hint">Tiap warna jadi objek sendiri untuk dicetak tanpa AMS, lalu dirakit. ${CS.peg ? 'Pasak dibuat di bidang tempel: tonjolan di satu bagian, lubang di pasangannya. Bagian yang terlalu kecil/tipis dilewati. Celah 0.1 = rapat · <b>0.15 = pas</b> · 0.2 = longgar.' : ''}${CS.apart ? '' : ' Bagian tetap di posisi rakit (bertumpuk), atur dulu sebelum dicetak.'}</p>`;
+  return h;
+}
+function bindCsPanel() {
+  const P = $('#panel');
+  const seg = (id, fn) => { const s = $(id); if (s) s.onclick = e => { const b = e.target.closest('button'); if (!b) return; fn(+b.dataset.v); renderPanel(); }; };
+  seg('#csdepth', v => CS.depth = v); seg('#csn', v => CS.n = v);
+  const pg = $('#cspeg'); if (pg) pg.onchange = () => { CS.peg = pg.checked; renderPanel(); };
+  const ap = $('#csapart'); if (ap) ap.onchange = () => { CS.apart = ap.checked; renderPanel(); };
+  P.querySelectorAll('[data-cs]').forEach(inp => inp.onchange = () => { const v = parseFloat(inp.value), k = inp.dataset.cs; if (isNaN(v)) return;
+    if (k === 'd' && (v < 1 || v > 8)) return toast('Diameter pasak 1–8 mm'); if (k === 'len' && (v < 0.4 || v > 8)) return toast('Panjang pasak 0.4–8 mm'); if (k === 'tol' && (v < 0 || v > 0.6)) return toast('Celah 0–0.6 mm');
+    CS[k] = v; });
+}
 // ================= PRINT SETTINGS (per object, Bambu overrides) =================
 const PDEF = { wall_loops: 2, top_shell_layers: 5, bottom_shell_layers: 3, sparse_infill_density: 15 };
 const PATTERNS = [['grid', 'Grid'], ['gyroid', 'Gyroid'], ['cubic', 'Kubik'], ['honeycomb', 'Sarang lebah'], ['3dhoneycomb', 'Sarang lebah 3D'], ['triangles', 'Segitiga'], ['tri-hexagon', 'Tri-heksagon'], ['zig-zag', 'Zig-zag'], ['line', 'Garis'], ['crosshatch', 'Cross hatch'], ['adaptivecubic', 'Kubik adaptif'], ['lightning', 'Petir (lightning)'], ['concentric', 'Konsentris']];
@@ -3926,6 +4379,7 @@ function ctxItems(onObj) {
     '-',
     { l: 'Pecah ke objek', act: splitToObjects },
     { l: 'Pecah ke part', act: splitToParts },
+    { l: 'Pecah per warna…', act: () => { setTool('split'); setTimeout(() => { const e = $('#csSec'); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); }, dis: !ts.some(t => objColors(t.obj).size > 1) },
     objs && n > 1 ? { l: `Gabungkan ${n} objek jadi 1`, act: () => mergeInto(ts[0].obj, ts.slice(1).map(t => t.obj)) } : null,
     { head: 'Warna filamen' }, { colors: true },
     '-',
@@ -4053,7 +4507,7 @@ view.addEventListener('drop', async e => {
 
 buildPlate(); applyLayout(true); refresh(true); resize(); camView('iso');
 window.__ed = { _cam: (t, p) => { controls.target.set(...t); camera.position.set(...p); controls.update(); }, getInlayWorker, buildSurfaceText, textMode, liveText, buildWrappedText, holeInfo: () => { let n = 0; root.traverse(m => { if (m.isMesh && m.userData.cut) n++; }); return n; }, KC, kcApply, kcBuild, doInlay, editCornersOf, cornerInfo, pickRay: (o, d) => { scene.updateMatrixWorld(true); ray.set(V(...o), V(...d).normalize()); ray.far = Infinity; const fh = ray.firstHitOnly; ray.firstHitOnly = false; const h = ray.intersectObjects(root.children, true)[0]; ray.firstHitOnly = fh; if (h) pickFace(h); return !!h; }, JN, doJoin, jnSetup, getJnPrev: () => jnPrev, project: (x, y, z) => { const v = V(x, y, z).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, camView, skView: () => skView, SK, sketchPlace, drawSketch, extrudeFace, pickFace, roundCorners, boolOp, sketchOutline, getFaceSel: () => faceSel, state, build3MF, addText, buildText, stick, align, align9, tgts, setSel: (s, m) => { sel = s; if (m !== undefined) multi = m; selMode = s[0]?.pid ? 'part' : 'object'; refresh(true); }, setTool: t => { tool = t; collapsed = false; renderTabs(); renderPanel(); }, tdraft, rotate, scaleUniform, stickToHit, getAlignRef: () => alignRef, setAlignRef: r => { alignRef = r; }, worldBox };
-window.__t = { toast, wbox: o => worldBox(o), selectObj: id => { sel = [{ oid: id, pid: null }]; selMode = 'object'; refresh(true); }, toScreen: o => { const r = renderer.domElement.getBoundingClientRect(); const c = worldBox(o).getCenter(V()).project(camera); return [r.left + (c.x + 1) / 2 * r.width, r.top + (1 - c.y) / 2 * r.height]; }, addShape, plateCount, plateNums, build3MF, state, setTool: t => { tool = t; renderTabs(); refresh(true); }, get sel() { return sel; }, get curPlate() { return curPlate; }, get plateLocked() { return plateLocked; }, toggleLock: () => $('#plLock').click(), askDeletePlate, deletePlate, newPlate, setPlate, undo, redo, openFiles, get plateMin() { return plateMin; } };
+window.__t = { toast, colorSplit, CS, objColors, paintHas, csSel: ids => { sel = ids.map(id => ({ oid: id, pid: null })); multi = ids.length > 1; selMode = "object"; refresh(true); }, wbox: o => worldBox(o), selectObj: id => { sel = [{ oid: id, pid: null }]; selMode = 'object'; refresh(true); }, toScreen: o => { const r = renderer.domElement.getBoundingClientRect(); const c = worldBox(o).getCenter(V()).project(camera); return [r.left + (c.x + 1) / 2 * r.width, r.top + (1 - c.y) / 2 * r.height]; }, addShape, plateCount, plateNums, build3MF, state, setTool: t => { tool = t; renderTabs(); refresh(true); }, get sel() { return sel; }, get curPlate() { return curPlate; }, get plateLocked() { return plateLocked; }, toggleLock: () => $('#plLock').click(), askDeletePlate, deletePlate, newPlate, setPlate, undo, redo, openFiles, get plateMin() { return plateMin; } };
 </script>
 </body>
 </html>
