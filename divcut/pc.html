@@ -175,6 +175,14 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
 .pcard .tag{font-size:11px;color:var(--teal);font-weight:700}
 .plempty{color:var(--mute);text-align:center;padding:18px 6px;border:1px dashed var(--line);border-radius:12px}
 .plfile summary{cursor:pointer;color:var(--mute);font-size:12.5px}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rgrid button{min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--panel2);border:2px solid transparent;white-space:normal}
+.rgrid button.on{border-color:var(--hot)}
+.rgrid i{display:block;border:2px solid var(--ink);border-radius:4px}
+.rgrid small{color:var(--mute);font-weight:600}
+#bCanvas{min-height:32px;padding:0 10px;font-weight:700}
+body.fs #center{position:fixed;inset:0;z-index:80;background:#000}
+body.fs #stage{padding:0}
 .tbasic summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin:4px 0}
 @media(max-width:1180px){#app{grid-template-columns:250px minmax(0,1fr) 260px}#projName{width:130px}}
 </style>
@@ -267,6 +275,8 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
       <div id="tc">00:00:00 <span>/ 00:00:00</span></div>
       <div class="grow"></div>
       <span class="small" id="stageInfo"></span>
+      <button id="bCanvas" class="ghost" title="Format kanvas" aria-label="Format kanvas"><span id="cvRatio">9:16</span> ▾</button>
+      <button class="ico" id="bFull" title="Layar penuh (F)" aria-label="Layar penuh">⛶</button>
     </div>
   </main>
 
@@ -280,6 +290,7 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
       <button id="bDel" title="Hapus (Delete)">Hapus</button>
       <button id="bDup" title="Duplikat (Ctrl+D)">Duplikat</button>
       <button id="bDetach" title="Pisahkan audio dari video">Lepas audio</button>
+      <button id="bAutocut" title="Buang bagian yang diam, atau ambil momen terbaik">✂ Autocut</button>
       <span class="sep"></span>
       <button id="bMagnet" class="on" title="Trek utama selalu rapat tanpa celah (N)">Rapat otomatis</button>
       <button id="bSnap" class="on" title="Tempel ke tepi klip dan playhead">Magnet</button>
@@ -340,6 +351,20 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
   </div>
 </dialog>
 
+<dialog id="dAutocut">
+  <h3>Autocut</h3>
+  <p class="small" id="acInfo"></p>
+  <div class="fld"><span>Cara memotong</span><div class="chips" id="acMode"><button data-v="auto" class="on">Otomatis</button><button data-v="silence">Buang bagian diam</button><button data-v="best">Ambil momen terbaik</button></div></div>
+  <p class="small" id="acModeHint">Kalau ada suara orang bicara, bagian diamnya dibuang. Kalau tidak ada suara, Divcut mengambil momen yang paling bagus.</p>
+  <div class="fld" style="margin-top:10px"><span>Kekuatan potong</span><div class="chips" id="acStr"><button data-v="1">Ringan</button><button data-v="2" class="on">Sedang</button><button data-v="3">Kuat</button></div></div>
+  <div class="acts"><button class="ghost" id="acNo">Batal</button><button class="go" id="acGo">Potong sekarang</button></div>
+</dialog>
+<dialog id="dCanvas">
+  <h3>Format kanvas</h3>
+  <div class="rgrid" id="rGrid"></div>
+  <div class="fld" style="margin-top:12px"><span>Warna latar</span><input type="color" id="cvBg" value="#000000"></div>
+  <div class="acts"><button class="go" id="cvClose">Selesai</button></div>
+</dialog>
 <dialog id="dProj" class="plib">
   <div class="plhead"><h3>Proyek saya</h3><button class="ghost" id="pClose">Tutup</button></div>
   <button class="go plnew" id="pNew">＋ Proyek baru</button>
@@ -1547,6 +1572,100 @@ $('#bCap').onclick=async()=>{
     toast(/fetch|network|Failed to load|NetworkError|import/i.test(msg)?'Model pengenal suara belum bisa diunduh. Pastikan ada internet untuk pemakaian pertama, lalu coba lagi.':'Caption gagal dibuat: '+msg,true);
     try{capWorker&&capWorker.terminate();}catch(e){}capWorker=null;
   }finally{capJob=null;}
+};
+
+/* ---------- canvas format and full screen ---------- */
+const RNAME={'9:16':'Story, Reels, TikTok','16:9':'YouTube','1:1':'Kotak','4:5':'Feed Instagram'};
+function renderRatios(){const g=$('#rGrid');g.innerHTML='';
+  for(const k of Object.keys(RATIOS)){const [w,h]=RATIOS[k],sc=56/Math.max(w,h);const b=document.createElement('button');if(P.ratio===k)b.className='on';
+    b.innerHTML=`<i style="width:${Math.round(w*sc)}px;height:${Math.round(h*sc)}px"></i><b>${k}</b><small>${RNAME[k]||''}</small>`;
+    b.onclick=()=>{setRatio(k);renderRatios();updCanvasBtn();};g.appendChild(b);}
+  $('#cvBg').value=P.bg||'#000000';
+}
+function updCanvasBtn(){$('#cvRatio').textContent=P.ratio;}
+$('#bCanvas').onclick=()=>{renderRatios();$('#dCanvas').showModal();};
+$('#cvClose').onclick=()=>$('#dCanvas').close();
+$('#cvBg').oninput=e=>{P.bg=e.target.value;dirty=true;};$('#cvBg').onchange=()=>mut(()=>{});
+$('#selRatio').addEventListener('change',updCanvasBtn);
+setInterval(updCanvasBtn,1000);
+function setFull(on){
+  document.body.classList.toggle('fs',on);$('#bFull').textContent=on?'🗗':'⛶';$('#bFull').title=on?'Keluar layar penuh (F)':'Layar penuh (F)';$('#bFull').setAttribute('aria-label',on?'Keluar layar penuh':'Layar penuh');
+  if(!window.SorotNative){try{if(on&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}}
+  setTimeout(sizeCanvas,60);
+}
+window.__divcutFull=setFull;
+$('#bFull').onclick=()=>setFull(!document.body.classList.contains('fs'));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFull(false);});
+document.addEventListener('keydown',e=>{if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(document.querySelector('dialog[open]'))return;
+  if(e.key==='f'||e.key==='F'){if(e.ctrlKey||e.metaKey)return;e.preventDefault();setFull(!document.body.classList.contains('fs'));}
+  else if(e.key==='Escape'&&document.body.classList.contains('fs'))setFull(false);});
+
+/* ---------- pinch with two fingers to zoom the timeline ---------- */
+{let pin=null,raf=0;const sc=$('#tlscroll');
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  sc.addEventListener('touchstart',e=>{if(e.touches.length===2){const cx=(e.touches[0].clientX+e.touches[1].clientX)/2;pin={d0:dist(e.touches),p0:pps,t:Math.max(0,tAt(cx))};}},{passive:true});
+  sc.addEventListener('touchmove',e=>{if(!pin||e.touches.length!==2)return;e.preventDefault();const d=dist(e.touches);
+    if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(pin)setZoom(pin.p0*d/Math.max(10,pin.d0),pin.t);});},{passive:false});
+  const end=e=>{if(e.touches.length<2)pin=null;};sc.addEventListener('touchend',end);sc.addEventListener('touchcancel',end);
+}
+
+/* ---------- Autocut: drop silent parts of talk, or keep the best moments of silent video ---------- */
+const AC_MODE_HINT={auto:'Kalau ada suara orang bicara, bagian diamnya dibuang. Kalau tidak ada suara, Divcut mengambil momen yang paling bagus.',silence:'Bagian tanpa suara (jeda, hening) dibuang, ucapannya disambung rapat.',best:'Divcut menilai gerakan, ketajaman, warna dan suara, lalu menyimpan momen terbaik saja.'};
+let acMode='auto',acStr=2;
+function acTargets(){const s=selClips().filter(c=>isAV(c)&&c.media&&!MEDIA.get(c.media)?.missing);if(s.length)return s;const m=mainTrack();return m?trackClips(m.id).filter(c=>c.kind==='video'&&c.media&&!MEDIA.get(c.media)?.missing):[];}
+$$('#acMode button').forEach(b=>b.onclick=()=>{acMode=b.dataset.v;$$('#acMode button').forEach(x=>x.classList.toggle('on',x===b));$('#acModeHint').textContent=AC_MODE_HINT[acMode];});
+$$('#acStr button').forEach(b=>b.onclick=()=>{acStr=+b.dataset.v;$$('#acStr button').forEach(x=>x.classList.toggle('on',x===b));});
+$('#bAutocut').onclick=()=>{const cs=acTargets();if(!cs.length){toast('Pilih klip video atau audio dulu, atau taruh video di trek Utama.',true);return;}
+  $('#acInfo').textContent=selClips().some(c=>isAV(c))?`${cs.length} klip yang dipilih akan dipotong.`:`Semua ${cs.length} klip video di trek Utama akan dipotong.`;$('#dAutocut').showModal();};
+$('#acNo').onclick=()=>$('#dAutocut').close();
+// returns kept ranges in media time [a,b] within [s0,s1]
+function keepBySilence(m,s0,s1,str){
+  const r=m.rms;if(!r||!r.length)return null;const hop=.2;
+  const i0=Math.max(0,Math.floor(s0/hop)),i1=Math.min(r.length,Math.ceil(s1/hop));if(i1-i0<3)return null;
+  const part=Array.from(r.slice(i0,i1));const loud=pctl(part,.9);if(loud<.004)return null;// no real sound
+  const floor=pctl(part,.15),thr=Math.max(floor*(1.6+.4*str),loud*(.06+.04*str));
+  const minSil=[1,.6,.35][str-1],pad=[.25,.18,.1][str-1];
+  const keep=[];let a=null;
+  for(let i=i0;i<i1;i++){const on=r[i]>=thr;const t=i*hop;if(on&&a===null)a=t;if(!on&&a!==null){keep.push([a,t]);a=null;}}
+  if(a!==null)keep.push([a,s1]);
+  // close short gaps, pad the edges
+  const out=[];for(const k of keep){const x=[Math.max(s0,k[0]-pad),Math.min(s1,k[1]+pad)];if(out.length&&x[0]-out[out.length-1][1]<minSil)out[out.length-1][1]=x[1];else out.push(x);}
+  return out.filter(x=>x[1]-x[0]>=.25);
+}
+function keepBest(m,s0,s1,str){
+  const N=norms([m]),{out,g}=scoreSeries(m,N);const k0=Math.floor(s0/g),k1=Math.min(out.length,Math.ceil(s1/g));if(k1-k0<4)return [[s0,s1]];
+  const part=Array.from(out.slice(k0,k1));const q=[.45,.6,.75][str-1],thr=pctl(part,q);
+  const sm=part.map((v,i)=>{let s=0,c=0;for(let j=i-2;j<=i+2;j++)if(j>=0&&j<part.length){s+=part[j];c++;}return s/c;});
+  const keep=[];let a=null;for(let i=0;i<sm.length;i++){const on=sm[i]>=thr,t=s0+i*g;if(on&&a===null)a=t;if(!on&&a!==null){keep.push([a,t]);a=null;}}if(a!==null)keep.push([a,s1]);
+  const merged=[];for(const k of keep){if(merged.length&&k[0]-merged[merged.length-1][1]<.6)merged[merged.length-1][1]=k[1];else merged.push([...k]);}
+  let res=merged.filter(x=>x[1]-x[0]>=1.2);if(!res.length){const i=sm.indexOf(Math.max(...sm));const c=s0+i*g;res=[[Math.max(s0,c-1.5),Math.min(s1,c+1.5)]];}
+  return res;
+}
+$('#acGo').onclick=async()=>{
+  $('#dAutocut').close();const cs=acTargets();if(!cs.length)return;if(playing)pause();
+  cancelAn=false;const dlg=$('#dBusy');$('#busyT').textContent='Autocut';$('#busyBar').style.width='0';$('#busyS').textContent='Mendengarkan suara…';dlg.showModal();
+  const plan=[];let usedBest=0,usedSil=0;
+  const ms=[...new Set(cs.map(c=>MEDIA.get(c.media)))];
+  for(let i=0;i<ms.length&&!cancelAn;i++){const m=ms[i];$('#busyS').textContent=`Membaca ${m.name}…`;await decodeAudio(m);$('#busyBar').style.width=((i+.5)/ms.length*100)+'%';}
+  for(const c of cs){if(cancelAn)break;const m=MEDIA.get(c.media),sp=c.speed||1,s0=c.in||0,s1=s0+c.dur*sp;
+    let keep=null;
+    if(acMode!=='best')keep=keepBySilence(m,s0,s1,acStr);
+    if(keep)usedSil++;
+    if(!keep&&acMode!=='silence'&&m.kind==='video'){$('#busyS').textContent=`Mencari momen terbaik di ${m.name}…`;await analyze(m,0,1);if(cancelAn)break;if(m.ok){keep=keepBest(m,s0,s1,acStr);usedBest++;}}
+    if(keep&&keep.length)plan.push({c,keep});
+  }
+  dlg.close();
+  if(cancelAn){toast('Autocut dibatalkan.');return;}
+  if(!plan.length){toast(acMode==='silence'?'Tidak ada suara yang bisa dipakai untuk memotong. Coba "Ambil momen terbaik".':'Tidak ada yang bisa dipotong di klip itu.',true);return;}
+  let before=0,after=0;
+  mut(()=>{sel.clear();const made=[];
+    for(const {c,keep} of plan){const sp=c.speed||1;before+=c.dur;let t=c.start;const tr=trk(c.track);
+      P.clips=P.clips.filter(x=>x!==c);
+      keep.forEach((k,i)=>{const n=JSON.parse(JSON.stringify(c,strip));n.id=nid();n.in=k[0];n.dur=Math.max(MINLEN,(k[1]-k[0])/sp);n.start=tr&&tr.main&&magnet?c.start+i*1e-6:t;
+        if(i>0){n.trans=null;n.fadeIn=0;}if(i<keep.length-1)n.fadeOut=0;t+=n.dur;after+=n.dur;P.clips.push(n);made.push(n);sel.add(n.id);});}
+    primary=made[0]?.id||null;});
+  const cut=Math.max(0,before-after);
+  toast(cut<.3?'Tidak ada bagian yang perlu dibuang.':`Autocut selesai: ${fmtS(cut)} dibuang${usedBest&&!usedSil?' (momen terbaik)':usedSil&&!usedBest?' (bagian diam)':''}. Tekan Urungkan kalau kurang pas.`);
 };
 
 /* ---------- auto highlight (same analysis as Divcut HP) ---------- */
