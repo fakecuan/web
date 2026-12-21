@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '2.6';          // naikkan setiap ada perubahan
+const APP_VERSION = '2.7';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -968,6 +968,7 @@ async function sharePdf(proj) {
     await shareBlob(new Blob([built.bytes], { type: 'application/pdf' }), proj.fileName || safeName(proj.name) + '.pdf', 'Bagikan PDF'); }
   catch (e) { busy(); toast('Gagal menyiapkan PDF: ' + e.message, 5000); }
 }
+async function shareCurrentPage() { if (!ED.pg) return; await saveEdit(); await sharePageImage(ED.pg); }
 async function sharePageImage(pg) {
   try { busy('Menyiapkan gambar…'); const b = await pageImage(pg); busy(); const ext = /jpe?g/.test(b.type) ? 'jpg' : 'png';
     await shareBlob(b, `${safeName(STATE.proj.name)} - ${safeName(pg.name)}.${ext}`, 'Bagikan gambar halaman'); }
@@ -1474,6 +1475,7 @@ function edMoreMenu() {
       await savePage(pg); ED.thumbDirty = true; await loadVersion(); } },
     v.origBlobId && { label: 'Kembalikan piksel asli versi ini', sub: 'Membatalkan semua edit piksel (seleksi, perbaikan, warna)', fn: async () => { ED.baseId = v.origBlobId; await PX.loadBase(v.origBlobId); applyBase(ED.base, ED); ED.c.requestRenderAll(); commit(); toast('Piksel asli dikembalikan'); } },
     ED.isVec && { label: 'Jadikan versi gambar (raster)', sub: 'Untuk memakai alat Seleksi, Perbaiki, Hue/Levels. Versi vektor tetap ada.', fn: rasterizeVersion },
+    { label: '📤 Bagikan gambar halaman ini (WhatsApp, dll)', fn: shareCurrentPage },
     { label: 'Simpan gambar halaman ini', fn: async () => { await saveEdit(); exportPageImage(pg); } },
     { label: 'Tempel gambar dari clipboard', fn: () => pasteButton(pastedInEditor) },
     { label: 'Simpan PDF projek', sub: 'Menimpa file PDF', fn: async () => { await saveEdit(); saveProject(STATE.proj); } }
@@ -2177,6 +2179,7 @@ function bindUI() {
   $('#edTitle').onclick = async () => { const pg = ED.pg; const n = await ask('Nama halaman', pg.name); if (n) { pg.name = n; await savePage(pg); setEdTitle(); STATE.proj.dirty = true; saveProj(STATE.proj); } };
   $('#edVersion').onchange = async e => { const vi = +e.target.value; await saveEdit(); ED.pg.active = vi; await savePage(ED.pg); ED.thumbDirty = true; await loadVersion(); };
   $('#edPrev').onclick = () => navPage(-1); $('#edNext').onclick = () => navPage(1);
+  $('#edShare').onclick = shareCurrentPage;
   $('#edUndo').onclick = undo; $('#edRedo').onclick = redo; $('#edMore').onclick = edMoreMenu;
   $('#tools').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); };
   $('#props').addEventListener('input', propsInput); $('#props').addEventListener('change', propsInput); $('#props').addEventListener('click', propsClick);
