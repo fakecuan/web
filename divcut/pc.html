@@ -614,7 +614,8 @@ function loadMeta(m){
     m.ready=true;metaV.removeAttribute('src');metaV.load();
   }).then(()=>{renderLib();renderAutoVids();refreshMusicSel();if(m.kind==='video')queueFrames(m);if(m.kind!=='image')decodeAudio(m).then(()=>{if(P.clips.some(c=>c.media===m.id))renderTL();});
     for(const c of P.clips)if(c.media===m.id)fixClipToMedia(c,m);rebuild();renderTL();dirty=true;
-    if(m.bad&&m.badVid)toast(`Video "${m.name}" tidak bisa dibaca di sini. Formatnya kemungkinan H.265 (HEVC), misalnya dari drone DJI. Ubah ke MP4 H.264, atau buka di APK Divcut 3.8 ke atas yang mengubahnya otomatis.`,true);
+    if((m.bad||m.noPic)&&m.convNote)toast(`Video "${m.name}" (kemungkinan H.265) tidak bisa diubah ke H.264: ${m.convNote}`,true);
+    else if(m.bad&&m.badVid)toast(`Video "${m.name}" tidak bisa dibaca di sini. Formatnya kemungkinan H.265 (HEVC), misalnya dari drone DJI. Ubah ke MP4 H.264, atau buka di APK Divcut 3.9 ke atas yang mengubahnya otomatis.`,true);
     else if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);
     else if(m.noPic)toast(`Gambar "${m.name}" tidak bisa ditampilkan di sini, jadi hanya suaranya yang terpakai. Formatnya kemungkinan H.265 (HEVC). Ubah ke MP4 H.264, atau buka di APK Divcut yang mengubahnya otomatis.`,true);});
   return metaBusy;

@@ -621,7 +621,8 @@ function loadMeta(m){
     m.ready=true;metaV.removeAttribute('src');metaV.load();
   }).then(()=>{renderLib();renderAutoVids();refreshMusicSel();if(m.kind==='video')queueFrames(m);if(m.kind!=='image')decodeAudio(m).then(()=>{if(P.clips.some(c=>c.media===m.id))renderTL();});
     for(const c of P.clips)if(c.media===m.id)fixClipToMedia(c,m);rebuild();renderTL();dirty=true;
-    if(m.bad&&m.badVid)toast(`Video "${m.name}" tidak bisa dibaca di sini. Formatnya kemungkinan H.265 (HEVC), misalnya dari drone DJI. Ubah ke MP4 H.264, atau buka di APK Divcut 3.8 ke atas yang mengubahnya otomatis.`,true);
+    if((m.bad||m.noPic)&&m.convNote)toast(`Video "${m.name}" (kemungkinan H.265) tidak bisa diubah ke H.264: ${m.convNote}`,true);
+    else if(m.bad&&m.badVid)toast(`Video "${m.name}" tidak bisa dibaca di sini. Formatnya kemungkinan H.265 (HEVC), misalnya dari drone DJI. Ubah ke MP4 H.264, atau buka di APK Divcut 3.9 ke atas yang mengubahnya otomatis.`,true);
     else if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);
     else if(m.noPic)toast(`Gambar "${m.name}" tidak bisa ditampilkan di sini, jadi hanya suaranya yang terpakai. Formatnya kemungkinan H.265 (HEVC). Ubah ke MP4 H.264, atau buka di APK Divcut yang mengubahnya otomatis.`,true);});
   return metaBusy;
@@ -2851,7 +2852,9 @@ if(NV.proxy&&D&&D.MEDIA){
   const pxPrefs=()=>{try{return JSON.parse(localStorage.getItem(PXK)||'{}');}catch(e){return {};}};
   const savePx=(k,v)=>{const m=pxPrefs();m[k]=v;try{localStorage.setItem(PXK,JSON.stringify(m));}catch(e){}};
   const is4k=m=>m.kind==='video'&&m.w&&m.h&&(Math.max(m.w,m.h)>1920||Math.min(m.w,m.h)>1080);
-  const refOf=m=>{const r=refs();return r[m.name+'|'+(m.size||0)]||null;};
+  const refOf=m=>{const r=refs();const k=m.name+'|'+(m.size||0);if(r[k])return r[k];
+    // the phone may report no size for some files: fall back to the newest link with the same name
+    const ks=Object.keys(r).filter(x=>x.slice(0,x.lastIndexOf('|'))===m.name);return ks.length?r[ks[ks.length-1]]:null;};
   const mk=(tag,props,html)=>{const e=document.createElement(tag);Object.assign(e,props||{});if(html!=null)e.innerHTML=html;return e;};
   const css=document.createElement('style');css.textContent=`#hpPx p{margin:6px 0 10px;color:var(--mute);font-size:13.5px;line-height:1.45}
 #hpPx .opt{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
@@ -2875,12 +2878,12 @@ if(NV.proxy&&D&&D.MEDIA){
   const makeProxy=(m,ref,onp,force)=>new Promise(res=>{const id='px'+m.id+'_'+Date.now();proxyWait.set(id,{prog:onp,done:(state,val)=>res({state,val})});
     try{if(force&&NV.convert)NV.convert(id,ref,m.size||0);else NV.proxy(id,ref,m.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
   // a video that plays only its sound here (e.g. H.265 from a DJI drone or controller): make an H.264 copy
-  if(NV.convert)window.__divcutNoPic=async m=>{const ref=refOf(m);if(!ref){toast(`"${m.name}" tidak bisa diubah formatnya karena Divcut tidak menemukan file aslinya. Coba pilih ulang videonya dari galeri.`,true);return null;}
+  if(NV.convert)window.__divcutNoPic=async m=>{const ref=refOf(m);if(!ref){m.convNote='Divcut tidak menemukan file aslinya. Coba pilih ulang videonya lewat Impor media.';return null;}
     bar.hidden=false;bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil…`;
     const r=await makeProxy(m,ref,f=>{bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil: ${Math.round(f*100)}%`;},true);
     bar.hidden=true;
-    if(r.state!=='done'){toast(`Format "${m.name}" tidak bisa diubah di perangkat ini, jadi hanya suaranya yang terpakai.`,true);return null;}
-    const b=await readRef(r.val,0);if(!b||!b.size)return null;
+    if(r.state!=='done'){m.convNote=r.state==='skip'?'videonya tidak perlu diubah, tapi tetap tidak terbaca.':'pengolah video perangkat ini gagal ('+(r.val||r.state)+').';return null;}
+    const b=await readRef(r.val,0);if(!b||!b.size){m.convNote='salinan H.264 sudah dibuat tapi tidak bisa dibuka.';return null;}
     const f=new File([b],m.name,{type:'video/mp4',lastModified:m.mod||Date.now()});
     toast(`"${m.name}" sudah diubah ke H.264 supaya gambarnya tampil. File aslinya tidak diubah.`);
     return {file:f,url:URL.createObjectURL(f)};};
@@ -2923,6 +2926,10 @@ if(NV.proxy&&D&&D.MEDIA){
   const dx=$('#dExport');if(dx)dx.addEventListener('close',()=>useOrig(false));
   const done=$('#exDone');if(done)new MutationObserver(()=>{if(!done.hidden)useOrig(false);}).observe(done,{attributes:true,attributeFilter:['hidden']});
 }
+/* app version, so it is easy to check which Divcut is installed */
+try{const ver=NV.appVersion&&NV.appVersion();if(ver){const dp=$('#dProj');if(dp){const p=document.createElement('p');p.style.cssText='margin:8px 0 0;font-size:12px;color:var(--mute)';p.textContent='Divcut versi '+ver;dp.appendChild(p);}
+  const br=document.querySelector('header .brand, #top .brand, .brand');if(br)br.title='Divcut versi '+ver;
+  if(!sessionStorage.getItem('dvVer')){sessionStorage.setItem('dvVer','1');setTimeout(()=>toast('Divcut versi '+ver),1200);}}}catch(e){}
 /* music downloaded from Bensound inside the app (saved in Music/Divcut) */
 window.__musicInbox=async()=>{
   if(!NV.musicInbox||!D||!D.addFiles)return;let list=[];try{list=JSON.parse(NV.musicInbox()||'[]');}catch(e){}
