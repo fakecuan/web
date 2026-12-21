@@ -110,7 +110,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 </head>
 <body>
 <header>
-  <div class="hrow"><h1>Divcut<b>.</b></h1><div class="pbtns"><a class="ghost dlapk" id="dlApk" href="Divcut.apk" download="Divcut.apk" hidden>Unduh APK</a><button class="ghost" id="bProj">Proyek</button><button class="go" id="bPSave">Simpan proyek</button></div></div>
+  <div class="hrow"><h1>Divcut<b>.</b></h1><div class="pbtns"><a class="ghost dlapk" id="dlApk" href="Divcut.apk" download="Divcut.apk" hidden>Unduh APK</a><a class="ghost dlapk" id="pcLink" href="pc.html" hidden>Versi PC</a><button class="ghost" id="bProj">Proyek</button><button class="go" id="bPSave">Simpan proyek</button></div></div>
   <p class="note" id="projNote" hidden></p>
   <p>Pilih banyak video, aplikasi mencari bagian terbaiknya, memotong mengikuti ketukan musik, lalu menyusunnya jadi Story 9:16 dengan transisi.</p>
 </header>
@@ -794,7 +794,7 @@ $('#bSave').onclick=async()=>{
 window.__sorotBack=()=>{const d=$('#dlg');if(d&&d.open){d.close();return true;}const pd=$('#pdlg');if(pd&&pd.open){pd.close();return true;}if($('#ov').classList.contains('on')){cancelAn=true;return true;}return false;};
 /* ---------- projects (only links to videos, never the videos) ---------- */
 const NV=window.SorotNative||null;
-if(!NV&&/github\.io$/.test(location.hostname))$('#dlApk').hidden=false;
+if(!NV&&/github\.io$/.test(location.hostname)){$('#dlApk').hidden=false;$('#pcLink').hidden=false;}
 // APK: the normal file picker gives the page real files (plays like before); the app also
 // reports a lasting link for each picked file, kept here and saved with the project.
 const pendingRefs=[];
