@@ -183,6 +183,12 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
 #bCanvas{min-height:32px;padding:0 10px;font-weight:700}
 body.fs #center{position:fixed;inset:0;z-index:80;background:#000}
 body.fs #stage{padding:0}
+.clip .tr{left:3px!important;top:50%;width:24px!important;height:24px!important;line-height:24px!important;border-radius:7px!important;font-size:11px!important;z-index:3;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.clip .tr.none{background:rgba(255,255,255,.45)!important;color:#111!important;font-size:16px!important}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:min(46vh,420px);overflow:auto}
+.tgrid button{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel2);border:2px solid transparent;white-space:normal;font-size:12.5px}
+.tgrid button b{font-size:15px}
+.tgrid button.on{border-color:var(--hot)}
 .tbasic summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin:4px 0}
 @media(max-width:1180px){#app{grid-template-columns:250px minmax(0,1fr) 260px}#projName{width:130px}}
 </style>
@@ -358,6 +364,13 @@ body.fs #stage{padding:0}
   <p class="small" id="acModeHint">Kalau ada suara orang bicara, bagian diamnya dibuang. Kalau tidak ada suara, Divcut mengambil momen yang paling bagus.</p>
   <div class="fld" style="margin-top:10px"><span>Kekuatan potong</span><div class="chips" id="acStr"><button data-v="1">Ringan</button><button data-v="2" class="on">Sedang</button><button data-v="3">Kuat</button></div></div>
   <div class="acts"><button class="ghost" id="acNo">Batal</button><button class="go" id="acGo">Potong sekarang</button></div>
+</dialog>
+<dialog id="dTrans">
+  <h3>Transisi</h3>
+  <p class="small" id="trInfo"></p>
+  <div class="tgrid" id="trGrid"></div>
+  <div class="fld" style="margin-top:10px"><span>Durasi <b id="trDurV">0,5 dtk</b></span><input type="range" id="trDur" min="0.2" max="2" step="0.05" value="0.5"></div>
+  <div class="acts"><button class="ghost" id="trAll">Pakai di semua sambungan</button><button class="go" id="trClose">Selesai</button></div>
 </dialog>
 <dialog id="dCanvas">
   <h3>Format kanvas</h3>
@@ -907,7 +920,10 @@ function clipEl(c){
   l.textContent=lab;d.appendChild(l);
   d.title=`${lab}\n${fmtT(c.start)} – ${fmtT(cEnd(c))} (${fmtS(c.dur)})`;
   const hl=document.createElement('div');hl.className='hl';const hr=document.createElement('div');hr.className='hr';d.appendChild(hl);d.appendChild(hr);
-  if(c._tin){const t=document.createElement('div');t.className='tr';t.textContent=TSHORT[c.trans.type]||'◆';t.title='Transisi: '+(TRANS.find(x=>x[0]===c.trans.type)||['',''])[1];d.appendChild(t);}
+  // a small box at every cut between two touching clips on a video track: tap it to pick the transition
+  if(c.kind!=='audio'&&c.kind!=='text'&&trk(c.track)?.kind==='video'&&P.clips.some(x=>x!==c&&x.track===c.track&&Math.abs(cEnd(x)-c.start)<.02)){
+    const t=document.createElement('div');const on=c.trans&&c.trans.type;t.className='tr'+(on?'':' none');t.textContent=on?(TSHORT[c.trans.type]||'◆'):'+';
+    t.title=on?'Transisi: '+(TRANS.find(x=>x[0]===c.trans.type)||['',''])[1]+'. Ketuk untuk ganti':'Tambah transisi';t.setAttribute('role','button');t.setAttribute('aria-label',t.title);d.appendChild(t);}
   return d;
 }
 function paintClip(cvs,c,m){
@@ -971,7 +987,7 @@ rowsEl.addEventListener('pointerdown',e=>{
   if(exp&&exp.running)return;
   const c=clipById(ce.dataset.id);if(!c)return;
   ensureAudio();
-  if(e.target.classList.contains('tr')){selectOnly(c);setTimeout(()=>{const el=$('#pTrans');if(el)el.focus();},0);return;}
+  if(e.target.classList.contains('tr')){selectOnly(c);openTransPicker(c);return;}
   const mode=e.target.classList.contains('hl')?'l':e.target.classList.contains('hr')?'r':'move';
   if(e.ctrlKey||e.metaKey||e.shiftKey){if(sel.has(c.id)&&mode==='move'){sel.delete(c.id);if(primary===c.id)primary=null;afterSel();return;}sel.add(c.id);primary=c.id;}
   else if(!sel.has(c.id)){sel.clear();sel.add(c.id);primary=c.id;}
@@ -1667,6 +1683,21 @@ $('#acGo').onclick=async()=>{
   const cut=Math.max(0,before-after);
   toast(cut<.3?'Tidak ada bagian yang perlu dibuang.':`Autocut selesai: ${fmtS(cut)} dibuang${usedBest&&!usedSil?' (momen terbaik)':usedSil&&!usedBest?' (bagian diam)':''}. Tekan Urungkan kalau kurang pas.`);
 };
+
+/* ---------- transition picker for the box between two clips ---------- */
+let trClip=null;
+function openTransPicker(c){trClip=c;renderTransPicker();if(!$('#dTrans').open)$('#dTrans').showModal();}
+function renderTransPicker(){
+  const c=trClip;if(!c)return;const g=$('#trGrid');g.innerHTML='';const cur=c.trans?.type||'';
+  const cs=trackClips(c.track),i=cs.indexOf(c);$('#trInfo').textContent=`Sambungan sebelum klip ${i+1} di trek ${trk(c.track)?.name||''}.`;
+  for(const [k,n] of [['','Tanpa']].concat(TRANS)){const b=document.createElement('button');if(k===cur)b.className='on';b.innerHTML=`<b>${k?(TSHORT[k]||'◆'):'—'}</b>${n}`;
+    b.onclick=()=>{mut(()=>{c.trans=k?{type:k,d:c.trans?.d||+$('#trDur').value||.5}:null;});renderTransPicker();if(k){const p=c.start;seek(Math.max(0,p-.6));if(!playing)togglePlay();setTimeout(()=>{if(playing&&T>p+.8)pause();},1600);}};g.appendChild(b);}
+  const d=c.trans?.d||.5;$('#trDur').value=d;$('#trDurV').textContent=fmtS(d);$('#trDur').disabled=!c.trans;
+}
+$('#trDur').oninput=e=>{if(!trClip||!trClip.trans)return;liveEdit();trClip.trans.d=+e.target.value;$('#trDurV').textContent=fmtS(+e.target.value);rebuild();dirty=true;};
+$('#trDur').onchange=()=>endEdit();
+$('#trAll').onclick=()=>{const c=trClip;if(!c)return;const tt=c.trans?{...c.trans}:null;mut(()=>{trackClips(c.track).forEach((x,k)=>{if(k>0)x.trans=tt?{...tt}:null;});});toast(tt?'Transisi dipakai di semua sambungan trek ini.':'Semua transisi di trek ini dihapus.');renderTransPicker();};
+$('#trClose').onclick=()=>$('#dTrans').close();
 
 /* ---------- auto highlight (same analysis as Divcut HP) ---------- */
 const AS={total:15,clip:0,trans:'mix',td:.5,sync:true,kb:true,mode:'replace',music:''};
