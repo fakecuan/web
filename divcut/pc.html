@@ -2188,7 +2188,7 @@ function saveToLib(force){
   idx.unshift({id:P.id,name:P.name||'Proyek',saved:Date.now(),clips:P.clips.length,media:MEDIA.size,dur:P.total||0});
   return libWrite(idx);
 }
-function saveDraft(){try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}saveToLib(false);}
+function saveDraft(){saveToLib(false);try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}}
 function load(o){
   if(!o||o.app!=='divcut-pc'||!o.doc)throw new Error('Bukan file proyek Divcut PC');
   if(playing)pause();
@@ -2241,8 +2241,8 @@ async function openFromLib(id){
 }
 function openLib(){renderLibList();if(!$('#dProj').open)$('#dProj').showModal();}
 $('#bProj').onclick=openLib;$('#pClose').onclick=()=>$('#dProj').close();
-$('#bSaveNow').onclick=()=>{if(!hasContent()){toast('Belum ada yang disimpan. Tambah media dulu.');return;}clearTimeout(saveT);try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}
-  if(saveToLib(true)){const b=$('#bSaveNow');b.textContent='✓ Tersimpan';setTimeout(()=>{b.textContent='💾 Simpan';},1800);toast(`"${P.name}" tersimpan di Proyek saya.`);}};
+$('#bSaveNow').onclick=()=>{if(!hasContent()){toast('Belum ada yang disimpan. Tambah media dulu.');return;}clearTimeout(saveT);
+  if(saveToLib(true)){try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}const b=$('#bSaveNow');b.textContent='✓ Tersimpan';setTimeout(()=>{b.textContent='💾 Simpan';},1800);toast(`"${P.name}" tersimpan di Proyek saya.`);}};
 $('#pNew').onclick=()=>{if(hasContent())saveToLib(false);$('#dProj').close();newProject();toast('Proyek baru dibuat. Proyek sebelumnya tetap ada di Proyek saya.');};
 function newProject(){load({app:'divcut-pc',name:'Proyek baru',doc:{tracks:defaultTracks(),clips:[],ratio:P.ratio,bg:'#000000'},media:[]});P.id=null;try{localStorage.removeItem(DK);}catch(e){}}
 $('#pSave').onclick=()=>{const b=new Blob([JSON.stringify(serialize(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(P.name||'proyek').replace(/[\\/:*?"<>|]+/g,'')+'.divcut.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);toast('File proyek diunduh. Simpan bersama file videonya.');};
@@ -2295,7 +2295,7 @@ renderLib();renderTL();renderProps();sizeCanvas();updUndo();
 requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop);});
 try{const o=JSON.parse(localStorage.getItem(DK)||'null');
   if(o&&o.doc&&((o.doc.clips||[]).length||(o.media||[]).length)&&!(o.id&&localStorage.getItem(PK(o.id)))){// a draft from before the project list: keep it there
-    const id=o.id||'p'+Date.now().toString(36);o.id=id;localStorage.setItem(PK(id),JSON.stringify(o));
+    const id=o.id||'p'+Date.now().toString(36);o.id=id;localStorage.setItem(PK(id),JSON.stringify(o));localStorage.setItem(DK,JSON.stringify(o));
     const idx=libIndex().filter(x=>x.id!==id);idx.unshift({id,name:o.name||'Proyek',saved:Date.now(),clips:(o.doc.clips||[]).length,media:(o.media||[]).length,dur:0});libWrite(idx);}
 }catch(e){}
 if(libIndex().length)setTimeout(openLib,250);
