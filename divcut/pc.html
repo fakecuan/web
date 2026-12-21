@@ -243,6 +243,12 @@ body.fs #stage{padding:0}
       <div class="drop" id="dropImp" role="button" tabindex="0"><strong>Impor media</strong>Video, audio atau gambar. Bisa juga seret file ke jendela ini.</div>
       <div class="mgrid" id="mgrid"></div>
       <p class="hint" id="mhint">Seret media ke timeline, atau tekan + untuk menaruhnya di posisi playhead.</p>
+      <div class="capbox">
+        <strong>Gambar dan logo</strong>
+        <p class="hint">PNG dengan latar transparan tetap transparan. Gambar ditaruh sebagai lapisan di atas video, dan file aslinya dipakai apa adanya tanpa dikompres.</p>
+        <div class="btnrow"><button class="go" id="bImgAdd">🖼 Tambah gambar / logo</button></div>
+        <input type="file" id="fImg" multiple accept="image/png,image/webp,image/gif,image/jpeg,image/svg+xml,.png,.webp,.gif,.jpg,.jpeg,.svg" hidden>
+      </div>
       <div class="capbox sfxbox">
         <strong>Efek suara</strong>
         <p class="hint">Pustaka efek suara buatan Divcut, bebas dipakai. Bisa juga impor suara sendiri, misalnya MP3 yang kamu unduh.</p>
@@ -555,11 +561,17 @@ function rebuild(){
 /* ---------- media library ---------- */
 function kindOf(f){const t=f.type||'';if(t.startsWith('video'))return 'video';if(t.startsWith('audio'))return 'audio';if(t.startsWith('image'))return 'image';
   if(/\.(mp4|mov|webm|m4v|mkv|3gp|avi)$/i.test(f.name))return 'video';if(/\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(f.name))return 'audio';if(/\.(png|jpe?g|gif|webp|bmp|avif|heic)$/i.test(f.name))return 'image';return null;}
+function imgHasAlpha(img){
+  if(/\.(jpe?g|bmp)$/i.test(img.src||''))return false;
+  try{const w=Math.max(1,Math.min(96,img.naturalWidth)),h=Math.max(1,Math.round(w*img.naturalHeight/Math.max(1,img.naturalWidth)));
+    const cv=document.createElement('canvas');cv.width=w;cv.height=Math.min(h,192);const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,cv.width,cv.height);
+    const d=x.getImageData(0,0,cv.width,cv.height).data;for(let i=3;i<d.length;i+=4)if(d[i]<250)return true;}catch(e){}
+  return false;}
 const metaV=document.createElement('video');metaV.muted=true;metaV.preload='metadata';
 let metaBusy=Promise.resolve();
 function loadMeta(m){
   metaBusy=metaBusy.then(async()=>{
-    if(m.kind==='image'){const img=new Image();img.decoding='async';img.src=m.url;try{await img.decode();}catch(e){m.bad=true;}m.img=img;m.w=img.naturalWidth;m.h=img.naturalHeight;m.dur=Infinity;m.ready=true;return;}
+    if(m.kind==='image'){const img=new Image();img.decoding='async';img.src=m.url;try{await img.decode();}catch(e){m.bad=true;}m.img=img;m.w=img.naturalWidth;m.h=img.naturalHeight;m.dur=Infinity;m.alpha=!m.bad&&imgHasAlpha(img);m.ready=true;return;}
     metaV.src=m.url;const ok=await Promise.race([ev(metaV,'loadedmetadata',15000),ev(metaV,'error',15000).then(()=>false)]);
     if(!ok||!isFinite(metaV.duration)){
       // some files report Infinity until seeked to the end
@@ -607,6 +619,12 @@ async function pickFiles(){
   $('#fImp').click();
 }
 $('#fImp').onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs);};
+$('#bImgAdd').onclick=()=>$('#fImg').click();
+$('#fImg').onchange=e=>{const fs=[...e.target.files];e.target.value='';const ms=addFiles(fs).filter(m=>m.kind==='image');if(!ms.length)return;for(const m of ms)m.asLogo=true;
+  metaBusy.then(()=>{const ok=ms.filter(m=>!m.bad);if(!ok.length){toast('Gambar ini tidak bisa dibuka.',true);return;}
+    mut(()=>{for(const m of ok)newMediaClip(m,null,T);});
+    toast(ok.length>1?`${ok.length} gambar ditambahkan sebagai lapisan.`:`${ok[0].name} ditambahkan di pojok kanan atas${ok[0].alpha?', latar transparannya tetap':''}. Geser atau ubah ukurannya di pratinjau.`);
+    if(window.__hpSheet&&document.body.classList.contains('sh-left'))window.__hpSheet('media');});};
 $('#dropImp').onclick=pickFiles;$('#dropImp').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickFiles();}};
 let relinkTarget=null;
 $('#fRelink').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&relinkTarget){attachFile(relinkTarget,f,null);toast(`"${f.name}" dipakai untuk ${relinkTarget.name}.`);}relinkTarget=null;};
@@ -749,6 +767,7 @@ function drawClip(ctx,c,t,o){
   ctx.translate(cx,cy);const r=(c.rot||0)*Math.PI/180+(o.r||0);if(r)ctx.rotate(r);
   const sc=(c.scale??1)*(o.s||1)*kb;ctx.scale(sc,sc);
   const k=fit==='cover'?Math.max(W/w,H/h):Math.min(W/w,H/h);
+  if(c.kind==='image'){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';}
   ctx.drawImage(src,-w*k/2,-h*k/2,w*k,h*k);
   ctx.restore();
   c._bb={cx,cy,hw:w*k*sc/2,hh:h*k*sc/2,r,t};
@@ -1141,10 +1160,13 @@ function baseClip(kind,track,start,dur){return {id:nid(),kind,track,start,dur,in
 function newMediaClip(m,trackId,t){
   let tr=trackId&&trk(trackId);
   if(!accepts(tr,m.kind))tr=null;
-  const dur=m.kind==='image'?3:Math.max(MINLEN,m.dur||3);
-  if(!tr)tr=(m.kind==='audio')?freeTrack('audio',t,dur):mainTrack();
+  const asLay=m.kind==='image'&&!tr&&(m.alpha||m.asLogo);
+  const pEnd=P.clips.reduce((a,x)=>Math.max(a,cEnd(x)),0);
+  const dur=m.kind==='image'?(asLay&&pEnd-t>3?pEnd-Math.max(0,t):3):Math.max(MINLEN,m.dur||3);
+  if(!tr)tr=(m.kind==='audio')?freeTrack('audio',t,dur):asLay?freeTrack('image',t,dur):mainTrack();
   const c=baseClip(m.kind,tr.id,Math.max(0,t),dur);c.media=m.id;
   if(m.kind!=='audio'){c.fit=tr.main?(Math.abs((m.w/m.h)-(LW/LH))<.25?'cover':'blur'):'contain';if(!tr.main)c.scale=.55;}
+  if(asLay&&!tr.main){c.fit='contain';const k=Math.min(LW/m.w,LH/m.h);c.scale=Math.min(1,(LW*.28)/Math.max(1,m.w*k));const hw=m.w*k*c.scale/2/LW,hh=m.h*k*c.scale/2/LH;c.x=+(.5-hw-.04).toFixed(3);c.y=+(-.5+hh+.04*LW/LH).toFixed(3);}
   if(tr.main&&magnet){ // insert at the cut nearest to t
     const cs=trackClips(tr.id);let at=0;for(const x of cs){if(x.start+x.dur/2<=t)at=cEnd(x);}c.start=at-1e-4;
   }
