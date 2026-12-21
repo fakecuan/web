@@ -2085,7 +2085,7 @@ const FX={
 };
 const fxC=document.createElement('canvas'),fxX=fxC.getContext('2d');
 function fxRun(ctx,c,lt,dur){const d=FX[c.fx];if(!d)return;const cvs=ctx.canvas,W=cvs.width,H=cvs.height;if(!W||!H)return;
-  const a=(c.fxAmt??.7)*Math.max(0,Math.min(1,(dur-lt)/.1,['flash','darkflash','blink','punch'].includes(c.fx)?1:lt/.1+.0001));
+  const a=c.fxAmt??.7;
   if(fxC.width!==W||fxC.height!==H){fxC.width=W;fxC.height=H;}fxX.setTransform(1,0,0,1,0,0);fxX.clearRect(0,0,W,H);fxX.drawImage(cvs,0,0);
   ctx.save();ctx.setTransform(1,0,0,1,0,0);try{d.f(ctx,fxC,W,H,a,lt,clamp(lt/dur,0,1),c);}catch(e){}ctx.restore();}
 function applyFx(ctx,t){for(const c of P.clips){if(c.kind!=='fx'||t<c.start||t>=cEnd(c)||trk(c.track)?.hide)continue;fxRun(ctx,c,t-c.start,c.dur);}}
