@@ -1,1 +1,1 @@
-{"versionCode": 32, "versionName": "4.1", "notes": "Mengubah video H.265 kini mencari enkoder yang mau menyala dulu, termasuk enkoder software, jadi bisa jalan di DJI RC 2."}
+{"versionCode": 33, "versionName": "4.2", "notes": "Pengolah video Divcut sendiri: video H.265 yang tidak bisa diubah oleh perangkat (misalnya DJI RC 2) kini diubah oleh Divcut. Unduh sekitar 32 MB sekali."}

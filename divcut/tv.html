@@ -622,11 +622,74 @@ function loadMeta(m){
   }).then(()=>{renderLib();renderAutoVids();refreshMusicSel();if(m.kind==='video')queueFrames(m);if(m.kind!=='image')decodeAudio(m).then(()=>{if(P.clips.some(c=>c.media===m.id))renderTL();});
     for(const c of P.clips)if(c.media===m.id)fixClipToMedia(c,m);rebuild();renderTL();dirty=true;
     if((m.bad||m.noPic)&&m.convNote)toast(`Video "${m.name}" (kemungkinan H.265) tidak bisa diubah ke H.264: ${m.convNote}`,true);
-    else if(m.bad&&m.badVid)toast(`Video "${m.name}" tidak bisa dibaca di sini. Formatnya kemungkinan H.265 (HEVC), misalnya dari drone DJI. Ubah ke MP4 H.264, atau buka di APK Divcut 3.9 ke atas yang mengubahnya otomatis.`,true);
+    else if(m.bad&&m.badVid)toast(`Video "${m.name}" tidak bisa dibaca di sini. Formatnya kemungkinan H.265 (HEVC), misalnya dari drone DJI. Ubah ke MP4 H.264, lalu impor lagi.`,true);
     else if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);
     else if(m.noPic)toast(`Gambar "${m.name}" tidak bisa ditampilkan di sini, jadi hanya suaranya yang terpakai. Formatnya kemungkinan H.265 (HEVC). Ubah ke MP4 H.264, atau buka di APK Divcut yang mengubahnya otomatis.`,true);});
   return metaBusy;
 }
+// Divcut's own video converter (ffmpeg compiled to WebAssembly), for videos this device can't show,
+// e.g. 4K 10-bit H.265 from a DJI drone on a DJI RC 2. Downloaded once (about 32 MB), kept in the browser cache.
+const DVFF_VER='0.12.10',DVFF_CDN=`https://cdn.jsdelivr.net/npm/@ffmpeg/core@${DVFF_VER}/dist/umd/`;
+async function dvffBlobURL(name,type,onp){
+  const url=DVFF_CDN+name;let c=null;
+  try{c=await caches.open('divcut-ffmpeg-'+DVFF_VER);const hit=await c.match(url);if(hit)return URL.createObjectURL(new Blob([await hit.arrayBuffer()],{type}));}catch(e){c=null;}
+  const r=await fetch(url);if(!r.ok)throw new Error(`unduh pengolah gagal (${r.status})`);
+  const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(onp&&total)onp(got/total);}
+  const b=new Blob(parts,{type});try{if(c)await c.put(url,new Response(b,{headers:{'content-type':type}}));}catch(e){}
+  return URL.createObjectURL(b);
+}
+const DVFF_WORKER=`self.onmessage=async e=>{const d=e.data;try{importScripts(d.coreURL);
+const ff=await self.createFFmpegCore({mainScriptUrlOrBlob:d.coreURL+'#'+btoa(JSON.stringify({wasmURL:d.wasmURL}))});
+ff.setLogger(x=>{if(x&&x.message)self.postMessage({t:'log',m:x.message});});
+ff.setProgress(x=>self.postMessage({t:'p',p:x.progress}));
+ff.FS.mkdir('/in');ff.FS.mount(ff.FS.filesystems.WORKERFS,{blobs:[{name:'in.mp4',data:d.blob}]},'/in');
+ff.exec(...d.args);const ret=ff.ret;if(ret!==0)throw new Error('kode '+ret);
+const out=ff.FS.readFile('/out.mp4');self.postMessage({t:'done',data:out},[out.buffer]);}
+catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)});}};`;
+let dvffBusy=Promise.resolve();
+// onp(stage,frac): stage 'dl' while downloading the converter, 'conv' while converting. isCancelled(): stop early.
+function dvConvert(blob,key,onp,isCancelled){
+  const job=dvffBusy.then(()=>dvConvertNow(blob,key,onp,isCancelled));dvffBusy=job.catch(()=>{});return job;
+}
+async function dvConvertNow(blob,key,onp,isCancelled){
+  const ck=location.origin+'/divcut-conv/'+encodeURIComponent(key);let cc=null;
+  try{cc=await caches.open('divcut-conv');const hit=await cc.match(ck);if(hit){const b=await hit.blob();if(b.size)return b;}}catch(e){cc=null;}
+  onp&&onp('dl',0);
+  const coreURL=await dvffBlobURL('ffmpeg-core.js','text/javascript',f=>onp&&onp('dl',f*.02));
+  const wasmURL=await dvffBlobURL('ffmpeg-core.wasm','application/wasm',f=>onp&&onp('dl',.02+f*.98));
+  const w=new Worker(URL.createObjectURL(new Blob([DVFF_WORKER],{type:'text/javascript'})));
+  const vf="scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',format=yuv420p";
+  const args=['-i','/in/in.mp4','-map','0:v:0','-map','0:a:0?','-vf',vf,'-r','30','-c:v','libx264','-preset','ultrafast','-crf','23','-c:a','aac','-b:a','128k','-movflags','+faststart','/out.mp4'];
+  const out=await new Promise((res,rej)=>{let last='',dur=0;
+    const tick=setInterval(()=>{if(isCancelled&&isCancelled()){clearInterval(tick);w.terminate();rej(new Error('dibatalkan'));}},500);
+    const end=()=>{clearInterval(tick);w.terminate();};
+    w.onmessage=e=>{const d=e.data;
+      if(d.t==='log'){last=d.m;let m=/Duration: (\d+):(\d+):([\d.]+)/.exec(d.m);if(m&&!dur)dur=+m[1]*3600+ +m[2]*60+ +m[3];
+        m=/time=(\d+):(\d+):([\d.]+)/.exec(d.m);if(m&&dur&&onp)onp('conv',Math.min(.99,(+m[1]*3600+ +m[2]*60+ +m[3])/dur));}
+      else if(d.t==='p'){if(!dur&&onp&&d.p>0&&d.p<=1)onp('conv',d.p);}
+      else if(d.t==='done'){end();res(new Blob([d.data],{type:'video/mp4'}));}
+      else if(d.t==='err'){end();rej(new Error(d.m+(last?' · '+last.slice(0,160):'')));}};
+    w.onerror=e=>{end();rej(new Error(e.message||'pengolah berhenti'));};
+    w.postMessage({coreURL,wasmURL,blob,args});});
+  if(!out.size)throw new Error('hasilnya kosong');
+  try{if(cc)await cc.put(ck,new Response(out,{headers:{'content-type':'video/mp4'}}));}catch(e){}
+  onp&&onp('conv',1);return out;
+}
+
+(function(){const bar=document.createElement('div');bar.id='dvConvBar';bar.hidden=true;
+  bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:80;background:var(--panel,#1d1b26);color:var(--ink,#fff);border:1px solid var(--line,#444);border-radius:14px;padding:7px 14px;font-size:12.5px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:92vw;text-align:center';
+  document.body.appendChild(bar);
+  window.__divcutWasmNoPic=async m=>{if(!m.file)return null;bar.hidden=false;
+    const set=(st,f)=>{bar.textContent=st==='dl'?`Mengunduh pengolah video Divcut (sekitar 32 MB, sekali saja): ${Math.round(f*100)}%`:`Mengubah "${m.name}" ke H.264 dengan pengolah Divcut: ${Math.round(f*100)}%. Video 4K bisa butuh waktu lama, biarkan Divcut tetap terbuka.`;};
+    set('conv',0);
+    try{const b=await dvConvert(m.file,m.name+'|'+(m.size||m.file.size||0),set);
+      const f=new File([b],m.name,{type:'video/mp4',lastModified:Date.now()});
+      toast(`"${m.name}" sudah diubah ke H.264 dengan pengolah Divcut. File aslinya tidak diubah.`);
+      return {file:f,url:URL.createObjectURL(f)};}
+    catch(e){m.convNote='pengolah Divcut gagal ('+(e&&e.message||e)+')';return null;}
+    finally{bar.hidden=true;}};
+  if(!window.__divcutNoPic)window.__divcutNoPic=window.__divcutWasmNoPic;})();
 function fixClipToMedia(c,m){if(c.kind==='video'||c.kind==='audio'){if(m.dur&&c.in+c.dur*(c.speed||1)>m.dur+.05){c.dur=Math.max(MINLEN,(m.dur-c.in)/(c.speed||1));}}}
 function addFiles(files,dropAt){
   const added=[];let relinked=0;
@@ -2878,15 +2941,20 @@ if(NV.proxy&&D&&D.MEDIA){
   const makeProxy=(m,ref,onp,force)=>new Promise(res=>{const id='px'+m.id+'_'+Date.now();proxyWait.set(id,{prog:onp,done:(state,val)=>res({state,val})});
     try{if(force&&NV.convert)NV.convert(id,ref,m.size||0);else NV.proxy(id,ref,m.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
   // a video that plays only its sound here (e.g. H.265 from a DJI drone or controller): make an H.264 copy
-  if(NV.convert)window.__divcutNoPic=async m=>{const ref=refOf(m);if(!ref){m.convNote='Divcut tidak menemukan file aslinya. Coba pilih ulang videonya lewat Impor media.';return null;}
-    bar.hidden=false;bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil…`;
-    const r=await makeProxy(m,ref,f=>{bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil: ${Math.round(f*100)}%`;},true);
-    bar.hidden=true;
-    if(r.state!=='done'){m.convNote=r.state==='skip'?'videonya tidak perlu diubah, tapi tetap tidak terbaca.':'pengolah video perangkat ini gagal ('+(r.val||r.state)+').';return null;}
-    const b=await readRef(r.val,0);if(!b||!b.size){m.convNote='salinan H.264 sudah dibuat tapi tidak bisa dibuka.';return null;}
-    const f=new File([b],m.name,{type:'video/mp4',lastModified:m.mod||Date.now()});
-    toast(`"${m.name}" sudah diubah ke H.264 supaya gambarnya tampil. File aslinya tidak diubah.`);
-    return {file:f,url:URL.createObjectURL(f)};};
+  // phone's own video chips first; if they refuse (e.g. DJI RC 2), Divcut's own converter (WebAssembly)
+  if(NV.convert)window.__divcutNoPic=async m=>{const wasm=window.__divcutWasmNoPic;const ref=refOf(m);let why='';
+    if(ref){bar.hidden=false;bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil…`;
+      const r=await makeProxy(m,ref,f=>{bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil: ${Math.round(f*100)}%`;},true);
+      bar.hidden=true;
+      if(r.state==='done'){const b=await readRef(r.val,0);
+        if(b&&b.size){const f=new File([b],m.name,{type:'video/mp4',lastModified:m.mod||Date.now()});
+          toast(`"${m.name}" sudah diubah ke H.264 supaya gambarnya tampil. File aslinya tidak diubah.`);
+          return {file:f,url:URL.createObjectURL(f)};}
+        why='salinan H.264 tidak bisa dibuka';}
+      else why='pengolah video perangkat menolak';}
+    else why='file aslinya tidak ditemukan';
+    if(wasm){const w=await wasm(m);if(w)return w;m.convNote=(m.convNote||'')+'; sebelumnya: '+why;return null;}
+    m.convNote=why;return null;};
   function swapTo(m,which){const x=m.px&&m.px[which];if(!x||m.url===x.url)return;m.file=x.file;m.url=x.url;for(const s of (D.pool||[]))if(s.mid===m.id)s.url=null;if(D.changed)try{D.changed();}catch(e){}}
   async function run(list,mode){
     working=true;let n=0;
