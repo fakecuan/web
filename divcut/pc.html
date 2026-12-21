@@ -39,7 +39,7 @@ a{color:var(--teal)}
 .lnk{color:var(--mute);text-decoration:none;padding:0 8px}
 .lnk:hover{color:var(--ink)}
 #left,#right{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
-#left{grid-area:left;display:flex;flex-direction:column}
+#left{grid-area:left;display:flex;flex-direction:column;overflow-x:hidden}
 #right{grid-area:right;border-right:0;border-left:1px solid var(--line);padding:12px}
 .tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
 .tabs button{flex:1;padding:0 6px;background:transparent;color:var(--mute)}
@@ -76,7 +76,7 @@ a{color:var(--teal)}
 .chk{display:flex;align-items:center;gap:8px;cursor:pointer}
 .chk input{width:17px;height:17px;accent-color:var(--hot)}
 .vchk{display:grid;gap:4px;max-height:160px;overflow:auto;background:var(--panel2);border-radius:8px;padding:6px 8px}
-.vchk label{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vchk label{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 #center{grid-area:center;display:flex;flex-direction:column;min-height:0;background:#0c0b0e}
 #stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:12px}
 #cv{display:block;background:#000;box-shadow:0 0 0 1px var(--line);touch-action:none}
@@ -952,14 +952,14 @@ function newMediaClip(m,trackId,t){
 }
 function addAtPlayhead(m){if(!m.ready||m.bad){toast('Media ini belum siap dipakai.',true);return;}let c=null;mut(()=>{c=newMediaClip(m,null,T);});if(c&&trk(c.track)?.main)seek(cEnd(c));}
 const TEXTPRE=[
-  {name:'Judul besar',p:{text:'JUDUL KAMU',font:'Unbounded, sans-serif',size:110,bold:true,color:'#ffffff',stroke:4,strokeColor:'#000000',animIn:'pop',animOut:'fade',y:-.25}},
+  {name:'Judul besar',p:{text:'JUDUL KAMU',font:'Unbounded, sans-serif',size:140,bold:true,color:'#ffffff',stroke:4,strokeColor:'#000000',animIn:'pop',animOut:'fade',y:-.25}},
   {name:'Subjudul',p:{text:'Tulis subjudul di sini',font:'Figtree, sans-serif',size:64,bold:true,color:'#ffffff',shadow:true,animIn:'slide',animOut:'fade',y:-.12}},
   {name:'Teks dengan latar',p:{text:'Teks berlatar',font:'Figtree, sans-serif',size:62,bold:true,color:'#121014',box:true,boxColor:'#ffd23f',boxAlpha:1,animIn:'pop',animOut:'pop',y:.2}},
   {name:'Caption bawah',p:{text:'Caption video',font:'Figtree, sans-serif',size:52,bold:false,color:'#ffffff',box:true,boxColor:'#000000',boxAlpha:.6,animIn:'fade',animOut:'fade',y:.36}},
   {name:'Ketik satu per satu',p:{text:'Halo semua!',font:'"Courier New", monospace',size:72,bold:true,color:'#2fd4c2',stroke:3,strokeColor:'#000000',animIn:'type',animOut:'fade',y:0}},
   {name:'Merah tebal',p:{text:'WOW!',font:'Impact, sans-serif',size:150,bold:false,color:'#ff4f3a',stroke:6,strokeColor:'#ffffff',animIn:'pop',animOut:'pop',y:0,rot:-6}}];
 function addText(pre){mut(()=>{const tr=freeTrack('text',T,3);const c=Object.assign(baseClip('text',tr.id,T,3),{text:'Teks',size:80,color:'#ffffff',font:'Figtree, sans-serif',bold:true,animIn:'fade',animOut:'fade'},JSON.parse(JSON.stringify(pre.p)));delete c.speed;delete c.vol;delete c.in;P.clips.push(c);sel.clear();sel.add(c.id);primary=c.id;});}
-$('#tpre').innerHTML='';TEXTPRE.forEach(p=>{const b=document.createElement('button');b.innerHTML=`<span style="font:${p.p.bold?800:500} 17px ${p.p.font};color:${p.p.box?p.p.boxColor:p.p.color}">${p.name}</span>`;b.onclick=()=>addText(p);$('#tpre').appendChild(b);});
+$('#tpre').innerHTML='';TEXTPRE.forEach(p=>{const b=document.createElement('button');b.innerHTML=`<span style="font:${p.p.bold?800:500} 17px ${p.p.font};color:${p.p.color};${p.p.box?`background:${p.p.boxColor};padding:2px 8px;border-radius:5px;`:''}${p.p.stroke?`-webkit-text-stroke:1px ${p.p.strokeColor};`:''}">${p.name}</span>`;b.onclick=()=>addText(p);$('#tpre').appendChild(b);});
 
 /* editing commands */
 function splitAt(t){
