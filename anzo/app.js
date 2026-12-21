@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '2.5';          // naikkan setiap ada perubahan
+const APP_VERSION = '2.6';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -422,12 +422,15 @@ async function buildPdf(proj, pages, q) {
   const meta = { v: 1, app: 'ANZO Studio Revisi', stamp, pages: [] };
   const ref = pages.find(p => p.ptW); const refLong = ref ? Math.max(ref.ptW, ref.ptH) : null;
   const sizes = [], gen = [];
+  // salin semua halaman yang tidak berubah dalam satu kali (font & logo yang dipakai bersama tidak digandakan)
+  const keep = src ? pages.filter(pg => pg.pdfIndex != null && pg.pdfIndex < src.getPageCount() && !pageDirty(pg)).map(pg => pg.pdfIndex) : [];
+  const uniq = [...new Set(keep)], copied = {}; if (uniq.length) (await out.copyPages(src, uniq)).forEach((cp, k) => { copied[uniq[k]] = cp; });
   for (let i = 0; i < pages.length; i++) {
     busy(`Menyusun halaman ${i + 1} dari ${pages.length}…`);
     const pg = pages[i], v = curV(pg);
     const m = { name: pg.name, note: pg.note, target: pg.target, done: pg.done, marks: pg.marks, stamped: stamp };
     if (src && pg.pdfIndex != null && pg.pdfIndex < src.getPageCount() && !pageDirty(pg)) {
-      const [cp] = await out.copyPages(src, [pg.pdfIndex]); out.addPage(cp);           // halaman tidak berubah: salin utuh (vektor tetap)
+      let cp = copied[pg.pdfIndex]; if (cp) delete copied[pg.pdfIndex]; else [cp] = await out.copyPages(src, [pg.pdfIndex]); out.addPage(cp);   // halaman tidak berubah: salin utuh (vektor tetap)
       if (pg.pdfStamped) pdfRemoveStamp(cp);
       if (stamp) { pdfFreshStream(cp); pdfDrawStamp(cp, i + 1, font); }
     } else if (v.kind === 'vector') {
@@ -854,6 +857,7 @@ function projMenu(p) {
   menu(p.name, [
     { label: 'Buka', fn: () => go('#p-' + p.id) },
     { label: 'Ganti nama projek', fn: async () => { const n = await ask('Nama projek', p.name); if (n) { p.name = n; await saveProj(p); renderProjects(); } } },
+    { label: '📤 Bagikan PDF (WhatsApp, dll)', sub: 'Kirim PDF terbaru, termasuk perubahan yang belum disimpan', fn: () => sharePdf(p) },
     { label: 'Simpan PDF', sub: p.gd ? 'Menimpa file di Google Drive' : 'Menimpa file PDF-nya', fn: () => saveProject(p) },
     { label: 'Hapus projek dari aplikasi', sub: 'File PDF aslinya tidak ikut terhapus', danger: true, fn: async () => {
       if (!await confirmBox('Hapus projek?', `"${p.name}" akan dihapus dari aplikasi ini. File PDF aslinya tetap ada.`)) return;
@@ -903,6 +907,7 @@ function pageMenu(pg, i, n) {
     i < n - 1 && { label: 'Pindah ke belakang →', fn: () => movePage(pg, i + 1) },
     n > 2 && { label: 'Pindah ke posisi…', fn: async () => { const v = await ask(`Pindah ke posisi (1–${n})`, String(i + 1), { type: 'number', ok: 'Pindah' }); if (v) movePage(pg, (+v || 1) - 1); } },
     { label: pg.done ? 'Tandai belum selesai' : 'Tandai selesai', fn: async () => { pg.done = !pg.done; await savePage(pg); p.dirty = true; await saveProj(p); renderProject(); } },
+    { label: '📤 Bagikan gambar halaman (WhatsApp, dll)', fn: () => sharePageImage(pg) },
     { label: 'Simpan gambar halaman', fn: () => exportPageImage(pg) },
     { label: 'Hapus halaman', danger: true, fn: async () => {
       if (p.pages.length <= 1) { toast('Projek minimal punya 1 halaman'); return; }
@@ -943,6 +948,30 @@ async function addPagesFromPdf(blob) {
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isOffscreenCanvasSupported: false }).promise;
   for (let i = 1; i <= pdf.numPages; i++) { busy(`Menambah halaman ${i} dari ${pdf.numPages}…`); const page = await pdf.getPage(i); const r = await renderPdfPage(page); const pg = await newPage(p, r.blob, nextPageName(p), { ptW: r.ptW, ptH: r.ptH }); p.pages.push(pg.id); }
   pdf.destroy(); p.dirty = true; await saveProj(p); busy(); renderProject();
+}
+/* ---------- bagikan (WhatsApp, dll) ---------- */
+async function shareBlob(blob, name, title) {
+  if (BR && BR.share) { const tk = BR.temp(name); const r = await apkWrite(tk, blob); if (r !== 'ok') throw new Error(r); BR.share(tk, blob.type, '', title); return; }
+  const file = new File([blob], name, { type: blob.type });
+  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) { downloadBlob(blob, name); toast('Browser ini tidak bisa langsung berbagi file. File diunduh, kirim lewat WhatsApp dari folder Download.', 6000); return; }
+  // berbagi harus dari ketukan: tampilkan tombol setelah file siap
+  await openSheet((c, close) => {
+    c.innerHTML = `<h3>${esc(title)}</h3><p>${esc(name)} · ${fmtSize(blob.size)}</p><div class="acts"><button class="btn" data-x>Batal</button><button class="btn pri" data-ok>📤 Bagikan</button></div>`;
+    c.querySelector('[data-x]').onclick = () => close();
+    c.querySelector('[data-ok]').onclick = async () => { try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== 'AbortError') toast('Gagal berbagi: ' + e.message); } close(); };
+  });
+}
+async function sharePdf(proj) {
+  if (!proj) return;
+  if (ED.saveT) await saveEdit();
+  try { const pages = await getPages(proj); const built = await buildPdf(proj, pages, quality()); busy();
+    await shareBlob(new Blob([built.bytes], { type: 'application/pdf' }), proj.fileName || safeName(proj.name) + '.pdf', 'Bagikan PDF'); }
+  catch (e) { busy(); toast('Gagal menyiapkan PDF: ' + e.message, 5000); }
+}
+async function sharePageImage(pg) {
+  try { busy('Menyiapkan gambar…'); const b = await pageImage(pg); busy(); const ext = /jpe?g/.test(b.type) ? 'jpg' : 'png';
+    await shareBlob(b, `${safeName(STATE.proj.name)} - ${safeName(pg.name)}.${ext}`, 'Bagikan gambar halaman'); }
+  catch (e) { busy(); toast('Gagal: ' + e.message, 5000); }
 }
 async function exportPageImage(pg) {
   busy('Menyiapkan gambar…'); const b = await pageImage(pg); busy();
@@ -2141,6 +2170,7 @@ function bindUI() {
   $('#projBack').onclick = () => go('#');
   $('#projTitle').onclick = async () => { const p = STATE.proj; const n = await ask('Nama projek', p.name); if (n) { p.name = n; await saveProj(p); renderProject(); } };
   $('#projSave').onclick = () => saveProject(STATE.proj);
+  $('#projShare').onclick = () => sharePdf(STATE.proj);
   $('#projMore').onclick = projMoreMenu;
   $('#addPageBtn').onclick = addPageFlow;
   $('#edBack').onclick = () => go('#p-' + STATE.proj.id);
