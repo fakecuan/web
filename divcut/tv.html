@@ -608,12 +608,19 @@ function loadMeta(m){
       if(ok&&metaV.duration===Infinity){metaV.currentTime=1e9;await ev(metaV,'durationchange',4000);}
     }
     m.dur=isFinite(metaV.duration)&&metaV.duration>0?metaV.duration:0;m.w=metaV.videoWidth;m.h=metaV.videoHeight;
-    if(m.kind==='video'&&!m.w)m.kind='audio';
+    // a video whose picture this browser can't show (e.g. H.265 from a drone): the app may make an H.264 copy
+    if(m.kind==='video'&&!m.w&&ok&&window.__divcutNoPic){metaV.removeAttribute('src');metaV.load();
+      let rep=null;try{rep=await window.__divcutNoPic(m);}catch(e){rep=null;}
+      if(rep&&rep.url){m.file=rep.file;m.url=rep.url;m.conv=true;metaV.src=m.url;
+        if(await Promise.race([ev(metaV,'loadedmetadata',15000),ev(metaV,'error',15000).then(()=>false)])){
+          m.dur=isFinite(metaV.duration)&&metaV.duration>0?metaV.duration:m.dur;m.w=metaV.videoWidth;m.h=metaV.videoHeight;}}}
+    if(m.kind==='video'&&!m.w){m.kind='audio';m.noPic=true;}
     if(!m.dur){m.bad=true;}
     m.ready=true;metaV.removeAttribute('src');metaV.load();
   }).then(()=>{renderLib();renderAutoVids();refreshMusicSel();if(m.kind==='video')queueFrames(m);if(m.kind!=='image')decodeAudio(m).then(()=>{if(P.clips.some(c=>c.media===m.id))renderTL();});
     for(const c of P.clips)if(c.media===m.id)fixClipToMedia(c,m);rebuild();renderTL();dirty=true;
-    if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);});
+    if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);
+    else if(m.noPic)toast(`Gambar "${m.name}" tidak bisa ditampilkan di sini, jadi hanya suaranya yang terpakai. Formatnya kemungkinan H.265 (HEVC). Ubah ke MP4 H.264, atau buka di APK Divcut yang mengubahnya otomatis.`,true);});
   return metaBusy;
 }
 function fixClipToMedia(c,m){if(c.kind==='video'||c.kind==='audio'){if(m.dur&&c.in+c.dur*(c.speed||1)>m.dur+.05){c.dur=Math.max(MINLEN,(m.dur-c.in)/(c.speed||1));}}}
@@ -2862,8 +2869,18 @@ if(NV.proxy&&D&&D.MEDIA){
   const prevCb=window.__sorotProxy;
   window.__sorotProxy=(id,state,val)=>{const w=proxyWait.get(id);if(!w){if(prevCb)prevCb(id,state,val);return;}
     if(state==='prog'){w.prog(parseFloat(val)||0);return;}proxyWait.delete(id);w.done(state,val);};
-  const makeProxy=(m,ref,onp)=>new Promise(res=>{const id='px'+m.id+'_'+Date.now();proxyWait.set(id,{prog:onp,done:(state,val)=>res({state,val})});
-    try{NV.proxy(id,ref,m.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
+  const makeProxy=(m,ref,onp,force)=>new Promise(res=>{const id='px'+m.id+'_'+Date.now();proxyWait.set(id,{prog:onp,done:(state,val)=>res({state,val})});
+    try{if(force&&NV.convert)NV.convert(id,ref,m.size||0);else NV.proxy(id,ref,m.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
+  // a video that plays only its sound here (e.g. H.265 from a DJI drone or controller): make an H.264 copy
+  if(NV.convert)window.__divcutNoPic=async m=>{const ref=refOf(m);if(!ref)return null;
+    bar.hidden=false;bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil…`;
+    const r=await makeProxy(m,ref,f=>{bar.textContent=`Mengubah format "${m.name}" supaya gambarnya tampil: ${Math.round(f*100)}%`;},true);
+    bar.hidden=true;
+    if(r.state!=='done'){toast(`Format "${m.name}" tidak bisa diubah di perangkat ini, jadi hanya suaranya yang terpakai.`,true);return null;}
+    const b=await readRef(r.val,0);if(!b||!b.size)return null;
+    const f=new File([b],m.name,{type:'video/mp4',lastModified:m.mod||Date.now()});
+    toast(`"${m.name}" sudah diubah ke H.264 supaya gambarnya tampil. File aslinya tidak diubah.`);
+    return {file:f,url:URL.createObjectURL(f)};};
   function swapTo(m,which){const x=m.px&&m.px[which];if(!x||m.url===x.url)return;m.file=x.file;m.url=x.url;for(const s of (D.pool||[]))if(s.mid===m.id)s.url=null;if(D.changed)try{D.changed();}catch(e){}}
   async function run(list,mode){
     working=true;let n=0;

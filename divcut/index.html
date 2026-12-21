@@ -359,6 +359,7 @@ async function analyze(v,i,n){
   an.src=v.url;an.muted=true;
   if(!(await ev(an,'loadedmetadata',15000))){v.bad=true;return;}
   v.dur=an.duration;v.w=an.videoWidth;v.h=an.videoHeight;
+  if(!v.w){v.bad=true;v.noPic=true;return;}
   if(!isFinite(v.dur)||!v.dur){v.bad=true;return;}
   an.currentTime=0;await ev(an,'seeked',4000);
   v.samples=[];v._p=null;
@@ -975,11 +976,22 @@ const proxyWait=new Map();
 window.__sorotProxy=(id,state,val)=>{const w=proxyWait.get(id);if(!w)return;
   if(state==='prog'){w.prog&&w.prog(parseFloat(val)||0);return;}
   proxyWait.delete(id);w.done(state,val);};
-function makeProxy(v,onProg){
+function makeProxy(v,onProg,force){
   return new Promise(res=>{const id='v'+v.id+'_'+Date.now();
     proxyWait.set(id,{prog:onProg,done:(state,val)=>res({state,val})});
-    try{NV.proxy(id,v.ref,v.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
+    try{if(force&&NV.convert)NV.convert(id,v.ref,v.size||0);else NV.proxy(id,v.ref,v.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
 }
+// Some phones' video files (e.g. H.265 from a DJI drone or controller) play only their sound here.
+// Such a video gets an H.264 copy made by the phone itself, whatever its size.
+const picV=document.createElement('video');picV.muted=true;picV.preload='metadata';
+async function picOK(v){
+  if(!v.url)return true;picV.src=v.url;
+  const ok=await Promise.race([ev(picV,'loadedmetadata',12000),ev(picV,'error',12000).then(()=>false)]);
+  const w=picV.videoWidth;picV.removeAttribute('src');picV.load();
+  return !!(ok&&w);
+}
+function noPicNote(){const n=S.videos.filter(v=>v.noPic).length;
+  return n?` ${n} video hanya terbaca suaranya karena formatnya (kemungkinan H.265/HEVC) tidak bisa ditampilkan di sini. Ubah ke MP4 H.264, atau pakai APK Divcut terbaru yang mengubahnya otomatis.`:'';}
 async function useProxy(v,uri){
   const b=await loadRef(uri,0,null);if(!b||!b.size)return false;
   const blob=b.type==='video/mp4'?b:new Blob([b],{type:'video/mp4'});
@@ -993,9 +1005,11 @@ async function ensureProxies(list){
   for(let i=0;i<todo.length&&!cancelAn;i++){const v=todo[i];v.proxyTried=true;
     $('#ovS').textContent=`Memeriksa video ${i+1} dari ${todo.length}: ${v.name}`;
     const setBar=f=>$('#ovBar').style.width=((i+clamp(f,0,1))/todo.length*100).toFixed(1)+'%';setBar(0);
-    const r=await makeProxy(v,f=>{setBar(f);$('#ovS').textContent=`Memperkecil video ${i+1} dari ${todo.length} (4K ke 1080p): ${Math.round(f*100)}%`;});
+    const force=!!NV.convert&&!(await picOK(v));
+    const r=await makeProxy(v,f=>{setBar(f);$('#ovS').textContent=force?`Mengubah format video ${i+1} dari ${todo.length} supaya gambarnya tampil: ${Math.round(f*100)}%`:`Memperkecil video ${i+1} dari ${todo.length} (4K ke 1080p): ${Math.round(f*100)}%`;},force);
     if(cancelAn)break;
-    if(r.state==='done'&&await useProxy(v,r.val)){made++;thumb(v.url,.5,v.canvas);}
+    if(r.state==='done'&&await useProxy(v,r.val)){made++;v.noPic=false;v.bad=false;v.ok=false;thumb(v.url,.5,v.canvas);}
+    else if(force)v.noPic=true;
   }
   return made;
 }
@@ -1115,7 +1129,11 @@ function applyWork(v){
   return r;
 }
 async function nativeFind(list){
-  const jobs=list.map(v=>({ref:v.ref,size:v.size||0,name:v.name,proxy:!!(NV.proxy&&!v.pref&&!v.proxyTried),an:!v.ok&&!v.bad}));
+  if(NV.convert){$('#ov').classList.add('on');$('#ovT').textContent='Menyiapkan video';
+    for(let i=0;i<list.length;i++){const v=list[i];if(v.pref||v.proxyTried){v.force=false;continue;}
+      $('#ovS').textContent=`Memeriksa video ${i+1} dari ${list.length}: ${v.name}`;
+      v.force=!(await picOK(v));if(v.force){v.ok=false;v.bad=false;}}}
+  const jobs=list.map(v=>({ref:v.ref,size:v.size||0,name:v.name,proxy:!!(NV.proxy&&!v.pref&&!v.proxyTried),force:!!v.force,an:!v.ok&&!v.bad}));
   const st0=NV.workStart(JSON.stringify(jobs));
   if(st0!=='ok'&&st0!=='busy')return false;
   cancelAn=false;$('#ov').classList.add('on');$('#ovT').textContent='Mencari momen terbaik';
@@ -1126,13 +1144,13 @@ async function nativeFind(list){
     let st={};try{st=JSON.parse(NV.workStatus()||'{}');}catch(e){}
     if(cancelAn){NV.workCancel();break;}
     if(st.state==='run'&&st.n){const f=(st.i+clamp(st.f||0,0,1))/st.n;$('#ovBar').style.width=(f*100).toFixed(1)+'%';
-      $('#ovS').textContent=`${st.phase==='proxy'?'Memperkecil video 4K':'Menganalisis'} ${st.i+1} dari ${st.n}: ${st.name||''} · ${Math.round(f*100)}%. Boleh buka aplikasi lain, nanti ada notifikasi.`;}
+      $('#ovS').textContent=`${st.phase==='proxy'?'Menyiapkan salinan video':'Menganalisis'} ${st.i+1} dari ${st.n}: ${st.name||''} · ${Math.round(f*100)}%. Boleh buka aplikasi lain, nanti ada notifikasi.`;}
     if(st.state&&st.state!=='run')break;
   }
   window.__sorotWork=null;
   let proxied=0;
   for(const v of list){const r=applyWork(v);if(!r)continue;
-    if(r.proxy&&!v.pref){v.proxyTried=true;if(await useProxy(v,r.proxy)){proxied++;thumb(v.url,.5,v.canvas);}}else v.proxyTried=true;
+    if(r.proxy&&!v.pref){v.proxyTried=true;if(await useProxy(v,r.proxy)){proxied++;v.noPic=false;thumb(v.url,.5,v.canvas);}}else{v.proxyTried=true;if(v.force)v.noPic=true;}
     if(r.bad){v.bad=true;continue;}
     if(r.samples){v.dur=r.dur||v.dur;v.w=r.w||v.w;v.h=r.h||v.h;
       v.samples=r.samples.map(a=>({t:a[0],mo:a[1],sc:a[2],sh:a[3],br:a[4],sat:a[5]}));
@@ -1150,7 +1168,7 @@ $('#bFind').onclick=async()=>{
     if(await nativeFind(nlist)){
       if(cancelAn){say('Dibatalkan.');return;}
       const bad=S.videos.filter(v=>v.bad).length;reselect(false);
-      say(S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.',!S.segs.length);
+      say((S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.')+noPicNote(),!S.segs.length);
       return;}
   }
   if(NV&&NV.proxy&&S.videos.some(v=>v.ref&&!v.pref&&!v.proxyTried&&!v.missing)){
@@ -1171,7 +1189,7 @@ $('#bFind').onclick=async()=>{
   }
   const bad=S.videos.filter(v=>v.bad).length;
   reselect(false);
-  say(S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.',!S.segs.length);
+  say((S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.')+noPicNote(),!S.segs.length);
 };
 function reselect(quiet){
   stopEngine();
