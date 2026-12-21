@@ -188,13 +188,16 @@ body.fs #stage{padding:0}
 .tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:min(46vh,420px);overflow:auto}
 .tgrid button{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel2);border:2px solid transparent;white-space:normal;font-size:12.5px}
 .tgrid button b{font-size:15px}
-.tgrid button.on{border-color:var(--hot)}
+.tgrid button.on{border-color:var(--hot);color:var(--ink);background:var(--panel2)}
 .sfxbox{margin-top:12px}
 .sfxbox .btnrow,.psec .btnrow{display:flex;gap:6px;flex-wrap:wrap}
 .sfxbox .btnrow button{flex:1 1 140px;min-height:38px}
 .sfximp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .sfximp a{color:var(--hot);font-weight:600;font-size:13px}
 #sfxGrid button b{font-size:13px;opacity:.8}
+#sfxGrid button{position:relative}
+.sfxdel{position:absolute;top:2px;right:4px;width:22px;height:22px;line-height:22px;border-radius:50%;font-size:15px;opacity:.7}
+.sfxdel:hover{background:var(--line);opacity:1}
 .tbasic summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin:4px 0}
 @media(max-width:1180px){#app{grid-template-columns:250px minmax(0,1fr) 260px}#projName{width:130px}}
 </style>
@@ -382,8 +385,8 @@ body.fs #stage{padding:0}
   <p class="small">Ketuk suara untuk mendengarnya dulu.</p>
   <div class="chips" id="sfxCats" style="margin:8px 0"></div>
   <div class="tgrid" id="sfxGrid"></div>
-  <div class="sfximp"><button class="ghost" id="sfxImp">Impor suara sendiri</button><a href="https://www.myinstants.com/en/search/?name=meme" target="_blank" rel="noopener">Cari suara di Myinstants ↗</a></div>
-  <p class="small">Suara dari Myinstants diunggah orang lain dan banyak yang diambil dari acara atau lagu berhak cipta. Unduh MP3-nya di sana lalu impor ke sini, dan pakai yang memang boleh kamu pakai.</p>
+  <div class="sfximp"><button class="ghost" id="sfxImp">Impor ke Pustaka saya</button><a id="sfxMi" href="https://www.myinstants.com/en/search/?name=meme" target="_blank" rel="noopener">Cari di Myinstants ↗</a><input type="file" id="fSfxLib" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple hidden></div>
+  <p class="small" id="sfxMiHint">Suara Myinstants diunggah orang lain, dan banyak yang diambil dari acara atau lagu berhak cipta, jadi pakai yang memang boleh kamu pakai. Suara di Pustaka saya tersimpan di perangkat ini dan bisa dipakai di semua proyek.</p>
   <div class="acts"><button class="ghost" id="sfxClose">Tutup</button><button class="go" id="sfxGo" disabled>Tambah di playhead</button></div>
 </dialog>
 <dialog id="dAutoSfx">
@@ -1183,7 +1186,7 @@ $('#split').addEventListener('pointerdown',e=>{const sp=$('#split');sp.setPointe
 /* ---------- library panel ---------- */
 function renderLib(){
   const g=$('#mgrid');g.innerHTML='';
-  for(const m of MEDIA.values()){if(m.sfx)continue;
+  for(const m of MEDIA.values()){if(m.sfx||m.lib)continue;
     const d=document.createElement('div');d.className='mcard'+(m.missing?' miss':'');d.draggable=!m.missing;d.dataset.id=m.id;
     const th=document.createElement('div');th.className='th';
     if(m.kind==='image'&&m.url&&!m.missing){const im=document.createElement('img');im.src=m.url;im.alt='';th.appendChild(im);}
@@ -1538,7 +1541,7 @@ async function clipAudio16(c){
 function capSources(){
   const v=$('#capSrc').value,tk=id=>trk(id),ok=c=>isAV(c)&&c.media&&!tk(c.track)?.mute&&(c.vol??1)>0;
   if(v==='sel')return selClips().filter(ok);
-  return P.clips.filter(c=>ok(c)&&(v==='all'?(tk(c.track)?.main||c.kind==='audio'):v==='main'?tk(c.track)?.main:c.kind==='audio')&&!MEDIA.get(c.media)?.sfx).sort((a,b)=>a.start-b.start);
+  return P.clips.filter(c=>ok(c)&&(v==='all'?(tk(c.track)?.main||c.kind==='audio'):v==='main'?tk(c.track)?.main:c.kind==='audio')&&!MEDIA.get(c.media)?.sfx&&!MEDIA.get(c.media)?.lib).sort((a,b)=>a.start-b.start);
 }
 // split recognised text into captions with estimated word times
 function toCaptions(chunks,c,maxW){
@@ -1730,7 +1733,7 @@ $('#trClose').onclick=()=>$('#dTrans').close();
 
 /* ---------- sound effects: built-in synthesized library, own imports, auto SFX from text ---------- */
 /* Every built-in sound is synthesized here with Web Audio, so it is Divcut's own and free to use. */
-const SFX_CATS=[['trans','Transisi'],['impact','Dampak'],['meme','Meme & kartun'],['ui','Notifikasi'],['mood','Suasana'],['own','Suara impor']];
+const SFX_CATS=[['trans','Transisi'],['impact','Dampak'],['meme','Meme & kartun'],['ui','Notifikasi'],['mood','Suasana'],['own','Pustaka saya']];
 function sfxRng(seed){let a=0;for(const ch of seed)a=(a*31+ch.charCodeAt(0))|0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function sfxNoise(ac,dur,rnd){const b=ac.createBuffer(1,Math.max(1,Math.ceil(ac.sampleRate*dur)),ac.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd()*2-1;const s=ac.createBufferSource();s.buffer=b;return s;}
 function sfxEnv(g,t,a,d,peak,hold){const p=g.gain;p.setValueAtTime(0.0001,t);p.linearRampToValueAtTime(peak,t+a);if(hold)p.setValueAtTime(peak,t+a+hold);p.exponentialRampToValueAtTime(0.0001,t+a+(hold||0)+d);}
@@ -1758,9 +1761,15 @@ const SFX={
   bwom:{n:'Bwom',c:'impact',d:1.6,lead:0,f:(ac,o,r)=>{const rv=sReverb(ac,o,r,1.2,.45);const dr=sDrive(ac,o,4);dr.connect(rv);sTone(ac,dr,{t:0,f:110,f2:48,glide:.35,a:.004,d:1.1,peak:.9});sTone(ac,dr,{t:0,f:220,f2:96,glide:.35,a:.004,d:.4,peak:.25,type:'triangle'});}},
   hit:{n:'Kaget',c:'impact',d:2.2,lead:0,f:(ac,o,r)=>{const rv=sReverb(ac,o,r,2,.5);sTone(ac,rv,{t:0,f:70,f2:40,glide:.6,a:.004,d:1.2,peak:.9});sTone(ac,o,{t:0,f:70,f2:40,glide:.6,a:.004,d:.8,peak:.7});sNoiseHit(ac,rv,r,{t:0,a:.002,d:.6,ft:'highpass',f:2500,q:.5,peak:.5});for(const k of [1,1.5,2.02,3.1])sTone(ac,rv,{t:0,f:220*k,a:.01,d:1.4,peak:.08,type:'sawtooth',lp:2500});}},
   dundun:{n:'Dun dun dun',c:'impact',d:2.9,lead:0,f:(ac,o,r)=>{const rv=sReverb(ac,o,r,1.8,.4);[[0,98,.35],[.42,92,.35],[.84,73,1.7]].forEach(([t,f,d])=>{for(const k of [1,1.5,2,3])sTone(ac,rv,{t,f:f*k,a:.02,d,peak:.22/k,type:'sawtooth',lp:900});sTone(ac,o,{t,f:f/2,a:.01,d,peak:.5});});}},
+  punch:{n:'Pukulan',c:'impact',d:.6,lead:0,f:(ac,o,r)=>{const dr=sDrive(ac,o,3);sTone(ac,dr,{t:0,f:120,f2:50,glide:.12,a:.002,d:.25,peak:.9});sNoiseHit(ac,o,r,{t:0,a:.001,d:.12,ft:'lowpass',f:2500,q:.6,peak:.8});sNoiseHit(ac,o,r,{t:.005,a:.001,d:.06,f:1200,q:1,peak:.4});}},
+  slap:{n:'Tamparan',c:'impact',d:.45,lead:0,f:(ac,o,r)=>{sNoiseHit(ac,o,r,{t:0,a:.001,d:.09,ft:'highpass',f:1200,q:.5,peak:1});sNoiseHit(ac,o,r,{t:0,a:.001,d:.18,f:2500,q:.8,peak:.4});sTone(ac,o,{t:0,f:300,f2:150,glide:.05,a:.001,d:.06,peak:.3});}},
+  zap:{n:'Setrum',c:'impact',d:.7,lead:0,f:(ac,o,r)=>{for(let i=0;i<18;i++)sTone(ac,o,{t:i*.03,f:300+r()*2600,type:'sawtooth',a:.001,d:.035,peak:.2});sTone(ac,o,{t:0,f:2400,f2:150,glide:.5,type:'square',a:.002,d:.55,peak:.12});}},
+  creepy:{n:'Horor',c:'impact',d:3.4,lead:0,f:(ac,o,r)=>{const rv=sReverb(ac,o,r,2.4,.6);for(const [f,k] of [[55,1],[58.3,1],[82.4,.6],[116.5,.35]])sTone(ac,rv,{t:0,f,a:1.2,hold:1,d:1.1,peak:.25*k,type:'sawtooth',lp:500,vib:.3,vibD:1.5});sNoiseHit(ac,rv,r,{t:.2,a:1.5,d:1.5,f:300,f2:900,q:6,peak:.25});sTone(ac,rv,{t:2.2,f:1760,f2:1660,glide:.8,a:.05,d:1,peak:.12,vib:5,vibD:15});}},
   boing:{n:'Boing',c:'meme',d:.8,lead:0,f:(ac,o,r)=>{sTone(ac,o,{t:0,f:160,f2:420,glide:.18,a:.005,d:.7,peak:.7,vib:13,vibD:60});}},
   pop:{n:'Pop',c:'meme',d:.2,lead:0,f:(ac,o,r)=>{sTone(ac,o,{t:0,f:700,f2:180,glide:.06,a:.002,d:.1,peak:.8});sNoiseHit(ac,o,r,{t:0,a:.001,d:.02,f:3000,q:.7,peak:.35});}},
   bubble:{n:'Gelembung',c:'meme',d:.4,lead:0,f:(ac,o,r)=>{sTone(ac,o,{t:0,f:300,f2:1300,glide:.09,a:.004,d:.1,peak:.6});sTone(ac,o,{t:.16,f:380,f2:1600,glide:.08,a:.004,d:.1,peak:.5});}},
+  bonk:{n:'Bonk',c:'meme',d:.5,lead:0,f:(ac,o,r)=>{sTone(ac,o,{t:0,f:620,f2:380,glide:.05,a:.001,d:.32,peak:.6,type:'triangle'});sTone(ac,o,{t:0,f:1490,a:.001,d:.12,peak:.25});sNoiseHit(ac,o,r,{t:0,a:.001,d:.02,f:3000,q:1,peak:.4});}},
+  tada:{n:'Tadaa',c:'meme',d:1.6,lead:0,f:(ac,o,r)=>{[[0,[392,523.3,659.3],.12],[.16,[523.3,659.3,784,1046.5],1.1]].forEach(([t,fs,d])=>fs.forEach(f=>{sTone(ac,o,{t,f,type:'sawtooth',a:.01,hold:d*.6,d:d*.5,peak:.1,lp:3000});sTone(ac,o,{t,f:f*2,a:.01,hold:d*.5,d:d*.5,peak:.05});}));}},
   slideup:{n:'Siul naik',c:'meme',d:.75,lead:.2,f:(ac,o,r)=>{sTone(ac,o,{t:0,f:420,f2:1700,glide:.6,a:.04,d:.65,peak:.45,vib:7,vibD:25});}},
   slidedown:{n:'Siul turun',c:'meme',d:.75,lead:0,f:(ac,o,r)=>{sTone(ac,o,{t:0,f:1700,f2:330,glide:.6,a:.04,d:.65,peak:.45,vib:7,vibD:25});}},
   sadtrombone:{n:'Trombon sedih',c:'meme',d:2.8,lead:0,f:(ac,o,r)=>{[[0,293.7,.36],[.45,277.2,.36],[.9,261.6,.36],[1.35,246.9,1.3]].forEach(([t,f,d],i)=>{for(const k of [1,2,3])sTone(ac,o,{t,f:f*k,a:.04,hold:d*.6,d:d*.5,peak:.22/k,type:'sawtooth',lp:1400,vib:i===3?5.5:0,vibD:6});});}},
@@ -1777,6 +1786,8 @@ const SFX={
   wrong:{n:'Salah',c:'ui',d:.8,lead:0,f:(ac,o,r)=>{for(const f of [140,147])sTone(ac,o,{t:0,f,type:'square',a:.01,hold:.5,d:.12,peak:.18,lp:1300});}},
   error:{n:'Ups',c:'ui',d:.6,lead:0,f:(ac,o,r)=>{sTone(ac,o,{t:0,f:440,type:'triangle',a:.004,d:.16,peak:.5});sTone(ac,o,{t:.17,f:330,type:'triangle',a:.004,d:.35,peak:.5});}},
   sparkle:{n:'Kilau',c:'ui',d:1.3,lead:0,f:(ac,o,r)=>{for(let i=0;i<11;i++)sTone(ac,o,{t:i*.07,f:2000+r()*3500,a:.002,d:.35,peak:.16});}},
+  knock:{n:'Ketukan pintu',c:'mood',d:.9,lead:0,f:(ac,o,r)=>{for(const t of [0,.18,.36]){sTone(ac,o,{t,f:180+r()*20,f2:110,glide:.05,a:.001,d:.12,peak:.8});sNoiseHit(ac,o,r,{t,a:.001,d:.05,f:900,q:1.5,peak:.5});}}},
+  ring:{n:'Dering telepon',c:'ui',d:2.2,lead:0,f:(ac,o,r)=>{for(const b of [0,1.1]){const g=ac.createGain();g.gain.value=1;g.connect(o);for(let i=0;i<20;i++){const t=b+i*.04;for(const f of [440,480])sTone(ac,g,{t,f,a:.002,hold:.025,d:.01,peak:.2});}}}},
   heartbeat:{n:'Detak jantung',c:'mood',d:1.9,lead:0,f:(ac,o,r)=>{for(const b of [0,.9])for(const [dt,p] of [[0,.9],[.28,.6]])sTone(ac,o,{t:b+dt,f:70,f2:40,glide:.12,a:.005,d:.18,peak:p});}},
   tick:{n:'Detik jam',c:'mood',d:2.1,lead:0,f:(ac,o,r)=>{for(let i=0;i<4;i++){const t=i*.5,f=i%2?1500:1900;sTone(ac,o,{t,f,a:.001,d:.04,peak:.5});sNoiseHit(ac,o,r,{t,a:.001,d:.02,f:f*1.5,q:3,peak:.3});}}},
   crickets:{n:'Jangkrik',c:'mood',d:2.6,lead:0,f:(ac,o,r)=>{for(const b of [0,.75,1.6])for(let i=0;i<3;i++)sTone(ac,o,{t:b+i*.06,f:4400+r()*200,a:.004,d:.04,peak:.18});}},
@@ -1820,26 +1831,68 @@ function sfxTrackFor(t,d,create){
   if(!create)return null;const tr=addTrack('audio');tr.keep=true;tr.sfx=true;const n=P.tracks.filter(x=>x.sfx).length;tr.name='Efek suara'+(n>1?' '+n:'');return tr;
 }
 function sfxClip(m,t,auto){const st=Math.max(0,t);const tr=sfxTrackFor(st,m.dur||.5,true);const c=baseClip('audio',tr.id,st,Math.max(MINLEN,m.dur||.5));c.media=m.id;c.vol=.85;if(auto)c.autoSfx=true;P.clips.push(c);return c;}
-const isSfxClip=c=>c.kind==='audio'&&(!!MEDIA.get(c.media)?.sfx||trk(c.track)?.sfx);
+const isSfxClip=c=>c.kind==='audio'&&(!!MEDIA.get(c.media)?.sfx||!!MEDIA.get(c.media)?.lib||trk(c.track)?.sfx);
+const IN_APP=!!(window.SorotNative&&window.SorotNative.inboxList);
+/* "Pustaka saya": the user's own sounds, kept on this device for every project */
+let SFXLIB=[],libDbP=null;
+function libDb(){if(!window.indexedDB)return Promise.reject();if(!libDbP)libDbP=new Promise((res,rej)=>{const r=indexedDB.open('divcut-sfx',1);r.onupgradeneeded=()=>r.result.createObjectStore('lib',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});return libDbP;}
+function libTx(mode,fn){return libDb().then(db=>new Promise((res,rej)=>{const tx=db.transaction('lib',mode);const st=tx.objectStore('lib');const out=fn(st);tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);tx.onerror=()=>rej(tx.error);}));}
+async function libLoad(){try{const all=await libTx('readonly',st=>st.getAll());SFXLIB=(all||[]).map(x=>({id:x.id,name:x.name,dur:x.dur,added:x.added})).sort((a,b)=>b.added-a.added);}catch(e){SFXLIB=[];}}
+const libUrls=new Map();
+async function libBlob(id){try{const x=await libTx('readonly',st=>st.get(id));return x?x.blob:null;}catch(e){return null;}}
+async function libUrl(it){if(libUrls.has(it.id))return libUrls.get(it.id);const b=await libBlob(it.id);if(!b)return null;const u=URL.createObjectURL(b);libUrls.set(it.id,u);return u;}
+async function libDel(id){try{await libTx('readwrite',st=>st.delete(id));}catch(e){}await libLoad();}
+async function libAdd(name,blob,src){
+  if(blob.size>15e6)throw new Error('big');
+  const oac=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);const ab=await oac.decodeAudioData(await blob.arrayBuffer());
+  const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  await libTx('readwrite',st=>st.put({id,name:(name||'Suara').slice(0,60),blob,dur:ab.duration,added:Date.now(),src:src||''}));return id;}
+async function libImport(files){let ok=0,bad=0;
+  for(const f of files){if(!/^audio\//.test(f.type)&&!/\.(mp3|wav|m4a|aac|ogg|opus|flac)$/i.test(f.name)){bad++;continue;}
+    try{await libAdd(f.name.replace(/\.[a-z0-9]+$/i,''),f,'file');ok++;}catch(e){bad++;}}
+  await libLoad();sfxCat='own';if($('#dSfx').open)renderSfx();
+  if(ok)toast(`${ok} suara masuk Pustaka saya.`+(bad?` ${bad} file tidak bisa dibaca.`:''));else if(bad)toast('File itu tidak bisa dibaca sebagai suara. Coba MP3.',true);}
+async function libMedia(id){
+  for(const m of MEDIA.values())if(m.lib===id&&!m.bad&&!m.missing)return m;
+  const it=SFXLIB.find(x=>x.id===id);const b=await libBlob(id);if(!b)return null;
+  const f=new File([b],(it?.name||'Suara')+'.mp3',{type:b.type||'audio/mpeg'});
+  const m={id:nid(),kind:'audio',name:'🎵 '+(it?.name||'Suara'),lib:id,size:f.size,mod:0,file:f,url:URL.createObjectURL(f),dur:it?.dur||0,w:0,h:0,frames:[],ready:false};
+  MEDIA.set(m.id,m);loadMeta(m);return m;}
+async function libAttach(m){const b=await libBlob(m.lib);if(!b){m.missing=true;renderLib();return;}attachFile(m,new File([b],m.name.replace(/^🎵 /,'')+'.mp3',{type:b.type||'audio/mpeg'}),null);}
+/* sounds the app saved from Myinstants wait in an inbox until the editor takes them */
+let inboxBusy=false;
+window.__sfxInbox=async()=>{if(!IN_APP||inboxBusy)return;inboxBusy=true;let n=0;
+  try{const list=JSON.parse(SorotNative.inboxList()||'[]');
+    for(const it of list){const b64=SorotNative.inboxRead(String(it.id));if(!b64){SorotNative.inboxDone(String(it.id));continue;}
+      const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      try{await libAdd(String(it.name||'Suara'),new Blob([u8],{type:'audio/mpeg'}),'myinstants');n++;}catch(e){}
+      SorotNative.inboxDone(String(it.id));}}
+  catch(e){}finally{inboxBusy=false;}
+  if(n){await libLoad();sfxCat='own';if($('#dSfx').open)renderSfx();toast(`${n} suara dari Myinstants masuk Pustaka saya.`);}};
+libLoad().then(()=>window.__sfxInbox());
 
 /* library dialog: mode 'add' puts a sound at the playhead, mode 'swap' replaces the sound of a clip */
 let sfxMode='add',sfxTarget=null,sfxCat='trans',sfxPick=null;
 function openSfx(mode,clip){sfxMode=mode;sfxTarget=clip||null;sfxPick=null;
   const m=clip&&MEDIA.get(clip.media);if(m&&m.sfx){sfxPick=m.sfx;sfxCat=SFX[m.sfx]?.c||sfxCat;}else if(m&&clip){sfxPick='m:'+m.id;sfxCat='own';}
+  if(IN_APP){$('#sfxMi').textContent='Cari di Myinstants';$('#sfxMiHint').textContent='Myinstants terbuka di dalam Divcut. Ketuk + Divcut di samping suara, lalu tekan Selesai, dan suaranya masuk Pustaka saya. Suara di sana diunggah orang lain dan banyak yang berhak cipta, jadi pakai yang memang boleh kamu pakai.';}
   $('#sfxTitle').textContent=mode==='swap'?'Ganti efek suara':'Efek suara';$('#sfxGo').textContent=mode==='swap'?'Ganti suaranya':'Tambah di playhead';renderSfx();if(!$('#dSfx').open)$('#dSfx').showModal();}
-function ownSounds(){return [...MEDIA.values()].filter(m=>m.kind==='audio'&&!m.sfx&&!m.missing&&!m.bad&&(!m.dur||m.dur<=30));}
+function ownSounds(){return [...MEDIA.values()].filter(m=>m.kind==='audio'&&!m.sfx&&!m.lib&&!m.missing&&!m.bad&&(!m.dur||m.dur<=30));}
 function renderSfx(){
   const cats=$('#sfxCats');cats.innerHTML='';for(const [k,n] of SFX_CATS){const b=document.createElement('button');b.textContent=n;if(k===sfxCat)b.className='on';b.onclick=()=>{sfxCat=k;renderSfx();};cats.appendChild(b);}
   const g=$('#sfxGrid');g.innerHTML='';
   if(sfxCat==='own'){const own=ownSounds();
-    if(!own.length){const p=document.createElement('p');p.className='small';p.style.gridColumn='1/-1';p.textContent='Belum ada suara impor. Tekan "Impor suara sendiri" untuk memakai file MP3 dari HP atau PC.';g.appendChild(p);}
+    if(!SFXLIB.length&&!own.length){const p=document.createElement('p');p.className='small';p.style.gridColumn='1/-1';p.textContent=IN_APP?'Pustaka saya masih kosong. Tekan "Cari di Myinstants", lalu ketuk + Divcut di samping suara yang kamu mau.':'Pustaka saya masih kosong. Unduh MP3 dari Myinstants, lalu tekan "Impor ke Pustaka saya" atau seret file-nya ke sini.';g.appendChild(p);}
+    for(const it of SFXLIB){const b=document.createElement('button');const id='l:'+it.id;if(id===sfxPick)b.className='on';b.innerHTML='<b>♪</b>';b.appendChild(document.createTextNode(it.name));
+      const x=document.createElement('span');x.className='sfxdel';x.textContent='×';x.title='Hapus dari Pustaka saya';x.onclick=async e=>{e.stopPropagation();if(!(await ask(`Hapus "${it.name}" dari Pustaka saya? Klip yang sudah memakai suara ini di proyek lain tidak bisa diputar lagi.`,'Hapus')))return;await libDel(it.id);if(sfxPick===id)sfxPick=null;renderSfx();};b.appendChild(x);
+      b.onclick=()=>{sfxPick=id;libUrl(it).then(u=>u&&sfxPreview({url:u}));renderSfx();};g.appendChild(b);}
     for(const m of own){const b=document.createElement('button');const id='m:'+m.id;if(id===sfxPick)b.className='on';b.innerHTML='<b>♪</b>';b.appendChild(document.createTextNode(m.name.replace(/\.[a-z0-9]+$/i,'')));b.onclick=()=>{sfxPick=id;sfxPreview(m);renderSfx();};g.appendChild(b);}
   }else for(const [k,d] of Object.entries(SFX)){if(d.c!==sfxCat)continue;const b=document.createElement('button');if(k===sfxPick)b.className='on';b.innerHTML='<b>▶</b>';b.appendChild(document.createTextNode(d.n));b.onclick=()=>{sfxPick=k;sfxPreview(k);renderSfx();};g.appendChild(b);}
   $('#sfxGo').disabled=!sfxPick;
 }
 $('#sfxGo').onclick=async()=>{
   if(!sfxPick)return;let m;
-  if(sfxPick.startsWith('m:'))m=MEDIA.get(sfxPick.slice(2));else m=await sfxMedia(sfxPick);
+  if(sfxPick.startsWith('m:'))m=MEDIA.get(sfxPick.slice(2));else if(sfxPick.startsWith('l:'))m=await libMedia(sfxPick.slice(2));else m=await sfxMedia(sfxPick);
   if(!m)return;
   if(sfxMode==='swap'&&sfxTarget){const c=sfxTarget;mut(()=>{c.media=m.id;c.in=0;c.speed=1;c.dur=Math.max(MINLEN,m.dur||c.dur);
       if(P.clips.some(x=>x!==c&&x.track===c.track&&x.start<cEnd(c)-.01&&cEnd(x)>c.start+.01)){const tr=sfxTrackFor(c.start,c.dur,true);c.track=tr.id;}});
@@ -1847,7 +1900,11 @@ $('#sfxGo').onclick=async()=>{
   else{let c;mut(()=>{c=sfxClip(m,T,false);sel.clear();sel.add(c.id);primary=c.id;});toast(`${m.name.replace(/^🔊 /,'')} ditambahkan di ${fmtT(T)}.`);}
   if(sfxPrev)sfxPrev.pause();$('#dSfx').close();
 };
-$('#sfxImp').onclick=()=>{sfxCat='own';const before=MEDIA.size;pickFiles();const iv=setInterval(()=>{if(MEDIA.size!==before||!$('#dSfx').open){clearInterval(iv);setTimeout(renderSfx,800);}},400);setTimeout(()=>clearInterval(iv),60000);};
+$('#sfxImp').onclick=()=>$('#fSfxLib').click();
+$('#fSfxLib').onchange=async e=>{const fs=[...e.target.files];e.target.value='';await libImport(fs);};
+$('#dSfx').addEventListener('dragover',e=>{e.preventDefault();});
+$('#dSfx').addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const fs=[...(e.dataTransfer?.files||[])];if(fs.length)libImport(fs);});
+$('#sfxMi').onclick=e=>{if(IN_APP&&window.SorotNative.openMyinstants){e.preventDefault();SorotNative.openMyinstants();}};
 $('#sfxClose').onclick=()=>{if(sfxPrev)sfxPrev.pause();$('#dSfx').close();};
 $('#bSfxLib').onclick=()=>openSfx('add');
 function sfxPropsSection(box,c){
@@ -1866,11 +1923,18 @@ const SFX_RULES=[
   ['sparkle',4,/^(wow|wah|waw|wih|keren|cantik|indah|cakep|ganteng|amazing|ajaib|magic|luarbiasa|mantap|mantab)$/],
   ['boing',4,/^(ha(ha)+|wk(wk)+|wkw+k*|hi(hi)+|he(he)+|lucu|ngakak|kocak|lol|prank|ngeprank)$/],
   ['sadtrombone',4,/^(gagal|kalah|zonk|sedih|nangis|kecewa|galau|apes|sial|rugi|patah)$/],
+  ['punch',4,/^(pukul|tonjok|hajar|tinju|jotos|bogem|smash)$/],
+  ['slap',4,/^(tampar|plak|gampar|geplak|tabok)$/],
+  ['bonk',4,/^(bonk|bego|bodoh|goblok|pentung|oon|lemot)$/],
+  ['zap',3,/^(listrik|setrum|kesetrum|zap|kilat|petir|power)$/],
+  ['creepy',4,/^(hantu|setan|pocong|kuntilanak|horor|angker|mistis)$/],
+  ['knock',3,/^(ketuk|permisi|tok|tok-tok|assalamualaikum|pintu)$/],
+  ['ring',3,/^(telepon|ditelepon|nelpon)$/],
   ['wrong',4,/^(salah|error|keliru|bohong|hoax|ups|oops|waduh|aduh)$/],
   ['levelup',4,/^(menang|juara|berhasil|sukses|lulus|win|yeay|yey|hore+|horee+)$/],
   ['applause',4,/^(selamat|congrats|congratulations|tepuktangan|bravo|salut|respect|hebat)$/],
   ['hit',4,/^(kaget|tiba-tiba|tibatiba|ternyata|astaga|astagfirullah|loh|lho|hah|serius|plottwist|anjir|what)$/],
-  ['dundun',3,/^(misteri|bahaya|awas|hati-hati|ancaman|seram|serem|horor|mencekam)$/],
+  ['dundun',3,/^(misteri|bahaya|awas|hati-hati|ancaman|seram|serem|mencekam)$/],
   ['whoosh',3,/^(cepat|lari|kabur|gas|ngebut|terbang|pergi|lanjut|next|skip|ayo|yuk|cus|cuss)$/],
   ['shutter',3,/^(foto|kamera|selfie|jepret|cekrek|potret|pose)$/],
   ['scratch',3,/^(stop|berhenti|eh|bentar|sebentar|wait|tunggu)$/],
@@ -1878,10 +1942,11 @@ const SFX_RULES=[
   ['heartbeat',3,/^(deg|deg-degan|degdegan|takut|tegang|gugup|cinta|sayang|love|baper)$/],
   ['crickets',3,/^(hening|sepi|krik|krik-krik|garing|jayus|canggung)$/],
   ['ding',3,/^(ide|tips|tip|rahasia|trik|fakta|info|penting|catat|ingat|kuncinya)$/],
-  ['drumroll',3,/^(inilah|akhirnya|pengumuman|hasilnya|jreng|taraa+|tada)$/],
+  ['tada',4,/^(taraa*|tada+|voila|selesai|done|finish|jreng)$/],
+  ['drumroll',3,/^(inilah|akhirnya|pengumuman|hasilnya)$/],
   ['typing',3,/^(ketik|chat|pesan|dm|wa|whatsapp|nulis|tulis|komen|komentar)$/],
   ['coin',3,/^(koin|poin|point|bonus|hadiah|giveaway)$/],
-  ['notif',3,/^(notif|notifikasi|telepon|ditelepon|sms|email|inbox)$/]
+  ['notif',3,/^(notif|notifikasi|sms|email|inbox)$/]
 ];
 const SFX_PAIRS={'luar biasa':'luarbiasa','tepuk tangan':'tepuktangan','plot twist':'plottwist','tiba tiba':'tibatiba'};
 function sfxTextLines(){const out=[];
@@ -1936,7 +2001,7 @@ const aUnchecked=new Set();
 function renderAutoVids(){const b=$('#aVids');const vs=[...MEDIA.values()].filter(m=>m.kind==='video'&&!m.missing&&!m.bad);
   if(!vs.length){b.innerHTML='<span class="hint">Impor video dulu di tab Media.</span>';return;}b.innerHTML='';
   for(const m of vs){const l=document.createElement('label');l.className='chk';const i=document.createElement('input');i.type='checkbox';i.checked=!aUnchecked.has(m.id);i.onchange=()=>i.checked?aUnchecked.delete(m.id):aUnchecked.add(m.id);l.appendChild(i);l.appendChild(document.createTextNode(' '+m.name+(m.dur?' · '+fmtD(m.dur):'')));b.appendChild(l);}}
-function refreshMusicSel(){const s=$('#aMusic'),cur=s.value;s.innerHTML='<option value="">Tanpa musik, pakai suara video</option>';for(const m of MEDIA.values())if(m.kind==='audio'&&!m.sfx&&!m.missing&&!m.bad){const o=document.createElement('option');o.value=m.id;o.textContent=m.name;s.appendChild(o);}s.value=[...s.options].some(o=>o.value===cur)?cur:'';AS.music=s.value;}
+function refreshMusicSel(){const s=$('#aMusic'),cur=s.value;s.innerHTML='<option value="">Tanpa musik, pakai suara video</option>';for(const m of MEDIA.values())if(m.kind==='audio'&&!m.sfx&&!m.lib&&!m.missing&&!m.bad){const o=document.createElement('option');o.value=m.id;o.textContent=m.name;s.appendChild(o);}s.value=[...s.options].some(o=>o.value===cur)?cur:'';AS.music=s.value;}
 const anv=document.createElement('video');anv.muted=true;anv.playsInline=true;anv.preload='auto';$('#pool').appendChild(anv);
 const smallC=document.createElement('canvas');smallC.width=64;smallC.height=64;const sx=smallC.getContext('2d',{willReadFrequently:true});
 function take(el,v,t){
@@ -2107,7 +2172,7 @@ window.addEventListener('beforeunload',e=>{if(exp&&exp.running||P.clips.length){
 
 /* ---------- project save / load ---------- */
 const DK='divcutpc.draft';
-function serialize(){return {app:'divcut-pc',v:1,id:P.id||null,name:P.name,doc:JSON.parse(snap()),media:[...MEDIA.values()].filter(m=>!m.sfx||P.clips.some(c=>c.media===m.id)).map(m=>({id:m.id,kind:m.kind,name:m.name,size:m.size,mod:m.mod,dur:isFinite(m.dur)?m.dur:null,w:m.w,h:m.h,sfx:m.sfx||undefined}))};}
+function serialize(){return {app:'divcut-pc',v:1,id:P.id||null,name:P.name,doc:JSON.parse(snap()),media:[...MEDIA.values()].filter(m=>!(m.sfx||m.lib)||P.clips.some(c=>c.media===m.id)).map(m=>({id:m.id,kind:m.kind,name:m.name,size:m.size,mod:m.mod,dur:isFinite(m.dur)?m.dur:null,w:m.w,h:m.h,sfx:m.sfx||undefined,lib:m.lib||undefined}))};}
 let saveT=0;function scheduleSave(){clearTimeout(saveT);saveT=setTimeout(saveDraft,700);}
 /* project library: every project is kept on this device, newest first */
 const LIB='divcut.projects',PK=id=>'divcut.p.'+id;
@@ -2129,8 +2194,8 @@ function load(o){
   if(playing)pause();
   for(const m of MEDIA.values())if(m.url&&m.url.startsWith('blob:'))URL.revokeObjectURL(m.url);
   MEDIA.clear();for(const s of pool){freeSlot(s);s.el.removeAttribute('src');s.el.load();s.url=null;s.mid=null;}
-  for(const x of o.media||[])MEDIA.set(x.id,{...x,dur:x.dur==null?(x.kind==='image'?Infinity:0):x.dur,missing:!x.sfx,frames:[],ready:true});
-  for(const m of MEDIA.values())if(m.sfx)sfxAttach(m);
+  for(const x of o.media||[])MEDIA.set(x.id,{...x,dur:x.dur==null?(x.kind==='image'?Infinity:0):x.dur,missing:!x.sfx&&!x.lib,frames:[],ready:true});
+  for(const m of MEDIA.values()){if(m.sfx)sfxAttach(m);else if(m.lib)libAttach(m);}
   P.id=o.id||null;P.name=o.name||'Proyek';$('#projName').value=P.name;P.tracks=o.doc.tracks||defaultTracks();P.clips=o.doc.clips||[];P.ratio=o.doc.ratio||'9:16';P.bg=o.doc.bg||'#000000';
   $('#selRatio').value=P.ratio;U.stack.length=0;U.redo.length=0;updUndo();sel.clear();primary=null;T=0;
   sizeCanvas();renderLib();renderAutoVids();refreshMusicSel();changed();

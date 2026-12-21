@@ -94,6 +94,11 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 .ov video{width:110px;height:196px;object-fit:cover;border-radius:12px;margin:auto;background:#000}
 #pool{position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none}
 #pool video{width:2px;height:2px}
+.capcard{margin-top:16px}.capcard h2{margin:0 0 6px}
+.celist{display:grid;gap:8px;max-height:60vh;overflow:auto}
+.cerow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center}
+.cerow button{min-height:40px;padding:0 10px}
+.cerow input{min-height:40px;border-radius:10px;border:1px solid var(--line);background:none;color:inherit;padding:0 10px;font:inherit;min-width:0}
 .note{background:var(--panel2);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
 .note.err{color:#ffb4a8}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
@@ -133,6 +138,26 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
       <button id="bShuffle" class="ghost" disabled>Acak transisi</button>
     </div>
     <p class="hint">Ketuk klip untuk mengganti bagian videonya, memindahkan, atau mengganti transisi.</p>
+    <div class="card capcard" id="capCard">
+      <h2>Auto caption</h2>
+      <p class="hint" id="capHint">Divcut mendengarkan ucapan di story, lalu menaruh teksnya di video. Pemakaian pertama butuh internet untuk mengunduh pengenal suara. Setelah itu bisa tanpa internet.</p>
+      <div class="grid2">
+        <div class="row"><span>Bahasa ucapan</span><select id="capLang"><option value="indonesian">Indonesia</option><option value="english">Inggris</option><option value="javanese">Jawa</option><option value="sundanese">Sunda</option></select></div>
+        <div class="row"><span>Ketelitian</span><select id="capModel"><option value="tiny">Cepat · unduh sekitar 40 MB</option><option value="base">Lebih teliti · unduh sekitar 80 MB</option></select></div>
+      </div>
+      <div class="row"><span>Gaya caption</span><div class="chips" id="capStyles">
+        <label class="chip"><input type="radio" name="capSt" value="kuning" checked>Kata menyala</label>
+        <label class="chip"><input type="radio" name="capSt" value="putih">Putih tebal</label>
+        <label class="chip"><input type="radio" name="capSt" value="kotak">Kotak hitam</label>
+        <label class="chip"><input type="radio" name="capSt" value="neon">Neon</label></div></div>
+      <div class="row"><span>Kata per baris</span><div class="chips">
+        <label class="chip"><input type="radio" name="capW" value="2">2</label>
+        <label class="chip"><input type="radio" name="capW" value="3" checked>3</label>
+        <label class="chip"><input type="radio" name="capW" value="5">5</label></div></div>
+      <div class="ctrl"><button class="go" id="bCap" disabled>Buat caption</button><button class="ghost" id="bCapEd" hidden>Edit teks</button><button class="ghost" id="bCapDel" hidden>Hapus caption</button></div>
+      <div class="prog" id="capProg" hidden><i id="capBar"></i></div>
+      <p class="note" id="capStat" hidden></p>
+    </div>
     <div class="card res" id="res" hidden>
       <h2>Hasil ekspor</h2>
       <video id="outv" controls playsinline></video>
@@ -209,6 +234,11 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
   <button class="ghost" id="ovX">Batal</button>
 </div></div>
 
+<dialog id="dCapEd"><div class="dlg">
+  <div class="top"><h2 style="margin:0">Edit caption</h2><button class="go" id="ceDone">Selesai</button></div>
+  <p class="hint" style="margin:0">Ubah teks tiap baris. Ketuk waktunya untuk melihat bagian itu.</p>
+  <div class="celist" id="ceList"></div>
+</div></dialog>
 <dialog id="pdlg"><div class="dlg">
   <div class="top"><h2 style="margin:0">Proyek</h2><button class="ghost" id="pClose">Tutup</button></div>
   <div class="row" style="margin:0"><span>Nama proyek</span><input type="text" id="pName" maxlength="60" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:none;color:inherit;padding:0 12px;font:inherit"></div>
@@ -694,12 +724,132 @@ class Engine{
     const drawSeg=i=>(c,o)=>{const g=segs[i];const lp=clamp((t-g.start)/(g.end-g.start),0,1);const kb=S.set.kb?(i%2?1.09-.09*lp:1+.09*lp):1;drawVideo(c,pool[i%3],{...o,s:(o.s||1)*kb*pulse});};
     if(act.length===1)drawSeg(act[0])(ctx,{});
     else if(act.length>=2){const a=segs[act[0]],b=segs[act[1]];const p=clamp((t-b.start)/Math.max(.01,a.end-b.start),0,1);transition(ctx,a.trans,p,drawSeg(a.i),drawSeg(b.i));}
+    drawCaps(ctx,t);
   }
   pause(){if(!this.run)return;this.run=false;for(const el of pool)el.pause();musicEl.pause();}
   resume(){if(this.run||this.dead)return;this.run=true;this.last=performance.now();this.lastAdv=this.last;if(S.music)musicEl.play().catch(()=>{});requestAnimationFrame(n=>this.frame(n));}
   finish(){this.run=false;this.dead=true;for(const el of pool){el.pause();setG(el.g,0);}musicEl.pause();setG(musicGain,0);if(this.ondone)this.ondone(true);}
   kill(){if(this.dead)return;this.run=false;this.dead=true;for(const el of pool){el.pause();setG(el.g,0);}musicEl.pause();setG(musicGain,0);if(this.ondone)this.ondone(false);}
 }
+
+/* ---------- auto caption: speech in the story becomes text drawn on the video ---------- */
+const TJS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+const CAP_MODELS={tiny:['onnx-community/whisper-tiny','Xenova/whisper-tiny'],base:['onnx-community/whisper-base','Xenova/whisper-base']};
+const WORKER_SRC=`
+import {pipeline,env} from '${TJS}';
+env.allowLocalModels=false;
+let asr=null,cur='',dev='';
+async function load(models,gpu){
+  let ok=false;if(gpu&&self.navigator&&self.navigator.gpu){try{ok=!!(await self.navigator.gpu.requestAdapter());}catch(e){ok=false;}}
+  const devs=ok?['webgpu']:['wasm'];let last=null;
+  for(const d of devs)for(const m of models){
+    if(asr&&cur===m&&dev===d)return;
+    try{asr=await pipeline('automatic-speech-recognition',m,{device:d,dtype:d==='webgpu'?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',progress_callback:p=>self.postMessage({type:'dl',p:{status:p.status,file:p.file,loaded:p.loaded,total:p.total}})});cur=m;dev=d;return;}
+    catch(e){last=e;asr=null;}
+  }
+  throw last||new Error('model');
+}
+self.onmessage=async e=>{const d=e.data;
+  try{
+    if(d.type==='load'){await load(d.models,d.gpu);self.postMessage({type:'ready',dev});return;}
+    const opt={task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5};if(d.lang)opt.language=d.lang;
+    let out;
+    try{out=await asr(d.audio,opt);}
+    catch(e1){if(dev!=='webgpu')throw e1;throw new Error('GPU_RUN:'+(e1&&e1.message||e1));}
+    self.postMessage({type:'done',id:d.id,chunks:(out.chunks||[]).map(c=>({text:c.text,ts:c.timestamp}))});
+  }catch(err){self.postMessage({type:'err',id:d.id,msg:String(err&&err.message||err)});}
+};`;
+let capWorker=null,capJob=null;
+function capW(){if(!capWorker){capWorker=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'})),{type:'module'});
+  capWorker.onmessage=e=>{if(capJob&&capJob.on)capJob.on(e.data);};capWorker.onerror=e=>{if(capJob&&capJob.on)capJob.on({type:'err',msg:e.message||'worker'});};}return capWorker;}
+function capAsk(msg,tr){return new Promise((res,rej)=>{const id=Math.random().toString(36).slice(2);msg.id=id;
+  capJob.on=m=>{if(m.type==='dl'){capDl(m.p);return;}if(m.id&&m.id!==id&&m.type!=='ready')return;if(m.type==='err')rej(new Error(m.msg));else if(m.type==='done'||m.type==='ready')res(m);};
+  capW().postMessage(msg,tr||[]);});}
+const capFiles=new Map();
+function capSay(t,p){const n=$('#capStat');n.hidden=!t;n.textContent=t||'';$('#capProg').hidden=p==null;if(p!=null)$('#capBar').style.width=(p*100).toFixed(1)+'%';}
+function capDl(p){if(!p||p.status!=='progress'||!p.file)return;capFiles.set(p.file,{l:p.loaded||0,t:p.total||0});let l=0,t=0;for(const v of capFiles.values()){l+=v.l;t+=v.t;}
+  if(t>0)capSay(`Mengunduh pengenal suara (sekali saja): ${(l/1048576).toFixed(0)} dari ${(t/1048576).toFixed(0)} MB`,l/t);}
+async function vAudio16(v){
+  if(v._a16)return v._a16;if(!v.file)throw new Error('nofile');if(v.file.size>450e6)throw new Error('big');
+  const oac=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,16000);const ab=await oac.decodeAudioData(await v.file.arrayBuffer());
+  const sr=ab.sampleRate,n=Math.floor(ab.length*16000/sr),out=new Float32Array(n),ch=ab.numberOfChannels;
+  for(let k=0;k<ch;k++){const d=ab.getChannelData(k);for(let i=0;i<n;i++)out[i]+=d[sr===16000?i:Math.min(ab.length-1,Math.floor(i*sr/16000))]/ch;}
+  v._a16=out;return out;}
+function capSig(){return S.segs.map(g=>g.v.id+'@'+(+g.inT).toFixed(2)+'/'+(+g.slot).toFixed(2)).join('|');}
+const capOn=()=>S.caps&&S.caps.lines&&S.caps.lines.length&&S.caps.sig===capSig();
+function capStyleNow(){const el=document.querySelector('input[name=capSt]:checked');return el?el.value:'kuning';}
+function capButtons(){const has=!!(S.caps&&S.caps.lines&&S.caps.lines.length);$('#bCap').disabled=!S.segs.length||!!capJob;
+  $('#bCap').textContent=has?'Buat ulang caption':'Buat caption';$('#bCapEd').hidden=!has;$('#bCapDel').hidden=!has;
+  if(has&&!capOn())capSay('Susunan story berubah, jadi caption lama disembunyikan. Tekan Buat ulang caption supaya teksnya pas lagi.');
+  else if(!capJob&&has)capSay(`${S.caps.lines.length} baris caption ada di story dan ikut tersimpan saat ekspor.`);}
+function capLines(chunks,total,maxW){const res=[];
+  for(const ch of chunks){let txt=(ch.text||'').replace(/\[[^\]]*\]|\([^)]*\)|♪/g,' ').replace(/\s+/g,' ').trim();if(!txt)continue;
+    let a=ch.ts&&ch.ts[0]!=null?ch.ts[0]:0,b=ch.ts&&ch.ts[1]!=null?ch.ts[1]:a+Math.max(1,txt.length*.07);b=Math.min(total,b);if(b<=a+.05)b=a+Math.max(.4,txt.length*.06);
+    const ws=txt.split(' '),L=ws.reduce((s,w)=>s+w.length+1,0);const groups=[];let g=[];for(const w of ws){g.push(w);if(g.length>=maxW||/[.!?]$/.test(w)){groups.push(g);g=[];}}if(g.length)groups.push(g);
+    let t=a;for(const gr of groups){const len=gr.reduce((s,w)=>s+w.length+1,0),d=(b-a)*len/L,wt=[];let x=0;for(const w of gr){wt.push(Math.round(x/len*d*1000)/1000);x+=w.length+1;}
+      res.push({t0:t,t1:t+Math.max(.25,d),text:gr.join(' '),wt});t+=d;}}
+  for(let i=0;i<res.length-1;i++)if(res[i].t1>res[i+1].t0)res[i].t1=res[i+1].t0;
+  return res;}
+$('#bCap').onclick=async()=>{
+  if(capJob||!S.segs.length)return;stopEngine();
+  const pl=plan(),total=pl.total,lang=$('#capLang').value,model=$('#capModel').value,maxW=+(document.querySelector('input[name=capW]:checked')||{value:3}).value;
+  const miss=pl.segs.filter(g=>g.s.v.missing||!g.s.v.file);if(miss.length){capSay('Ada video yang belum tersambung. Pilih ulang videonya dulu.');return;}
+  capJob={};capFiles.clear();capButtons();capSay('Menyiapkan pengenal suara…',0);
+  try{
+    const gpu=!window.SorotNative&&!matchMedia('(pointer:coarse)').matches;
+    try{await capAsk({type:'load',models:CAP_MODELS[model],gpu});}
+    catch(e){if(!gpu)throw e;try{capWorker&&capWorker.terminate();}catch(x){}capWorker=null;await capAsk({type:'load',models:CAP_MODELS[model],gpu:false});}
+    capSay('Mengambil suara dari video…',0);
+    const out=new Float32Array(Math.ceil(total*16000)+16000);let skipped=0;
+    for(let k=0;k<pl.segs.length;k++){const g=pl.segs[k];let a;try{a=await vAudio16(g.s.v);}catch(e){skipped++;continue;}
+      const i0=Math.round(g.src*16000),n=Math.round((g.end-g.start)*16000),o=Math.max(0,Math.round(g.start*16000));
+      for(let i=0;i<n&&i0+i<a.length&&o+i<out.length;i++)out[o+i]+=a[i0+i];
+      capSay(`Mengambil suara dari video ${k+1} dari ${pl.segs.length}…`,(k+1)/pl.segs.length*.3);}
+    for(const v of S.videos)delete v._a16;
+    capSay('Mendengarkan ucapan di story. Biarkan halaman ini tetap terbuka…',.4);
+    let r;const copy=out.slice();
+    try{r=await capAsk({type:'run',audio:out,lang},[out.buffer]);}
+    catch(e){if(!/GPU_RUN/.test(String(e&&e.message)))throw e;try{capWorker&&capWorker.terminate();}catch(x){}capWorker=null;
+      await capAsk({type:'load',models:CAP_MODELS[model],gpu:false});r=await capAsk({type:'run',audio:copy,lang},[copy.buffer]);}
+    const lines=capLines(r.chunks||[],total,maxW);
+    capJob=null;
+    if(!lines.length){capSay('Tidak ada ucapan yang terdengar di story ini.'+(skipped?` Suara ${skipped} klip tidak bisa dibaca.`:''),null);capButtons();return;}
+    S.caps={lines,style:capStyleNow(),sig:capSig(),lang};capButtons();
+    capSay(`${lines.length} baris caption dibuat.`+(skipped?` Suara ${skipped} klip tidak bisa dibaca.`:'')+(S.music&&S.set.vv<.05?' Suara asli video sedang dimatikan, jadi ucapannya tidak terdengar di hasil.':'')+' Tekan Putar untuk melihatnya.',null);
+    drawFirst();
+  }catch(e){capJob=null;try{capWorker&&capWorker.terminate();}catch(x){}capWorker=null;
+    capSay((/fetch|network|Failed to fetch|load/i.test(String(e&&e.message))?'Pengenal suara gagal diunduh. Pastikan HP tersambung ke internet, lalu coba lagi.':'Caption gagal dibuat: '+String(e&&e.message||e).slice(0,140)),null);capButtons();}
+};
+document.querySelectorAll('input[name=capSt]').forEach(r=>r.onchange=()=>{if(S.caps){S.caps.style=capStyleNow();if(!eng)drawFirst();}});
+$('#bCapDel').onclick=()=>{S.caps=null;capSay('');capButtons();if(!eng)drawFirst();};
+$('#bCapEd').onclick=()=>{const box=$('#ceList');box.innerHTML='';if(!S.caps)return;
+  S.caps.lines.forEach((ln,i)=>{const row=document.createElement('div');row.className='cerow';
+    const tb=document.createElement('button');tb.className='ghost';tb.textContent=fmt(ln.t0);tb.onclick=()=>capShow(ln.t0+.05);
+    const inp=document.createElement('input');inp.value=ln.text;inp.oninput=()=>{const n0=ln.text.split(/\s+/).filter(Boolean).length;ln.text=inp.value;if(inp.value.split(/\s+/).filter(Boolean).length!==n0)ln.wt=null;};
+    const x=document.createElement('button');x.className='ghost';x.textContent='×';x.setAttribute('aria-label','Hapus baris');x.onclick=()=>{S.caps.lines.splice(S.caps.lines.indexOf(ln),1);row.remove();};
+    row.append(tb,inp,x);box.appendChild(row);});
+  $('#dCapEd').showModal();};
+$('#ceDone').onclick=()=>{$('#dCapEd').close();if(S.caps&&!S.caps.lines.length)S.caps=null;capButtons();if(!eng)drawFirst();};
+async function capShow(t){const pl=plan();const g=pl.segs.find(x=>t>=x.start&&t<x.end)||pl.segs[0];if(!g)return;const el=pool[0];el._v=g.s.v;
+  if(el._u!==g.s.v.url){el._u=g.s.v.url;el.src=g.s.v.url;await ev(el,'loadedmetadata',8000);}await seekTo(el,g.src+(t-g.start));
+  LW=540;LH=960;const ctx=cv.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);drawVideo(ctx,el,{});drawCaps(ctx,t);}
+function capWrap(ctx,words,maxW){const rows=[];let r=[];for(const w of words){const test=r.concat(w).join(' ');if(r.length&&ctx.measureText(test).width>maxW){rows.push(r);r=[w];}else r.push(w);}if(r.length)rows.push(r);return rows;}
+function drawCaps(ctx,t){
+  if(!capOn())return;const ln=S.caps.lines.find(l=>t>=l.t0&&t<l.t1);if(!ln||!ln.text.trim())return;
+  const st=S.caps.style||'kuning',words=ln.text.trim().split(/\s+/);const dur=ln.t1-ln.t0;
+  const wt=Array.isArray(ln.wt)&&ln.wt.length===words.length?ln.wt:words.map((_,i)=>i*dur*.9/words.length);let wi=-1;for(let i=0;i<words.length;i++)if(t-ln.t0>=wt[i])wi=i;
+  const up=st==='kuning'||st==='neon';const W=words.map(w=>up?w.toUpperCase():w);
+  const fs=Math.round(LW*(st==='kotak'?.058:.068));ctx.save();ctx.font=`900 ${fs}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;ctx.textBaseline='middle';ctx.textAlign='left';
+  const pop=Math.min(1,(t-ln.t0)/.12),sc=.85+.15*pop;const rows=capWrap(ctx,W,LW*.84),lh=fs*1.22,y0=LH*.74-(rows.length-1)*lh/2;
+  ctx.translate(LW/2,LH*.74);ctx.scale(sc,sc);ctx.translate(-LW/2,-LH*.74);
+  let k=0;rows.forEach((r,ri)=>{const y=y0+ri*lh;const sp=ctx.measureText(' ').width;const ws=r.map(w=>ctx.measureText(w).width);const tw=ws.reduce((a,b)=>a+b,0)+sp*(r.length-1);let x=(LW-tw)/2;
+    if(st==='kotak'){const p=fs*.35;ctx.fillStyle='rgba(0,0,0,.78)';const bx=x-p,by=y-lh/2,bw=tw+p*2,bh=lh;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,bw,bh,fs*.25);else ctx.rect(bx,by,bw,bh);ctx.fill();}
+    r.forEach((w,j)=>{const cur=k===wi;
+      if(st==='neon'){ctx.shadowColor=cur?'#ff3df2':'#29f3ff';ctx.shadowBlur=fs*.5;ctx.fillStyle=cur?'#ffd6fb':'#e8fdff';ctx.fillText(w,x,y);ctx.shadowBlur=0;}
+      else{if(st!=='kotak'){ctx.lineJoin='round';ctx.lineWidth=fs*.16;ctx.strokeStyle='#000';ctx.strokeText(w,x,y);}
+        ctx.fillStyle=st==='kuning'&&cur?'#ffd400':'#fff';ctx.fillText(w,x,y);}
+      x+=ws[j]+sp;k++;});});
+  ctx.restore();}
 
 /* ---------- UI: preview / export ---------- */
 const cv=$('#cv');
@@ -866,7 +1016,7 @@ function serialize(name){
     videos:vids.map(v=>({id:v.id,name:v.name,size:v.size||(v.file&&v.file.size)||0,mod:v.mod||0,ref:v.ref||null,pref:v.pref||null,orient:v.orient||'auto',zx:v.zx||0,dur:v.dur||0,w:v.w||0,h:v.h||0,ok:!!v.ok,bad:!!v.bad,
       smp:(v.samples||[]).map(x=>[r4(x.t),r4(x.mo),r4(x.sc),r4(x.sh),r4(x.br),r4(x.sat)]),rms:v.rms?Array.from(v.rms,r4):null})),
     music:S.music?{name:S.music.name,size:S.music.size||(S.music.file&&S.music.file.size)||0,ref:S.music.ref||null,beat:S.music.beat}:null,
-    segs:S.segs.map(g=>({vi:vids.indexOf(g.v),inT:r4(g.inT),slot:r4(g.slot),trans:g.trans,ci:g.ci}))};
+    segs:S.segs.map(g=>({vi:vids.indexOf(g.v),inT:r4(g.inT),slot:r4(g.slot),trans:g.trans,ci:g.ci})),caps:S.caps||null};
 }
 function saveProject(name){
   name=(name||'').trim()||defaultName();
@@ -911,6 +1061,7 @@ async function openProject(id){
   else{S.music=null;musicEl.removeAttribute('src');$('#musName').textContent='Tanpa musik, pakai suara asli video';$('#bMusX').hidden=true;$('#musOpts').hidden=true;}
   if(S.videos.some(v=>v.ok)){const keep=d.segs;select();S.segs=keep.filter(g=>S.videos[g.vi]).map(g=>({v:S.videos[g.vi],inT:g.inT,slot:g.slot,trans:g.trans,ci:g.ci}));}
   else S.segs=[];
+  S.caps=d.caps||null;
   curPid=id;renderVids();renderTL();$('#res').hidden=true;
   if(NV){let k=0;const n=S.videos.filter(v=>v.ref).length;
     const saved=new Map(d.videos.map(x=>[x.id,x.pref]));
@@ -992,14 +1143,14 @@ async function drawFirst(){
   await seekTo(el,g.src);
   if(eng)return;
   LW=540;LH=960;const ctx=cv.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
-  drawVideo(ctx,el,{});$('#empty').hidden=true;
+  drawVideo(ctx,el,{});drawCaps(ctx,0.01);$('#empty').hidden=true;
 }
 
 /* ---------- timeline ---------- */
 const segThumbs=new Map();
 function segCanvas(s){const k=s.v.id+'@'+s.inT.toFixed(2);let c=segThumbs.get(k);if(!c){c=document.createElement('canvas');c.width=140;c.height=248;segThumbs.set(k,c);thumb(s.v.url,s.inT+Math.min(.5,s.slot/2),c,s.v);}return c;}
 function renderTL(){
-  const tl=$('#tl');tl.innerHTML='';
+  const tl=$('#tl');tl.innerHTML='';if(typeof capButtons==='function')setTimeout(capButtons,0);
   const pl=plan();
   S.segs.forEach((s,i)=>{
     const b=document.createElement('button');b.className='seg';b.setAttribute('aria-label',`Klip ${i+1}, ubah`);
