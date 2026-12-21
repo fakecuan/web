@@ -161,6 +161,20 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
 .caprow .tm{min-height:34px;padding:0 6px;font:600 11.5px ui-monospace,Consolas,monospace;background:var(--panel3)}
 .caprow input{min-height:34px;width:100%}
 .caprow .rm{min-height:34px;width:34px;padding:0;background:transparent;color:var(--mute)}
+.plib{width:min(560px,96vw)}
+.plhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.plhead h3{margin:0}
+.plnew{width:100%;min-height:46px;font-size:15px}
+.plist{display:grid;gap:8px;margin:12px 0;max-height:min(56vh,520px);overflow:auto}
+.pcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pcard.cur{border-color:var(--teal)}
+.pcard b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard small{color:var(--mute);grid-column:1}
+.pcard .pacts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.pcard .pacts button{min-height:34px;font-size:13px}
+.pcard .tag{font-size:11px;color:var(--teal);font-weight:700}
+.plempty{color:var(--mute);text-align:center;padding:18px 6px;border:1px dashed var(--line);border-radius:12px}
+.plfile summary{cursor:pointer;color:var(--mute);font-size:12.5px}
 .tbasic summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin:4px 0}
 @media(max-width:1180px){#app{grid-template-columns:250px minmax(0,1fr) 260px}#projName{width:130px}}
 </style>
@@ -170,6 +184,8 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
   <header id="top">
     <div class="brand">Div<b>cut</b><span>PC</span></div>
     <input id="projName" type="text" value="Proyek baru" aria-label="Nama proyek" spellcheck="false">
+    <button id="bSaveNow" class="ghost" title="Simpan proyek (Ctrl+S)">💾 Simpan</button>
+    <button id="bProj" class="ghost" title="Daftar proyek tersimpan">📁 Proyek saya</button>
     <button id="bUndo" class="ico" title="Urungkan (Ctrl+Z)" aria-label="Urungkan" disabled>↶</button>
     <button id="bRedo" class="ico" title="Ulangi (Ctrl+Y)" aria-label="Ulangi" disabled>↷</button>
     <div class="grow"></div>
@@ -181,7 +197,6 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
         <option value="4:5">4:5 Feed</option>
       </select>
     </label>
-    <button id="bProj" class="ghost">Proyek</button>
     <button id="bHelp" class="ghost" title="Pintasan keyboard">Pintasan</button>
     <a class="lnk" href="./" title="Buka Divcut versi HP">Versi HP</a>
     <button id="bExport" class="go">Ekspor video</button>
@@ -325,15 +340,14 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
   </div>
 </dialog>
 
-<dialog id="dProj">
-  <h3>Proyek</h3>
-  <p class="small">Proyek tersimpan otomatis di browser ini. File video tidak ikut disimpan; saat proyek dibuka lagi, Divcut menyambungkan file yang sama dari PC (Chrome dan Edge bisa melakukannya sendiri setelah diizinkan).</p>
-  <div class="btnrow" style="margin-top:12px">
-    <button id="pNew">Proyek baru</button>
-    <button id="pSave">Simpan file proyek</button>
-    <button id="pOpen">Buka file proyek</button>
-  </div>
-  <div class="acts"><button class="ghost" id="pClose">Tutup</button></div>
+<dialog id="dProj" class="plib">
+  <div class="plhead"><h3>Proyek saya</h3><button class="ghost" id="pClose">Tutup</button></div>
+  <button class="go plnew" id="pNew">＋ Proyek baru</button>
+  <div class="plist" id="pList"></div>
+  <p class="small" id="pHint">Proyek tersimpan otomatis di perangkat ini setiap ada perubahan. File video tidak ikut disimpan, hanya susunannya. Saat proyek dibuka lagi, Divcut menyambungkan file yang sama.</p>
+  <details class="plfile"><summary>Pindah ke perangkat lain (file proyek)</summary>
+    <div class="btnrow" style="margin-top:8px"><button id="pSave">Simpan sebagai file</button><button id="pOpen">Buka dari file</button></div>
+  </details>
 </dialog>
 
 <dialog id="dHelp">
@@ -1718,16 +1732,30 @@ window.addEventListener('beforeunload',e=>{if(exp&&exp.running||P.clips.length){
 
 /* ---------- project save / load ---------- */
 const DK='divcutpc.draft';
-function serialize(){return {app:'divcut-pc',v:1,name:P.name,doc:JSON.parse(snap()),media:[...MEDIA.values()].map(m=>({id:m.id,kind:m.kind,name:m.name,size:m.size,mod:m.mod,dur:isFinite(m.dur)?m.dur:null,w:m.w,h:m.h}))};}
+function serialize(){return {app:'divcut-pc',v:1,id:P.id||null,name:P.name,doc:JSON.parse(snap()),media:[...MEDIA.values()].map(m=>({id:m.id,kind:m.kind,name:m.name,size:m.size,mod:m.mod,dur:isFinite(m.dur)?m.dur:null,w:m.w,h:m.h}))};}
 let saveT=0;function scheduleSave(){clearTimeout(saveT);saveT=setTimeout(saveDraft,700);}
-function saveDraft(){try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}}
+/* project library: every project is kept on this device, newest first */
+const LIB='divcut.projects',PK=id=>'divcut.p.'+id;
+function libIndex(){try{return JSON.parse(localStorage.getItem(LIB)||'[]');}catch(e){return [];}}
+function libWrite(idx){try{localStorage.setItem(LIB,JSON.stringify(idx));return true;}catch(e){return false;}}
+const hasContent=()=>P.clips.length>0||MEDIA.size>0;
+function saveToLib(force){
+  if(!force&&!hasContent()&&!P.id)return true;
+  if(!P.id)P.id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const o=serialize();
+  try{localStorage.setItem(PK(P.id),JSON.stringify(o));}catch(e){toast('Memori penyimpanan penuh. Hapus proyek lama di Proyek saya.',true);return false;}
+  const idx=libIndex().filter(x=>x.id!==P.id);
+  idx.unshift({id:P.id,name:P.name||'Proyek',saved:Date.now(),clips:P.clips.length,media:MEDIA.size,dur:P.total||0});
+  return libWrite(idx);
+}
+function saveDraft(){try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}saveToLib(false);}
 function load(o){
   if(!o||o.app!=='divcut-pc'||!o.doc)throw new Error('Bukan file proyek Divcut PC');
   if(playing)pause();
   for(const m of MEDIA.values())if(m.url&&m.url.startsWith('blob:'))URL.revokeObjectURL(m.url);
   MEDIA.clear();for(const s of pool){freeSlot(s);s.el.removeAttribute('src');s.el.load();s.url=null;s.mid=null;}
   for(const x of o.media||[])MEDIA.set(x.id,{...x,dur:x.dur==null?(x.kind==='image'?Infinity:0):x.dur,missing:true,frames:[],ready:true});
-  P.name=o.name||'Proyek';$('#projName').value=P.name;P.tracks=o.doc.tracks||defaultTracks();P.clips=o.doc.clips||[];P.ratio=o.doc.ratio||'9:16';P.bg=o.doc.bg||'#000000';
+  P.id=o.id||null;P.name=o.name||'Proyek';$('#projName').value=P.name;P.tracks=o.doc.tracks||defaultTracks();P.clips=o.doc.clips||[];P.ratio=o.doc.ratio||'9:16';P.bg=o.doc.bg||'#000000';
   $('#selRatio').value=P.ratio;U.stack.length=0;U.redo.length=0;updUndo();sel.clear();primary=null;T=0;
   sizeCanvas();renderLib();renderAutoVids();refreshMusicSel();changed();
 }
@@ -1739,12 +1767,46 @@ async function reconnect(){
   if(left.length)toast(`${n?n+' file tersambung. ':''}${left.length} file perlu dipilih ulang di tab Media.`,!n);else if(n)toast(`Semua ${n} file tersambung lagi.`);
 }
 $('#projName').oninput=e=>{P.name=e.target.value;scheduleSave();};
-$('#bProj').onclick=()=>$('#dProj').showModal();$('#pClose').onclick=()=>$('#dProj').close();
-$('#pNew').onclick=async()=>{if(P.clips.length&&!(await ask('Mulai proyek baru? Proyek sekarang hilang dari browser kecuali sudah disimpan ke file.','Mulai baru')))return;$('#dProj').close();newProject();};
-function newProject(){load({app:'divcut-pc',name:'Proyek baru',doc:{tracks:defaultTracks(),clips:[],ratio:P.ratio,bg:'#000000'},media:[]});idbClear();saveDraft();}
+const fmtWhen=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}.${p(d.getMinutes())}`;};
+function renderLibList(){
+  const box=$('#pList');box.innerHTML='';const idx=libIndex();
+  if(!idx.length){box.innerHTML='<div class="plempty">Belum ada proyek tersimpan. Tekan Proyek baru untuk mulai.</div>';return;}
+  for(const m of idx){
+    const card=document.createElement('div');card.className='pcard'+(m.id===P.id?' cur':'');
+    const nm=document.createElement('b');nm.textContent=m.name||'Proyek';
+    const tag=document.createElement('span');tag.className='tag';tag.textContent=m.id===P.id?'Sedang dibuka':'';
+    const info=document.createElement('small');const d=Math.round(m.dur||0);info.textContent=`Disimpan ${fmtWhen(m.saved)} · ${m.clips} klip`+(d?` · durasi ${Math.floor(d/60)}:${String(d%60).padStart(2,'0')}`:'');
+    const acts=document.createElement('div');acts.className='pacts';
+    const bt=(t,cls,fn)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.onclick=fn;acts.appendChild(b);return b;};
+    if(m.id!==P.id)bt('Buka','go',()=>openFromLib(m.id));else bt('Lanjut edit','go',()=>$('#dProj').close());
+    bt('Ganti nama','ghost',()=>{const v=prompt('Nama proyek',m.name);if(!v||!v.trim())return;const n=v.trim().slice(0,60);
+      if(m.id===P.id){P.name=n;$('#projName').value=n;saveToLib(true);}else{try{const o=JSON.parse(localStorage.getItem(PK(m.id)));o.name=n;localStorage.setItem(PK(m.id),JSON.stringify(o));}catch(e){}const idx=libIndex();const x=idx.find(y=>y.id===m.id);if(x)x.name=n;libWrite(idx);}
+      renderLibList();});
+    bt('Salin','ghost',()=>{if(m.id===P.id)saveToLib(true);try{const o=JSON.parse(localStorage.getItem(PK(m.id)));const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);o.id=id;o.name=(o.name||'Proyek')+' (salinan)';localStorage.setItem(PK(id),JSON.stringify(o));const idx=libIndex();idx.unshift({...m,id,name:o.name,saved:Date.now()});libWrite(idx);toast('Proyek disalin.');}catch(e){toast('Proyek tidak bisa disalin.',true);}renderLibList();});
+    bt('Hapus','ghost',async()=>{if(!(await ask(`Hapus proyek "${m.name}"? File video di perangkat tidak ikut terhapus.`,'Hapus')))return;
+      try{localStorage.removeItem(PK(m.id));}catch(e){}libWrite(libIndex().filter(y=>y.id!==m.id));
+      if(m.id===P.id){P.id=null;try{localStorage.removeItem(DK);}catch(e){}newProject();}
+      renderLibList();$('#dProj').showModal&&!$('#dProj').open&&$('#dProj').showModal();});
+    card.append(nm,tag,info,acts);box.appendChild(card);
+  }
+}
+async function openFromLib(id){
+  let o=null;try{o=JSON.parse(localStorage.getItem(PK(id)));}catch(e){}
+  if(!o){toast('Proyek ini tidak bisa dibuka.',true);return;}
+  if(hasContent())saveToLib(false);
+  $('#dProj').close();
+  try{o.id=id;load(o);localStorage.setItem(DK,JSON.stringify(o));toast(`Proyek "${o.name}" dibuka.`);document.dispatchEvent(new Event('divcut:opened'));await reconnect();}
+  catch(e){toast('Proyek tidak bisa dibuka: '+e.message,true);}
+}
+function openLib(){renderLibList();if(!$('#dProj').open)$('#dProj').showModal();}
+$('#bProj').onclick=openLib;$('#pClose').onclick=()=>$('#dProj').close();
+$('#bSaveNow').onclick=()=>{if(!hasContent()){toast('Belum ada yang disimpan. Tambah media dulu.');return;}clearTimeout(saveT);try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}
+  if(saveToLib(true)){const b=$('#bSaveNow');b.textContent='✓ Tersimpan';setTimeout(()=>{b.textContent='💾 Simpan';},1800);toast(`"${P.name}" tersimpan di Proyek saya.`);}};
+$('#pNew').onclick=()=>{if(hasContent())saveToLib(false);$('#dProj').close();newProject();toast('Proyek baru dibuat. Proyek sebelumnya tetap ada di Proyek saya.');};
+function newProject(){load({app:'divcut-pc',name:'Proyek baru',doc:{tracks:defaultTracks(),clips:[],ratio:P.ratio,bg:'#000000'},media:[]});P.id=null;try{localStorage.removeItem(DK);}catch(e){}}
 $('#pSave').onclick=()=>{const b=new Blob([JSON.stringify(serialize(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(P.name||'proyek').replace(/[\\/:*?"<>|]+/g,'')+'.divcut.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);toast('File proyek diunduh. Simpan bersama file videonya.');};
 $('#pOpen').onclick=()=>$('#fProj').click();
-$('#fProj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());idbClear();load(o);$('#dProj').close();toast('Proyek dibuka. Impor file video dan audio yang sama supaya tersambung lagi.');}catch(err){toast('File proyek tidak bisa dibuka: '+err.message,true);}};
+$('#fProj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(hasContent())saveToLib(false);o.id=null;load(o);saveToLib(true);$('#dProj').close();toast('Proyek dibuka dan ditambahkan ke Proyek saya. Impor file video dan audio yang sama supaya tersambung lagi.');document.dispatchEvent(new Event('divcut:opened'));}catch(err){toast('File proyek tidak bisa dibuka: '+err.message,true);}};
 
 /* ---------- dialogs ---------- */
 function ask(msg,yes){return new Promise(res=>{const d=$('#dAsk');$('#askMsg').textContent=msg;$('#askYes').textContent=yes||'Ya';const fin=v=>{d.close();res(v);};$('#askYes').onclick=()=>fin(true);$('#askNo').onclick=()=>fin(false);d.oncancel=()=>res(false);d.showModal();});}
@@ -1771,7 +1833,7 @@ document.addEventListener('keydown',e=>{
   else if(ctl&&k.toLowerCase()==='d'){e.preventDefault();dupSel();}
   else if(ctl&&k.toLowerCase()==='a'){e.preventDefault();sel.clear();for(const c of P.clips)sel.add(c.id);primary=P.clips[0]?.id||null;afterSel();}
   else if(ctl&&k.toLowerCase()==='b'){e.preventDefault();splitAt(T);}
-  else if(ctl&&k.toLowerCase()==='s'){e.preventDefault();saveDraft();toast('Proyek tersimpan di browser ini.');}
+  else if(ctl&&k.toLowerCase()==='s'){e.preventDefault();$('#bSaveNow').click();}
   else if(!ctl&&k.toLowerCase()==='s'){e.preventDefault();splitAt(T);}
   else if(k==='Delete'||k==='Backspace'){e.preventDefault();delSel(e.shiftKey);}
   else if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();if(playing)pause();const d=(k==='ArrowLeft'?-1:1)*(e.shiftKey?1:FR);seek(Math.round((T+d)*30)/30);followPlayhead();}
@@ -1791,11 +1853,11 @@ P.tracks=defaultTracks();
 renderLib();renderTL();renderProps();sizeCanvas();updUndo();
 requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop);});
 try{const o=JSON.parse(localStorage.getItem(DK)||'null');
-  if(o&&o.doc&&((o.doc.clips||[]).length||(o.media||[]).length)){
-    $('#resumeT').textContent=`Lanjutkan "${o.name||'proyek'}"?`;$('#resumeS').textContent=`${(o.doc.clips||[]).length} klip, ${(o.media||[]).length} media. File video akan disambungkan lagi dari PC.`;$('#resume').hidden=false;
-    $('#bResumeYes').onclick=async()=>{$('#resume').hidden=true;try{load(o);await reconnect();}catch(e){toast('Proyek terakhir tidak bisa dibuka.',true);}};
-    $('#bResumeNo').onclick=()=>{$('#resume').hidden=true;idbClear();try{localStorage.removeItem(DK);}catch(e){}};
-  }}catch(e){}
+  if(o&&o.doc&&((o.doc.clips||[]).length||(o.media||[]).length)&&!(o.id&&localStorage.getItem(PK(o.id)))){// a draft from before the project list: keep it there
+    const id=o.id||'p'+Date.now().toString(36);o.id=id;localStorage.setItem(PK(id),JSON.stringify(o));
+    const idx=libIndex().filter(x=>x.id!==id);idx.unshift({id,name:o.name||'Proyek',saved:Date.now(),clips:(o.doc.clips||[]).length,media:(o.media||[]).length,dur:0});libWrite(idx);}
+}catch(e){}
+if(libIndex().length)setTimeout(openLib,250);
 window.__divcut={P,MEDIA,pool,seek,play,pause,get T(){return T;},splitAt,undo,redo,addFiles,changed};
 }
 </script>
