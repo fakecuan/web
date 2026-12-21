@@ -1,1 +1,1 @@
-{"versionCode": 28, "versionName": "3.7", "notes": "Video H.265 (misalnya dari DJI) yang tadinya hanya terbaca suaranya sekarang otomatis diubah ke H.264 supaya gambarnya tampil."}
+{"versionCode": 29, "versionName": "3.8", "notes": "Video H.265 dari DJI yang tidak terbaca sama sekali sekarang juga diubah otomatis ke H.264."}

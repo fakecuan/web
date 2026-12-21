@@ -602,17 +602,20 @@ function loadMeta(m){
     }
     m.dur=isFinite(metaV.duration)&&metaV.duration>0?metaV.duration:0;m.w=metaV.videoWidth;m.h=metaV.videoHeight;
     // a video whose picture this browser can't show (e.g. H.265 from a drone): the app may make an H.264 copy
-    if(m.kind==='video'&&!m.w&&ok&&window.__divcutNoPic){metaV.removeAttribute('src');metaV.load();
+    // (10-bit H.265 often makes the browser fail outright instead of giving sound only)
+    if(m.kind==='video'&&(!ok||!m.w)&&window.__divcutNoPic){metaV.removeAttribute('src');metaV.load();
       let rep=null;try{rep=await window.__divcutNoPic(m);}catch(e){rep=null;}
       if(rep&&rep.url){m.file=rep.file;m.url=rep.url;m.conv=true;metaV.src=m.url;
         if(await Promise.race([ev(metaV,'loadedmetadata',15000),ev(metaV,'error',15000).then(()=>false)])){
           m.dur=isFinite(metaV.duration)&&metaV.duration>0?metaV.duration:m.dur;m.w=metaV.videoWidth;m.h=metaV.videoHeight;}}}
+    const wasVideo=m.kind==='video';
     if(m.kind==='video'&&!m.w){m.kind='audio';m.noPic=true;}
-    if(!m.dur){m.bad=true;}
+    if(!m.dur){m.bad=true;if(wasVideo)m.badVid=true;}
     m.ready=true;metaV.removeAttribute('src');metaV.load();
   }).then(()=>{renderLib();renderAutoVids();refreshMusicSel();if(m.kind==='video')queueFrames(m);if(m.kind!=='image')decodeAudio(m).then(()=>{if(P.clips.some(c=>c.media===m.id))renderTL();});
     for(const c of P.clips)if(c.media===m.id)fixClipToMedia(c,m);rebuild();renderTL();dirty=true;
-    if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);
+    if(m.bad&&m.badVid)toast(`Video "${m.name}" tidak bisa dibaca di sini. Formatnya kemungkinan H.265 (HEVC), misalnya dari drone DJI. Ubah ke MP4 H.264, atau buka di APK Divcut 3.8 ke atas yang mengubahnya otomatis.`,true);
+    else if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);
     else if(m.noPic)toast(`Gambar "${m.name}" tidak bisa ditampilkan di sini, jadi hanya suaranya yang terpakai. Formatnya kemungkinan H.265 (HEVC). Ubah ke MP4 H.264, atau buka di APK Divcut yang mengubahnya otomatis.`,true);});
   return metaBusy;
 }
