@@ -298,8 +298,12 @@ body.fs #stage{padding:0}
         <div class="fld"><span>Musik latar</span><select id="aMusic"><option value="">Tanpa musik, pakai suara video</option></select></div>
         <label class="chk"><input type="checkbox" id="aSync" checked> Potong klip mengikuti ketukan musik</label>
         <label class="chk"><input type="checkbox" id="aKb" checked> Zoom halus di tiap klip</label>
+        <label class="chk"><input type="checkbox" id="aFx" checked> Efek video otomatis</label>
+        <div class="fld" id="aFxF"><span>Banyaknya efek</span><div class="chips" id="aFxL"><button data-v="1">Sedikit</button><button data-v="2" class="on">Sedang</button><button data-v="3">Banyak</button></div></div>
         <div class="fld"><span>Tempat hasil</span><div class="chips" id="aMode"><button data-v="replace" class="on">Ganti isi trek utama</button><button data-v="append">Sisipkan di playhead</button></div></div>
         <button class="go" id="bAuto" style="min-height:42px">Cari highlight &amp; susun</button>
+        <button id="bAutoFx">✨ Pasang efek video otomatis ke timeline sekarang</button>
+        <p class="hint">Efek dipasang di trek Efek video. Ketuk efeknya untuk mengganti, mengubah kekuatan, menggeser atau menghapus.</p>
       </div>
     </section>
   </aside>
@@ -2333,7 +2337,7 @@ $('#mxReset').onclick=()=>{mut(()=>{for(const tr of P.tracks)delete tr.vol;const
 }catch(e){console.error('mixer',e);}
 
 /* ---------- auto highlight (same analysis as Divcut HP) ---------- */
-const AS={total:15,clip:0,trans:'mix',td:.5,sync:true,kb:true,mode:'replace',music:''};
+const AS={total:15,clip:0,trans:'mix',td:.5,sync:true,kb:true,mode:'replace',music:'',fx:true,fxL:2};
 let cancelAn=false;
 function chipGroup(id,key,num){const g=$(id);g.onclick=e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));AS[key]=num?+b.dataset.v:b.dataset.v;};}
 chipGroup('#aTotal','total',1);chipGroup('#aClip','clip',1);chipGroup('#aMode','mode',0);
@@ -2427,7 +2431,7 @@ $('#bAuto').onclick=async()=>{
   dlg.close();
   if(cancelAn){toast('Auto highlight dibatalkan.');return;}
   const ok=vs.filter(v=>v.ok);if(!ok.length){toast('Video tidak bisa dianalisis di browser ini.',true);return;}
-  const bp=beat&&AS.sync?beat.period:0;const picks=autoSelect(ok,bp);
+  const bp=beat&&AS.sync?beat.period:0;const picks=autoSelect(ok,bp);let fxN=0;
   mut(()=>{
     const main=mainTrack();let t0=AS.mode==='replace'?0:T;
     if(AS.mode==='replace'){P.clips=P.clips.filter(c=>c.track!==main.id);}
@@ -2446,11 +2450,41 @@ $('#bAuto').onclick=async()=>{
       let ms=beat?beat.loud:0;if(beat){const b=beat;const k=Math.ceil((ms-b.first)/b.period-1e-6);ms=Math.max(0,b.first+Math.max(0,k)*b.period);}
       ms=Math.min(ms,Math.max(0,(mus.dur||total)-total));
       const a=baseClip('audio',tr.id,start,Math.min(total,(mus.dur||total)-ms));Object.assign(a,{media:mus.id,in:ms,vol:.9,fadeOut:1.2});P.clips.push(a);}
+    if(AS.fx)fxN=autoFx(made,AS.fxL,AS.mode==='replace');
     sel.clear();for(const c of made)sel.add(c.id);primary=made[0]?.id||null;
   });
-  seek(0);toast(`${picks.length} highlight disusun di trek utama${beat?`, mengikuti ketukan ${Math.round(beat.bpm)} BPM`:''}.`);
+  seek(0);toast(`${picks.length} highlight disusun di trek utama${beat?`, mengikuti ketukan ${Math.round(beat.bpm)} BPM`:''}${fxN?`, dengan ${fxN} efek video`:''}.`);
 };
 $('#busyX').onclick=()=>{cancelAn=true;};
+/* auto video effects: placed on the Efek video track at strong moments and some cuts, each one a normal effect clip */
+$('#aFx').onchange=e=>{AS.fx=e.target.checked;$('#aFxF').hidden=!AS.fx;};
+{const g=$('#aFxL');g.onclick=e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));AS.fxL=+b.dataset.v;};}
+function clipEnergy(c){const m=MEDIA.get(c.media);const out={mo:0,peak:c.start+c.dur/2,loud:0,lpeak:null};if(!m)return out;
+  const a=c.in||0,b=a+c.dur*(c.speed||1),sp=c.speed||1;
+  if(m.samples&&m.samples.length){let best=-1;for(const x of m.samples){if(x.t<a||x.t>b)continue;out.mo=Math.max(out.mo,x.mo);const sc=x.mo+x.sc*.5;if(sc>best){best=sc;out.peak=c.start+(x.t-a)/sp;}}}
+  if(m.rms&&m.rms.length){let best=0;for(let k=Math.floor(a/.2);k<=Math.ceil(b/.2)&&k<m.rms.length;k++){const v=m.rms[k]||0;if(v>best){best=v;out.lpeak=c.start+(k*.2-a)/sp;}}out.loud=best;}
+  return out;}
+function autoFx(clips,level,clear){
+  clips=clips.filter(c=>c&&(c.kind==='video'||c.kind==='image')).sort((x,y)=>x.start-y.start);if(!clips.length)return 0;
+  const t0=clips[0].start,t1=Math.max(...clips.map(cEnd)),len=t1-t0;
+  if(clear)P.clips=P.clips.filter(c=>!(c.kind==='fx'&&c.autoFx&&c.start<t1&&cEnd(c)>t0));
+  const gap=[0,8,4,2.2][level]||4,budget=Math.max(1,Math.round(len/gap)+(level>1?1:0));
+  const en=clips.map(clipEnergy),mo=en.map(e=>e.mo).sort((a,b)=>a-b),moHi=mo[Math.floor(mo.length*.7)]||0,ld=en.map(e=>e.loud).sort((a,b)=>a-b),ldHi=ld[Math.floor(ld.length*.7)]||0;
+  const ev=[];
+  clips.forEach((c,k)=>{const e=en[k];
+    if(k>0&&!c.trans)ev.push({t:c.start-.05,fx:['flash','darkflash','blink','glitch'][k%4],d:.45,s:.55+(e.mo>=moHi?.2:0)});
+    if(e.mo>0&&e.mo>=moHi)ev.push({t:e.peak-.3,fx:k%2?'shake':'punch',d:k%2?.7:.6,s:.8+e.mo});
+    if(e.lpeak!=null&&e.loud>0&&e.loud>=ldHi)ev.push({t:e.lpeak-.2,fx:'zoompulse',d:1.2,s:.75+e.loud});
+  });
+  if(level>=2)ev.push({t:t0,fx:'zoomin',d:Math.min(2,clips[0].dur),s:.7});
+  if(len>6)ev.push({t:t1-1.2,fx:'fadeblack',d:1.2,s:.65});
+  if(level>=3&&len>10)ev.push({t:t0+len*.5,fx:'rgbsplit',d:1,s:.5});
+  ev.sort((a,b)=>b.s-a.s);const pick=[];
+  for(const x of ev){if(pick.length>=budget)break;x.t=clamp(x.t,t0,Math.max(t0,t1-x.d));if(pick.some(y=>Math.abs(y.t-x.t)<Math.min(gap*.6,2)))continue;pick.push(x);}
+  for(const x of pick){const tr=fxTrackFor(x.t,x.d);const c=baseClip('fx',tr.id,x.t,x.d);c.fx=x.fx;c.fxAmt=level>=3?.8:.7;c.autoFx=true;P.clips.push(c);}
+  return pick.length;}
+$('#bAutoFx').onclick=()=>{const main=mainTrack();const cs=main?trackClips(main.id):[];if(!cs.length){toast('Trek utama masih kosong.',true);return;}
+  let n=0;mut(()=>{n=autoFx(cs,AS.fxL,true);});toast(n?`${n} efek video dipasang di trek Efek video. Ketuk efeknya untuk mengganti.`:'Tidak ada tempat yang cocok untuk efek.');};
 
 /* ---------- export ---------- */
 const EX={q:1080,fps:30};
