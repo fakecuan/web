@@ -155,6 +155,12 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
 .tplgrid button .tv{font-size:19px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px}
 .tplgrid button small{font-size:10.5px;color:var(--mute);font-weight:600}
 .capbox .btnrow button{white-space:normal;line-height:1.2;min-height:36px;font-size:12.5px;padding:4px 8px}
+.caplist{display:grid;gap:6px;max-height:min(46vh,420px);overflow:auto;padding:2px}
+.caprow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;border-radius:8px;padding:2px}
+.caprow.on{background:rgba(47,212,194,.14);box-shadow:inset 0 0 0 1px var(--teal)}
+.caprow .tm{min-height:34px;padding:0 6px;font:600 11.5px ui-monospace,Consolas,monospace;background:var(--panel3)}
+.caprow input{min-height:34px;width:100%}
+.caprow .rm{min-height:34px;width:34px;padding:0;background:transparent;color:var(--mute)}
 .tbasic summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin:4px 0}
 @media(max-width:1180px){#app{grid-template-columns:250px minmax(0,1fr) 260px}#projName{width:130px}}
 </style>
@@ -200,10 +206,10 @@ kbd{background:var(--panel3);border-radius:5px;padding:1px 6px;font:12px ui-mono
         <div class="fld"><span>Bahasa ucapan</span><select id="capLang"><option value="indonesian">Indonesia</option><option value="english">Inggris</option><option value="javanese">Jawa</option><option value="sundanese">Sunda</option><option value="malay">Melayu</option><option value="">Deteksi otomatis</option></select></div>
         <div class="fld"><span>Ketelitian</span><select id="capModel"><option value="tiny">Cepat · unduh sekitar 40 MB</option><option value="base" selected>Seimbang · unduh sekitar 80 MB</option><option value="small">Akurat · unduh sekitar 250 MB</option></select></div>
         <div class="fld"><span>Kata per caption</span><div class="chips" id="capWords"><button data-v="1">1</button><button data-v="3" class="on">3</button><button data-v="5">5</button><button data-v="8">8</button><button data-v="0">Per kalimat</button></div></div>
-        <div class="fld"><span>Gaya caption</span><select id="capStyle"></select></div>
+        <div class="fld"><span>Gaya caption (satu gaya untuk semua caption)</span><select id="capStyle"></select></div>
         <label class="chk"><input type="checkbox" id="capReplace" checked> Ganti caption lama di bagian yang sama</label>
         <button class="go" id="bCap" style="min-height:42px">Buat caption</button>
-        <div class="btnrow"><button id="bCapStyleAll" class="ghost">Ganti gaya semua caption</button><button id="bCapSrt" class="ghost">Simpan SRT</button></div>
+        <button id="bCapSrt" class="ghost">Simpan caption sebagai SRT</button>
         <p class="hint">Butuh internet saat pertama kali untuk mengunduh model pengenal suara. Sesudah itu model tersimpan di perangkat ini. Suaramu diproses di perangkat ini, tidak dikirim ke server.</p>
       </div>
       <div class="tplhead"><strong>Template teks</strong><div class="chips" id="tplCats"></div></div>
@@ -661,6 +667,12 @@ function wordTimes(c,n){
   const d=Math.max(.2,c.dur*.9),r=[];for(let i=0;i<n;i++)r.push(i*d/Math.max(1,n));return r;
 }
 function drawText(ctx,c,t,o){
+  if(!c.segs)return drawTextCore(ctx,c,t,o);
+  const lt=t-c.start+(c.in||0),sg=c.segs.find(s=>lt>=s.t0&&lt<s.t1);if(!sg)return;
+  const v=Object.assign({},c,{text:sg.text,wt:sg.wt,start:c.start-(c.in||0)+sg.t0,dur:sg.t1-sg.t0});delete v.segs;
+  drawTextCore(ctx,v,t,o);c._bb=v._bb;
+}
+function drawTextCore(ctx,c,t,o){
   const W=LW,H=LH,base=Math.min(W,H)/1080,d=.35,lt=t-c.start;
   const pin=clamp(lt/d,0,1),pout=clamp((cEnd(c)-t)/d,0,1);
   let a=(c.opacity??1)*(o.a??1),s=(c.scale??1)*(o.s||1),dy=0,dx=0,rotx=0;
@@ -818,7 +830,7 @@ function loop(now){
 function updClock(){$('#tc').innerHTML=`${fmtT(T)} <span>/ ${fmtT(P.total)}</span>`;}
 
 /* ---------- timeline UI ---------- */
-const HEADW=150,TH={video:66,audio:50,text:36};
+const HEADW=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--headw'))||150,TH={video:66,audio:50,text:36};
 const scroller=$('#tlscroll'),inner=$('#tlinner'),rowsEl=$('#rows'),ruler=$('#ruler'),rctx=ruler.getContext('2d');
 const zoomToPps=z=>4*Math.pow(300/4,z/100),ppsToZoom=p=>Math.log(p/4)/Math.log(300/4)*100;
 pps=zoomToPps(+$('#zoom').value);
@@ -828,6 +840,7 @@ function renderTL(){
   inner.style.width=(HEADW+laneW())+'px';
   rowsEl.innerHTML='';
   for(const tr of P.tracks){
+    if(!tr.main&&!tr.keep&&!P.clips.some(c=>c.track===tr.id))continue;
     const row=document.createElement('div');row.className='trow'+(tr.main?' main':'');row.dataset.track=tr.id;row.style.height=TH[tr.kind]+'px';
     const h=document.createElement('div');h.className='thead';
     const k=document.createElement('i');k.className='tk';k.style.background=tr.kind==='video'?KCOL.video:KCOL[tr.kind];h.appendChild(k);
@@ -1015,7 +1028,7 @@ function addTrack(kind,silent){
   else P.tracks.push(tr);
   return tr;
 }
-$$('.addrow button').forEach(b=>b.onclick=()=>mut(()=>addTrack(b.dataset.add)));
+$$('.addrow button').forEach(b=>b.onclick=()=>mut(()=>{addTrack(b.dataset.add).keep=true;}));
 function baseClip(kind,track,start,dur){return {id:nid(),kind,track,start,dur,in:0,speed:1,vol:1,fadeIn:0,fadeOut:0,x:0,y:0,scale:1,rot:0,opacity:1};}
 function newMediaClip(m,trackId,t){
   let tr=trackId&&trk(trackId);
@@ -1047,7 +1060,7 @@ function splitAt(t){
   if(!targets.length&&sel.size){toast('Playhead tidak berada di klip yang dipilih. Geser playhead ke klip itu, atau tekan Esc untuk memisah semua klip di playhead.');return;}
   if(!targets.length)targets=P.clips.filter(c=>t>c.start+MINLEN/2&&t<cEnd(c)-MINLEN/2&&!trk(c.track)?.hide);
   if(!targets.length){toast('Taruh playhead di tengah klip untuk memisah.');return;}
-  mut(()=>{const nw=[];for(const c of targets){const r=JSON.parse(JSON.stringify(c,strip));r.id=nid();const d=t-c.start;r.start=t;r.dur=c.dur-d;if(isAV(c))r.in=(c.in||0)+d*(c.speed||1);r.trans=null;r.fadeIn=0;c.dur=d;c.fadeOut=0;P.clips.push(r);nw.push(r);}
+  mut(()=>{const nw=[];for(const c of targets){const r=JSON.parse(JSON.stringify(c,strip));r.id=nid();const d=t-c.start;r.start=t;r.dur=c.dur-d;if(isAV(c))r.in=(c.in||0)+d*(c.speed||1);else if(c.segs)r.in=(c.in||0)+d;r.trans=null;r.fadeIn=0;c.dur=d;c.fadeOut=0;P.clips.push(r);nw.push(r);}
     sel.clear();for(const r of nw)sel.add(r.id);primary=nw[0]?.id||null;});
 }
 function delSel(ripple){
@@ -1142,7 +1155,7 @@ function renderProps(){
   const info=document.createElement('p');info.className='small';info.textContent=(c.kind==='text'?'':(m?m.name+' · ':''))+`${fmtT(c.start)} – ${fmtT(cEnd(c))} · ${fmtS(c.dur)}`;box.appendChild(info);
   const b0=document.createElement('div');b0.className='frm';b0.style.marginTop='10px';box.appendChild(b0);
   if(c.kind==='text'){
-    const ta=document.createElement('textarea');ta.id='pText';ta.value=c.text||'';ta.oninput=()=>{liveEdit();for(const x of targets(c))x.text=ta.value;dirty=true;const el=rowsEl.querySelector(`.clip[data-id="${c.id}"] .cl`);if(el)el.textContent=ta.value.replace(/\n/g,' ');};ta.onchange=endEdit;fld(b0,'Isi teks',ta);
+    if(c.segs)capEditor(b0,c);else{const ta=document.createElement('textarea');ta.id='pText';ta.value=c.text||'';ta.oninput=()=>{liveEdit();for(const x of targets(c))x.text=ta.value;dirty=true;const el=rowsEl.querySelector(`.clip[data-id="${c.id}"] .cl`);if(el)el.textContent=ta.value.replace(/\n/g,' ');};ta.onchange=endEdit;fld(b0,'Isi teks',ta);}
     select(b0,c,'Huruf',FONTS,x=>x.font,(x,v)=>x.font=v);
     slider(b0,c,'Ukuran',x=>x.size||80,(x,v)=>x.size=v,16,300,1,v=>Math.round(v));
     const row=document.createElement('div');row.style.cssText='display:flex;gap:14px;flex-wrap:wrap';b0.appendChild(row);
@@ -1175,7 +1188,7 @@ function renderProps(){
     const s8=sec(box,'Template');
     const ts=document.createElement('select');ts.innerHTML='<option value="">Pilih template untuk teks ini…</option>'+TPL.map((t,i)=>`<option value="${i}">${t.name}</option>`).join('');
     ts.onchange=()=>{if(ts.value==='')return;const p=TPL[+ts.value].p;loadFont(p);mut(()=>{for(const x of targets(c))applyStyle(x,p,true);});};fld(s8,'Ganti gaya, teks tetap',ts);
-    if(c.cap){const ba=document.createElement('button');ba.textContent='Pakai gaya ini di semua caption';ba.onclick=()=>{const src={};for(const k of STYLE_KEYS)if(c[k]!==undefined)src[k]=c[k];src.y=c.y;src.x=c.x;src.rot=c.rot;mut(()=>{for(const x of capClips())if(x!==c){applyStyle(x,src,false);x.scale=c.scale;}});toast('Gaya caption disamakan.');};s8.appendChild(ba);}
+    if(c.cap&&!c.segs){const ba=document.createElement('button');ba.textContent='Pakai gaya ini di semua caption';ba.onclick=()=>{const src={};for(const k of STYLE_KEYS)if(c[k]!==undefined)src[k]=c[k];src.y=c.y;src.x=c.x;src.rot=c.rot;mut(()=>{for(const x of capClips())if(x!==c){applyStyle(x,src,false);x.scale=c.scale;}});toast('Gaya caption disamakan.');};s8.appendChild(ba);}
     posSec(box,c);
   }else{
     if(isAV(c)){
@@ -1302,6 +1315,8 @@ function tplCss(p){
 }
 function addTemplate(t){
   loadFont(t.p);
+  const pc=prim();
+  if(pc&&pc.kind==='text'&&pc.cap){mut(()=>{for(const x of capClips())applyStyle(x,t.p,true);});toast(`Gaya caption diganti ke "${t.name}".`);return;}
   mut(()=>{const tr=freeTrack('text',T,3);
     const c=Object.assign(baseClip('text',tr.id,T,3),{text:'Teks',size:80,color:'#ffffff',font:'Figtree, sans-serif',bold:true,animIn:'fade',animOut:'fade'},JSON.parse(JSON.stringify(t.p)));
     if(t.p.hi||t.p.animIn==='word')c.dur=Math.max(3,c.text.split(/\s+/).length*.45);
@@ -1331,14 +1346,46 @@ function applyStyle(c,p,keepPos){
   if(keepPos)Object.assign(c,pos);else{c.y=p.y??c.y;c.x=p.x??0;c.rot=p.rot??0;}
 }
 const capClips=()=>P.clips.filter(c=>c.kind==='text'&&c.cap);
-$('#bCapStyleAll').onclick=()=>{const cs=capClips();if(!cs.length){toast('Belum ada caption. Tekan "Buat caption" dulu.',true);return;}
-  const p=capTpl[+$('#capStyle').value].p;loadFont(p);mut(()=>{for(const c of cs)applyStyle(c,p,false);});toast(`Gaya "${capTpl[+$('#capStyle').value].name}" dipakai di ${cs.length} caption.`);};
+$('#capStyle').onchange=()=>{const cs=capClips();if(!cs.length)return;
+  const t=capTpl[+$('#capStyle').value];loadFont(t.p);mut(()=>{for(const c of cs)applyStyle(c,t.p,true);});toast(`Semua caption sekarang bergaya "${t.name}".`);};
+
+/* caption text editor: every line with its time, edited in one place */
+const fmtC=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+s.toFixed(1).padStart(4,'0').replace('.',',');};
+function capAbs(c,sg){return c.start-(c.in||0)+sg.t0;}
+function capLabel(c){const n=c.segs.length;c.text=`Caption · ${n} baris`;}
+function capEditor(box,c){
+  const f=document.createElement('div');f.className='fld';
+  const h=document.createElement('span');h.textContent='Teks caption (ketuk waktu untuk lompat ke sana)';f.appendChild(h);
+  const list=document.createElement('div');list.className='caplist';list.id='capList';f.appendChild(list);
+  const vis=c.segs.map((sg,i)=>({sg,i})).filter(({sg})=>sg.t1>(c.in||0)&&sg.t0<(c.in||0)+c.dur);
+  for(const {sg} of vis){
+    const row=document.createElement('div');row.className='caprow';row._sg=sg;
+    const tb=document.createElement('button');tb.className='tm';tb.textContent=fmtC(capAbs(c,sg));tb.title='Lompat ke sini';tb.onclick=()=>{if(playing)pause();seek(capAbs(c,sg)+.01);};
+    const inp=document.createElement('input');inp.type='text';inp.value=sg.text;inp.setAttribute('aria-label','Teks caption '+fmtC(capAbs(c,sg)));
+    inp.oninput=()=>{liveEdit();const n0=sg.text.split(/\s+/).filter(Boolean).length;sg.text=inp.value;if(inp.value.split(/\s+/).filter(Boolean).length!==n0)sg.wt=null;dirty=true;};
+    inp.onchange=endEdit;inp.onfocus=()=>{if(!playing)seek(capAbs(c,sg)+.01);};
+    const rm=document.createElement('button');rm.className='rm';rm.textContent='×';rm.title='Hapus baris ini';rm.setAttribute('aria-label','Hapus baris caption');
+    rm.onclick=()=>mut(()=>{c.segs=c.segs.filter(x=>x!==sg);capLabel(c);if(!c.segs.length)P.clips=P.clips.filter(x=>x!==c);});
+    row.append(tb,inp,rm);list.appendChild(row);
+  }
+  if(!vis.length){const p=document.createElement('p');p.className='small';p.textContent='Belum ada baris caption di klip ini.';list.appendChild(p);}
+  const add=document.createElement('button');add.textContent='+ Tambah baris di playhead';
+  add.onclick=()=>{const lt=T-c.start+(c.in||0);if(lt<0||T>cEnd(c)){toast('Taruh playhead di dalam klip caption dulu.',true);return;}
+    mut(()=>{const nx=c.segs.filter(x=>x.t0>lt).sort((a,b)=>a.t0-b.t0)[0];const cur=c.segs.find(x=>lt>=x.t0&&lt<x.t1);
+      if(cur)cur.t1=lt;const t1=Math.min(lt+2,nx?nx.t0:lt+2,(c.in||0)+c.dur);c.segs.push({t0:lt,t1:Math.max(lt+.3,t1),text:'Teks baru',wt:null});c.segs.sort((a,b)=>a.t0-b.t0);capLabel(c);});};
+  f.appendChild(add);box.appendChild(f);
+  setTimeout(()=>{const on=[...list.children].find(r=>r._sg&&T>=capAbs(c,r._sg)&&T<capAbs(c,r._sg)+(r._sg.t1-r._sg.t0));if(on)on.scrollIntoView({block:'nearest'});},50);
+}
+// light up the line that is playing
+setInterval(()=>{const l=document.getElementById('capList');if(!l||!l.isConnected)return;const c=prim();if(!c||!c.segs)return;
+  for(const r of l.children){if(!r._sg)continue;const a=capAbs(c,r._sg);r.classList.toggle('on',T>=a&&T<a+(r._sg.t1-r._sg.t0));}},200);
 
 /* ---------- SRT ---------- */
 function srtTime(t){t=Math.max(0,t);const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=Math.floor(t)%60,ms=Math.round((t-Math.floor(t))*1000);const p=(n,k=2)=>String(n).padStart(k,'0');return `${p(h)}:${p(m)}:${p(s)},${p(Math.min(999,ms),3)}`;}
 $('#bCapSrt').onclick=()=>{
-  const cs=capClips().sort((a,b)=>a.start-b.start);if(!cs.length){toast('Belum ada caption untuk disimpan.',true);return;}
-  const txt=cs.map((c,i)=>`${i+1}\n${srtTime(c.start)} --> ${srtTime(cEnd(c))}\n${(c.text||'').trim()}\n`).join('\n');
+  const lines=[];for(const c of capClips()){if(c.segs){for(const sg of c.segs){const a=Math.max(c.start,capAbs(c,sg)),b=Math.min(cEnd(c),capAbs(c,sg)+(sg.t1-sg.t0));if(b>a)lines.push([a,b,sg.text]);}}else lines.push([c.start,cEnd(c),c.text||'']);}
+  lines.sort((a,b)=>a[0]-b[0]);if(!lines.length){toast('Belum ada caption untuk disimpan.',true);return;}
+  const txt=lines.map((l,i)=>`${i+1}\n${srtTime(l[0])} --> ${srtTime(l[1])}\n${l[2].trim()}\n`).join('\n');
   const name=(P.name||'caption').replace(/[^\w\- ]+/g,'').trim()+'.srt';
   if(window.__hpSaveText){window.__hpSaveText(name,txt);return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);toast('File SRT diunduh.');
@@ -1460,17 +1507,26 @@ $('#bCap').onclick=async()=>{
     $('#dCap').close();
     if(!all.length){toast('Tidak ada ucapan yang terdengar di klip itu.',true);return;}
     loadFont(style);
+    let made=null;
     mut(()=>{const tr=capTrack();
-      if(replace){const rs=srcs.map(c=>[c.start,cEnd(c)]);P.clips=P.clips.filter(x=>!(x.kind==='text'&&x.cap&&x.track===tr.id&&rs.some(([a,b])=>x.start<b-1e-3&&cEnd(x)>a+1e-3)));}
-      // keep captions on one track: if they overlap old text, push them to a new caption track
-      let target=tr;const clash=(t,a,b)=>trackClips(t.id).some(x=>x.start<b-1e-3&&cEnd(x)>a+1e-3);
-      if(all.some(x=>clash(tr,x.start,x.start+x.dur))){target=addTrack('text',true);target.name='Caption '+P.tracks.filter(t=>t.cap).length;target.cap=true;}
-      let prevEnd=-1;sel.clear();
-      for(const x of all.sort((a,b)=>a.start-b.start)){let st=Math.max(x.start,prevEnd);const d=Math.max(.2,x.start+x.dur-st);
-        const c=Object.assign(baseClip('text',target.id,st,d),{text:x.text,cap:true,wt:x.wt.map(v=>Math.max(0,v-(st-x.start)))});
-        delete c.speed;delete c.vol;delete c.in;applyStyle(c,style,false);P.clips.push(c);prevEnd=st+d;}
+      // gather lines already there (one caption clip, or separate caption clips from an older version)
+      let lines=[];const old=P.clips.filter(x=>x.kind==='text'&&x.cap);
+      for(const x of old){if(x.segs){for(const sg of x.segs){const a=capAbs(x,sg),b=a+(sg.t1-sg.t0);if(b>x.start&&a<cEnd(x))lines.push({a:Math.max(a,x.start),b:Math.min(b,cEnd(x)),text:sg.text,wt:sg.wt});}}else lines.push({a:x.start,b:cEnd(x),text:x.text||'',wt:x.wt||null});}
+      const keepStyle=old.find(x=>x.segs)||old[0]||null;
+      if(replace){const rs=srcs.map(c=>[c.start,cEnd(c)]);lines=lines.filter(l=>!rs.some(([a,b])=>l.a<b-1e-3&&l.b>a+1e-3));}
+      for(const x of all)lines.push({a:x.start,b:x.start+x.dur,text:x.text,wt:x.wt});
+      lines.sort((p,q)=>p.a-q.a);
+      for(let i=0;i<lines.length-1;i++)if(lines[i].b>lines[i+1].a)lines[i].b=Math.max(lines[i].a+.2,lines[i+1].a);
+      P.clips=P.clips.filter(x=>!(x.kind==='text'&&x.cap));
+      const st=lines[0].a,en=lines[lines.length-1].b;
+      const c=Object.assign(baseClip('text',tr.id,st,Math.max(.3,en-st)),{cap:true,in:0,segs:lines.map(l=>({t0:l.a-st,t1:l.b-st,text:l.text,wt:l.wt}))});
+      delete c.speed;delete c.vol;
+      if(keepStyle){const p={};for(const k of STYLE_KEYS)if(keepStyle[k]!==undefined)p[k]=keepStyle[k];applyStyle(c,p,false);c.x=keepStyle.x||0;c.y=keepStyle.y??style.y;c.rot=keepStyle.rot||0;c.scale=keepStyle.scale??1;}
+      else applyStyle(c,style,false);
+      capLabel(c);P.clips.push(c);sel.clear();sel.add(c.id);primary=c.id;made=c;
     });
-    toast(`${all.length} caption dibuat di trek Caption. Ketuk caption untuk mengedit teksnya.`);
+    if(window.__hpSheet)window.__hpSheet('edit');
+    toast(`${all.length} baris caption dibuat. Teksnya bisa diubah semua di panel Edit.`);
   }catch(err){
     $('#dCap').close();
     const msg=String(err&&err.message||err);
