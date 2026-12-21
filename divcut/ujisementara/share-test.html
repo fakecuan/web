@@ -7,6 +7,7 @@ window.SorotNative={sharedInbox(){calls++;window.__T.log.push('inbox'+calls);
   if(calls===1)return JSON.stringify([{ref:'content://t/1',name:'uji.mp4',size:2417503,type:'video/mp4'}]);
   if(calls===2)return JSON.stringify([{ref:'content://t/2',name:'logo.png',size:9118,type:'image/png'}]);return '[]';},
  readChunk(ref,off,len){const s=atob(data[ref]);if(off>=s.length)return '';return btoa(s.slice(off,off+len));}};})();
+setTimeout(()=>window.__divcutShared&&window.__divcutShared(),7000);
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3050,7 +3051,9 @@ window.__divcutShared=async cold=>{
       files.push(new File([b],x.name,{type:ty,lastModified:Date.now()}));}
     if(!files.length){say('File yang dibagikan tidak bisa dibuka.',true);return;}
     D.addFiles(files);
-    const tab=document.querySelector('[data-tab="media"]');if(tab&&!tab.classList.contains('on'))tab.click();
+    const nb=document.querySelector('#hpnav button[data-k="media"]');
+    if(nb){if(!nb.classList.contains('on'))nb.click();}
+    else{const tab=document.querySelector('.tabs button[data-tab="media"]');if(tab&&!tab.classList.contains('on'))tab.click();}
     const miss=list.length-files.length;
     say(`${files.length} file masuk ke Media${cold?'':' proyek yang terbuka'}.${miss?` ${miss} file tidak bisa dibuka.`:''}`,!!miss);
   }finally{busy=false;}
