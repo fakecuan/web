@@ -199,6 +199,12 @@ body.fs #stage{padding:0}
 #fxPvWrap{display:flex;justify-content:center;margin:6px 0}#fxPv{background:#000;border-radius:10px;max-height:34vh;width:auto}
 #sfxGrid button small{font-size:11px;opacity:.7;font-weight:500}
 .thead button.sfxadd{color:var(--hot);font-size:15px;font-weight:700}
+#muList{display:grid;gap:6px;max-height:min(44vh,380px);overflow:auto;margin:8px 0}
+#muList .mu{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);text-align:left;color:var(--ink);min-height:48px}
+#muList .mu.on{border-color:var(--hot)}
+#muList .mu b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#muList .mu span{font-size:12px;color:var(--mute)}
+.mucredit{font-size:12.5px;color:var(--mute);background:var(--panel2);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 .lane .sfxempty{position:absolute;left:8px;top:50%;transform:translateY(-50%);min-height:26px;padding:0 10px;font-size:12px;border:1px dashed var(--line);background:transparent;color:var(--mute);border-radius:8px;white-space:nowrap}
 #sfxGrid button b{font-size:13px;opacity:.8}
 #sfxGrid button{position:relative}
@@ -248,6 +254,12 @@ body.fs #stage{padding:0}
         <p class="hint">PNG dengan latar transparan tetap transparan. Gambar ditaruh sebagai lapisan di atas video, dan file aslinya dipakai apa adanya tanpa dikompres.</p>
         <div class="btnrow"><button class="go" id="bImgAdd">🖼 Tambah gambar / logo</button></div>
         <input type="file" id="fImg" multiple accept="image/png,image/webp,image/gif,image/jpeg,image/svg+xml,.png,.webp,.gif,.jpg,.jpeg,.svg" hidden>
+      </div>
+      <div class="capbox">
+        <strong>Musik</strong>
+        <p class="hint">Pilih lagu dari perangkat, atau ambil musik gratis dari Bensound. Musik masuk ke trek Musik.</p>
+        <div class="btnrow"><button class="go" id="bMuDev">🎵 Dari perangkat</button><a class="dlbtn" id="bMuWeb" href="https://www.bensound.com/free-music-for-videos" target="_blank" rel="noopener">🌐 Dari Bensound ↗</a></div>
+        <input type="file" id="fMu" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
       </div>
       <div class="capbox sfxbox">
         <strong>Efek suara</strong>
@@ -394,6 +406,13 @@ body.fs #stage{padding:0}
   <div class="fld" style="margin-top:10px"><span>Kekuatan potong</span><div class="chips" id="acStr"><button data-v="1">Ringan</button><button data-v="2" class="on">Sedang</button><button data-v="3">Kuat</button></div></div>
   <div class="acts"><button class="ghost" id="acNo">Batal</button><button class="go" id="acGo">Potong sekarang</button></div>
 </dialog>
+<dialog id="dMusic">
+  <h3 style="margin:0">Tambah musik</h3>
+  <div id="muList"></div>
+  <div class="btnrow" style="flex-wrap:wrap"><button id="muDev">🎵 Pilih dari perangkat</button><a class="dlbtn" id="muWeb" href="https://www.bensound.com/free-music-for-videos" target="_blank" rel="noopener">🌐 Ambil dari Bensound ↗</a></div>
+  <p class="small" id="muHint">Unduh MP3 dari Bensound, lalu tekan Pilih dari perangkat atau seret file-nya ke jendela ini.</p>
+  <div class="acts"><button class="ghost" id="muClose">Tutup</button><button class="go" id="muGo" disabled>Tambah di playhead</button></div>
+</dialog>
 <dialog id="dSfx">
   <h3 id="sfxTitle">Tambah efek suara</h3>
   <div class="chips sfxtabs" id="sfxTabs" role="tablist"></div>
@@ -509,7 +528,7 @@ const MEDIA=new Map();
 const sel=new Set();let primary=null;
 let T=0,playing=false,dirty=true,pps=40;
 let magnet=true,snapOn=true;
-function defaultTracks(){return [{id:'t1',kind:'text',name:'Teks 1'},{id:'v2',kind:'video',name:'Overlay'},{id:'v1',kind:'video',name:'Utama',main:true},{id:'sx',kind:'audio',name:'Efek suara',sfx:true,keep:true,sfxMain:true},{id:'a1',kind:'audio',name:'Audio 1'},{id:'a2',kind:'audio',name:'Audio 2'}];}
+function defaultTracks(){return [{id:'t1',kind:'text',name:'Teks 1'},{id:'v2',kind:'video',name:'Overlay'},{id:'v1',kind:'video',name:'Utama',main:true},{id:'sx',kind:'audio',name:'Efek suara',sfx:true,keep:true,sfxMain:true},{id:'mu',kind:'audio',name:'Musik',music:true,keep:true,musicMain:true},{id:'a1',kind:'audio',name:'Audio 1'},{id:'a2',kind:'audio',name:'Audio 2'}];}
 P.tracks=defaultTracks();
 const trk=id=>P.tracks.find(t=>t.id===id);
 const mainTrack=()=>P.tracks.find(t=>t.main)||P.tracks.find(t=>t.kind==='video');
@@ -970,11 +989,13 @@ function renderTL(){
     if(tr.kind==='fx'){const b=document.createElement('button');b.textContent='＋';b.className='sfxadd';b.title='Tambah efek video di playhead';b.onclick=e=>{e.stopPropagation();openFx('add');};h.appendChild(b);}
     if(tr.kind!=='text'&&tr.kind!=='fx'){const b=document.createElement('button');b.textContent=tr.mute?'🔇':'🔊';b.title=tr.mute?'Nyalakan suara trek':'Bisukan trek';b.className=tr.mute?'act':'';b.onclick=()=>mut(()=>tr.mute=!tr.mute);h.appendChild(b);}
     if(tr.kind!=='audio'){const b=document.createElement('button');b.textContent=tr.hide?'◌':'◉';b.title=tr.hide?'Tampilkan trek':'Sembunyikan trek';b.className=tr.hide?'act':'';b.onclick=()=>mut(()=>tr.hide=!tr.hide);h.appendChild(b);}
+    if(tr.music){const b=document.createElement('button');b.textContent='＋';b.className='sfxadd';b.title='Tambah musik di playhead';b.onclick=e=>{e.stopPropagation();openMusic();};h.appendChild(b);}
     if(tr.sfx){const b=document.createElement('button');b.textContent='＋';b.className='sfxadd';b.title='Tambah efek suara di playhead';b.onclick=e=>{e.stopPropagation();openSfx('add');};h.appendChild(b);}
-    if(!tr.main&&!tr.sfxMain){const b=document.createElement('button');b.textContent='×';b.title='Hapus trek';b.onclick=async()=>{const n=P.clips.filter(c=>c.track===tr.id).length;if(n&&!(await ask(`Trek "${tr.name}" berisi ${n} klip. Hapus trek beserta klipnya?`,'Hapus')))return;mut(()=>{P.clips=P.clips.filter(c=>c.track!==tr.id);P.tracks=P.tracks.filter(t=>t!==tr);});};h.appendChild(b);}
+    if(!tr.main&&!tr.sfxMain&&!tr.musicMain){const b=document.createElement('button');b.textContent='×';b.title='Hapus trek';b.onclick=async()=>{const n=P.clips.filter(c=>c.track===tr.id).length;if(n&&!(await ask(`Trek "${tr.name}" berisi ${n} klip. Hapus trek beserta klipnya?`,'Hapus')))return;mut(()=>{P.clips=P.clips.filter(c=>c.track!==tr.id);P.tracks=P.tracks.filter(t=>t!==tr);});};h.appendChild(b);}
     row.appendChild(h);
     const lane=document.createElement('div');lane.className='lane';row.appendChild(lane);
     for(const c of trackClips(tr.id))lane.appendChild(clipEl(c));
+    if(tr.music&&!trackClips(tr.id).length){const e=document.createElement('button');e.className='sfxempty';e.textContent='＋ Ketuk untuk tambah musik';e.onpointerdown=ev=>ev.stopPropagation();e.onclick=ev=>{ev.stopPropagation();openMusic();};lane.appendChild(e);}
     if(tr.sfx&&!trackClips(tr.id).length){const e=document.createElement('button');e.className='sfxempty';e.textContent='＋ Ketuk untuk tambah efek suara';e.onpointerdown=ev=>ev.stopPropagation();e.onclick=ev=>{ev.stopPropagation();openSfx('add');};lane.appendChild(e);}
     rowsEl.appendChild(row);
   }
@@ -1145,7 +1166,7 @@ document.addEventListener('drop',async e=>{document.body.classList.remove('drago
 
 /* new clips */
 function freeTrack(kind,t,dur){
-  for(const tr of P.tracks){if(!accepts(tr,kind)||tr.main)continue;if(trackClips(tr.id).every(c=>cEnd(c)<=t+1e-4||c.start>=t+dur-1e-4))return tr;}
+  for(const tr of P.tracks){if(!accepts(tr,kind)||tr.main||tr.sfx||tr.music)continue;if(trackClips(tr.id).every(c=>cEnd(c)<=t+1e-4||c.start>=t+dur-1e-4))return tr;}
   return addTrack(kind==='image'?'video':kind,true);
 }
 function addTrack(kind,silent){
@@ -1163,8 +1184,10 @@ function newMediaClip(m,trackId,t){
   const asLay=m.kind==='image'&&!tr&&(m.alpha||m.asLogo);
   const pEnd=P.clips.reduce((a,x)=>Math.max(a,cEnd(x)),0);
   const dur=m.kind==='image'?(asLay&&pEnd-t>3?pEnd-Math.max(0,t):3):Math.max(MINLEN,m.dur||3);
-  if(!tr)tr=(m.kind==='audio')?freeTrack('audio',t,dur):asLay?freeTrack('image',t,dur):mainTrack();
+  const asMu=m.kind==='audio'&&!m.sfx&&!m.lib&&(!tr&&(m.dur||0)>20||tr&&tr.music);
+  if(!tr)tr=asMu?musicTrackFor(t,dur):(m.kind==='audio')?freeTrack('audio',t,dur):asLay?freeTrack('image',t,dur):mainTrack();
   const c=baseClip(m.kind,tr.id,Math.max(0,t),dur);c.media=m.id;
+  if(asMu){if(pEnd>t+1)c.dur=Math.max(MINLEN,Math.min(c.dur,pEnd-Math.max(0,t)));c.fadeOut=Math.min(1.5,c.dur/4);c.vol=.8;}
   if(m.kind!=='audio'){c.fit=tr.main?(Math.abs((m.w/m.h)-(LW/LH))<.25?'cover':'blur'):'contain';if(!tr.main)c.scale=.55;}
   if(asLay&&!tr.main){c.fit='contain';const k=Math.min(LW/m.w,LH/m.h);c.scale=Math.min(1,(LW*.28)/Math.max(1,m.w*k));const hw=m.w*k*c.scale/2/LW,hh=m.h*k*c.scale/2/LH;c.x=+(.5-hw-.04).toFixed(3);c.y=+(-.5+hh+.04*LW/LH).toFixed(3);}
   if(tr.main&&magnet){ // insert at the cut nearest to t
@@ -2073,6 +2096,7 @@ $('#asGo').onclick=async()=>{
 };
 
 /* the project always has one Efek suara track, right under the main track */
+function ensureMusicTrack(){if(P.tracks.some(t=>t.music))return;const si=P.tracks.findIndex(t=>t.sfx),mi=P.tracks.findIndex(t=>t.main);const at=si>=0?si+1:mi>=0?mi+1:P.tracks.length;P.tracks.splice(at,0,{id:'mu'+Date.now().toString(36),kind:'audio',name:'Musik',music:true,keep:true,musicMain:true});}
 function ensureSfxTrack(){if(P.tracks.some(t=>t.sfx))return;const mi=P.tracks.findIndex(t=>t.main);P.tracks.splice(mi<0?P.tracks.length:mi+1,0,{id:'sx'+Date.now().toString(36),kind:'audio',name:'Efek suara',sfx:true,keep:true,sfxMain:true});}
 
 /* ---------- video effects: clips on an "Efek video" track that change the whole picture ---------- */
@@ -2481,7 +2505,7 @@ async function finishExport(){
   const base=(P.name||'divcut').replace(/[\\/:*?"<>|]+/g,'').trim().slice(0,60)||'divcut';
   outName=`${base}-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.${ext}`;
   const ov=$('#outv');if(ov.src)URL.revokeObjectURL(ov.src);ov.src=URL.createObjectURL(outBlob);
-  $('#exRun').hidden=true;$('#exDone').hidden=false;$('#exSave').hidden=false;
+  $('#exRun').hidden=true;$('#exDone').hidden=false;$('#exSave').hidden=false;creditNote();
   $('#outInfo').textContent=`${outName} · ${(outBlob.size/1048576).toFixed(1).replace('.',',')} MB · ${e.W}×${e.H}${ext==='webm'?' · Browser ini hanya bisa membuat WebM.':''}${e.skips?' · Ada bagian yang macet saat dibaca, hasilnya bisa diam sebentar di situ.':''}`;
   seek(0);
 }
@@ -2515,7 +2539,7 @@ function load(o){
   MEDIA.clear();for(const s of pool){freeSlot(s);s.el.removeAttribute('src');s.el.load();s.url=null;s.mid=null;}
   for(const x of o.media||[])MEDIA.set(x.id,{...x,dur:x.dur==null?(x.kind==='image'?Infinity:0):x.dur,missing:!x.sfx&&!x.lib,frames:[],ready:true});
   for(const m of MEDIA.values()){if(m.sfx)sfxAttach(m);else if(m.lib)libAttach(m);}
-  P.id=o.id||null;P.name=o.name||'Proyek';$('#projName').value=P.name;P.tracks=o.doc.tracks||defaultTracks();ensureSfxTrack();P.clips=o.doc.clips||[];P.ratio=o.doc.ratio||'9:16';P.bg=o.doc.bg||'#000000';
+  P.id=o.id||null;P.name=o.name||'Proyek';$('#projName').value=P.name;P.tracks=o.doc.tracks||defaultTracks();ensureSfxTrack();ensureMusicTrack();P.clips=o.doc.clips||[];P.ratio=o.doc.ratio||'9:16';P.bg=o.doc.bg||'#000000';
   $('#selRatio').value=P.ratio;U.stack.length=0;U.redo.length=0;updUndo();sel.clear();primary=null;T=0;
   sizeCanvas();renderLib();renderAutoVids();refreshMusicSel();changed();
 }
@@ -2618,6 +2642,46 @@ try{const o=JSON.parse(localStorage.getItem(DK)||'null');
     const idx=libIndex().filter(x=>x.id!==id);idx.unshift({id,name:o.name||'Proyek',saved:Date.now(),clips:(o.doc.clips||[]).length,media:(o.media||[]).length,dur:0});libWrite(idx);}
 }catch(e){}
 if(libIndex().length)setTimeout(openLib,250);
+/* ---------- music: own track, from the device or Bensound ---------- */
+const IN_APP_MU=!!(window.SorotNative&&window.SorotNative.openMusic);
+const isBensound=m=>/bensound/i.test(m.name||'')||m.credit==='bensound';
+function musicTrackFor(t,d){
+  const fits=tr=>trackClips(tr.id).every(c=>cEnd(c)<=t+1e-4||c.start>=t+d-1e-4);
+  ensureMusicTrack();for(const tr of P.tracks)if(tr.music&&fits(tr))return tr;
+  const tr=addTrack('audio');tr.keep=true;tr.music=true;tr.name='Musik '+P.tracks.filter(x=>x.music).length;
+  const fi=P.tracks.indexOf(tr),li=P.tracks.map(x=>!!x.music).lastIndexOf(true,fi-1);if(li>=0&&li<fi-1){P.tracks.splice(fi,1);P.tracks.splice(li+1,0,tr);}
+  return tr;}
+function musicList(){return [...MEDIA.values()].filter(m=>m.kind==='audio'&&!m.sfx&&!m.lib&&!m.missing&&!m.bad&&(m.dur||0)>8);}
+let muPick=null,muAud=null;
+function muStop(){if(muAud){muAud.pause();muAud=null;}}
+function openMusic(){muPick=null;
+  if(IN_APP_MU){$('#muHint').textContent='Bensound terbuka di dalam Divcut. Unduh lagunya di sana, lalu tekan Selesai, dan musiknya masuk ke sini. Musik gratis Bensound wajib diberi kredit "Music by Bensound.com" di deskripsi video.';}
+  else $('#muHint').textContent='Unduh MP3 dari Bensound, lalu tekan Pilih dari perangkat atau seret file-nya ke jendela ini. Musik gratis Bensound wajib diberi kredit "Music by Bensound.com" di deskripsi video.';
+  $('#muGo').textContent=`Tambah di ${fmtT(T)}`;renderMusic();if(!$('#dMusic').open)$('#dMusic').showModal();}
+function renderMusic(){const box=$('#muList');box.innerHTML='';const l=musicList();
+  if(!l.length){const p=document.createElement('p');p.className='small';p.textContent='Belum ada musik di proyek ini. Pilih dari perangkat atau ambil dari Bensound.';box.appendChild(p);}
+  for(const m of l){const b=document.createElement('button');b.type='button';b.className='mu'+(muPick===m.id?' on':'');
+    const playing=muPick===m.id&&muAud&&!muAud.paused;
+    b.innerHTML=`<i style="font-style:normal;font-size:18px">${playing?'⏸':'▶'}</i><b></b><span>${fmtT(m.dur||0)}</span>`;b.querySelector('b').textContent=m.name.replace(/\.[a-z0-9]+$/i,'');
+    b.onclick=()=>{if(muPick===m.id&&muAud&&!muAud.paused){muAud.pause();renderMusic();return;}muStop();muPick=m.id;muAud=new Audio(m.url);muAud.play().catch(()=>{});muAud.onended=muAud.onpause=()=>{if($('#dMusic').open)renderMusic();};renderMusic();};
+    box.appendChild(b);}
+  $('#muGo').disabled=!muPick;}
+function addMusic(m,t){let c=null;mut(()=>{c=newMediaClip(m,musicTrackFor(t,Math.max(MINLEN,m.dur||3)).id,t);});
+  if(c)toast(`${m.name} ditambahkan di trek Musik${isBensound(m)?'. Jangan lupa kredit "Music by Bensound.com" di deskripsi video':''}.`);return c;}
+$('#muGo').onclick=()=>{const m=MEDIA.get(muPick);muStop();$('#dMusic').close();if(m)addMusic(m,T);};
+$('#muClose').onclick=()=>{muStop();$('#dMusic').close();};
+$('#dMusic').addEventListener('close',muStop);
+const muFiles=fs=>{const ms=addFiles(fs).filter(m=>m.kind==='audio');if(!ms.length)return;metaBusy.then(()=>{if($('#dMusic').open){const ok=ms.filter(m=>!m.bad);if(ok.length)muPick=ok[ok.length-1].id;renderMusic();}else{const ok=ms.filter(m=>!m.bad);let t=T;for(const m of ok){const c=addMusic(m,t);if(c)t=cEnd(c);}}});};
+$('#fMu').onchange=e=>{const fs=[...e.target.files];e.target.value='';muFiles(fs);};
+$('#bMuDev').onclick=()=>$('#fMu').click();
+$('#muDev').onclick=()=>$('#fMu').click();
+for(const id of ['#bMuWeb','#muWeb'])$(id).addEventListener('click',e=>{if(IN_APP_MU){e.preventDefault();window.SorotNative.openMusic();}});
+$('#dMusic').addEventListener('dragover',e=>e.preventDefault());
+$('#dMusic').addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const fs=[...(e.dataTransfer?.files||[])];if(fs.length)muFiles(fs);});
+function creditNote(){const used=[...new Set(P.clips.map(c=>MEDIA.get(c.media)).filter(m=>m&&m.kind==='audio'&&isBensound(m)))];
+  let el=$('#exCredit');if(!el){el=document.createElement('p');el.id='exCredit';el.className='mucredit';$('#exDone').appendChild(el);}
+  el.hidden=!used.length;if(used.length)el.textContent='Musik dari Bensound dipakai di video ini. Tempel "Music by Bensound.com" di deskripsi saat mengunggah, sesuai syarat lisensi gratis Bensound.';}
+window.__divcutMusic={openMusic,addMusic,muFiles};
 window.__divcut={P,MEDIA,pool,seek,play,pause,get T(){return T;},splitAt,undo,redo,addFiles,changed};
 }
 </script>
