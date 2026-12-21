@@ -2156,6 +2156,158 @@ function fxProps(box,c){const d=FX[c.fx];const s=sec(box,'Efek video');
   const row=document.createElement('div');row.className='btnrow';const b1=document.createElement('button');b1.className='go';b1.textContent='Ganti efek';b1.onclick=()=>openFx('swap',c);row.appendChild(b1);s.appendChild(row);
   slider(s,c,'Kekuatan',x=>x.fxAmt??.7,(x,v)=>x.fxAmt=v,.1,1,.05,pct);}
 
+/* ---------- volume mixer: master, volume per trek, auto volume (js4d) ----------
+   Kept in its own file: wraps clipGain / renderTL / renderProps instead of editing them.
+   Data: tr.vol (0..2, per track, saved with tracks), mainTrack().mvol (master, saved with tracks). */
+try{
+const MX={pre:null,skip:new Set(),mode:'trk',ref:'avg',inner:true,busy:false};
+const mxTracks=()=>P.tracks.filter(t=>t.kind!=='text'&&t.kind!=='fx');
+const mxMaster=()=>mainTrack()?.mvol??1;
+{const _cg=clipGain;clipGain=function(c,t){const g=_cg(c,t);if(!g)return 0;const tr=trk(c.track);return g*(tr?.vol??1)*mxMaster();};}
+{const st=document.createElement('style');st.textContent=`
+#dMix{width:min(600px,94vw)}
+#dMix h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.mxrow{display:grid;grid-template-columns:auto minmax(60px,1fr) minmax(90px,2fr) 46px 30px;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.mxrow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:13px}
+.mxrow .nm small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+.mxrow b{font-size:12.5px;text-align:right;font-weight:600}
+.mxrow button{min-height:28px;width:30px;padding:0;background:transparent;color:var(--mute)}
+.mxrow button.act{color:var(--hot)}
+.mxmaster{display:grid;grid-template-columns:auto 1fr 46px;gap:10px;align-items:center}
+.mxmaster b{text-align:right}
+#mxInfo{min-height:1.3em}
+@media (max-width:700px){.thead button.mixb{display:none}}`;document.head.appendChild(st);}
+{const d=document.createElement('dialog');d.id='dMix';d.innerHTML=`
+<h3>Volume</h3>
+<div class="mxmaster"><span>Master<br><small class="small">semua suara</small></span><input type="range" id="mxM" min="0" max="2" step="0.01"><b id="mxMV">100%</b></div>
+<h4>Volume tiap trek</h4>
+<div id="mxRows"></div>
+<h4>Auto volume</h4>
+<p class="small" style="margin:0 0 8px">Mengukur keras suara lalu mengatur volumenya supaya sama besar. Bisa dibatalkan dengan Urungkan (Ctrl+Z).</p>
+<div class="chips" id="mxMode"><button data-v="trk">Samakan antar trek</button><button data-v="sel">Samakan klip dipilih</button></div>
+<label class="chk" id="mxInnerL" style="margin-top:8px"><input type="checkbox" id="mxInner" checked> Ratakan juga tiap klip di dalam trek</label>
+<div class="fld" style="margin-top:8px"><span>Samakan ke</span><select id="mxRef"></select></div>
+<p class="small" id="mxInfo"></p>
+<div class="acts"><button class="ghost" id="mxPlay">▶ Putar</button><button class="ghost" id="mxReset">Reset 100%</button><button class="ghost" id="mxClose">Tutup</button><button class="go" id="mxGo">Samakan volume</button></div>`;
+  document.body.appendChild(d);}
+const mxDb=l=>l>0?Math.round(20*Math.log10(l))+' dB':'–';
+/* loudness: rms frames (0.2 s) from decodeAudio; gated power mean like LUFS (abs gate, then -10 dB rel gate) */
+function mxCalc(m,buf){return (async()=>{const oac=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);const ab=await oac.decodeAudioData(buf);
+  const sr=ab.sampleRate,chs=[...Array(ab.numberOfChannels)].map((_,i)=>ab.getChannelData(i));
+  const ph=Math.max(1,Math.round(sr*.02)),N=Math.floor(ab.length/ph),peaks=new Float32Array(N);
+  for(let k=0;k<N;k++){let mx=0;const e=Math.min(ab.length,(k+1)*ph);for(let i=k*ph;i<e;i+=3){let x=0;for(const c of chs)x+=c[i];x=Math.abs(x/chs.length);if(x>mx)mx=x;}peaks[k]=mx;}
+  const hop=Math.round(sr*.2),R=Math.floor(ab.length/hop),rms=new Float32Array(R);
+  for(let k=0;k<R;k++){let s=0;for(let i=k*hop;i<(k+1)*hop;i+=4){let x=0;for(const c of chs)x+=c[i];x/=chs.length;s+=x*x;}rms[k]=Math.sqrt(s/(hop/4));}
+  let mx=0;for(const p of peaks)if(p>mx)mx=p;if(!m.peaks){m.peaks=peaks;m.peakMax=mx||1;}m.rms=rms;m._pk2=peaks;})();}
+async function mxMeasure(m){
+  if(!m||m.kind==='image'||m.noAudio)return;
+  if(!m.rms){try{if(m._dec)await m._dec;else if(m.file)await decodeAudio(m);}catch(e){}}
+  if(!m.rms&&m.url&&!m._mxTried){m._mxTried=true;try{const buf=await (await fetch(m.url)).arrayBuffer();await mxCalc(m,buf);}catch(e){}}
+}
+function mxClip(c){/* {l: loudness at vol 1, n: frames, pk: peak} or null */
+  const m=MEDIA.get(c.media);if(!m||!m.rms||!m.rms.length)return null;
+  const a=c.in||0,b=a+c.dur*(c.speed||1),fr=[];
+  for(let i=Math.floor(a/.2);i<Math.max(Math.floor(a/.2)+1,Math.ceil(b/.2))&&i<m.rms.length;i++)fr.push(m.rms[i]);
+  const ab=fr.filter(x=>x>.001);if(!ab.length)return null;
+  const p1=ab.reduce((s,x)=>s+x*x,0)/ab.length,rel=Math.sqrt(p1)*.316,g=ab.filter(x=>x>=rel);
+  const l=Math.sqrt(g.reduce((s,x)=>s+x*x,0)/g.length);
+  const pks=m.peaks||m._pk2;let pk=0;if(pks)for(let i=Math.floor(a/.02);i<Math.ceil(b/.02)&&i<pks.length;i++)if(pks[i]>pk)pk=pks[i];
+  return {l,n:g.length,pk:pk||l*3};
+}
+function mxTrackL(tr){/* loudness of the track's clips incl. clip volume, without track volume */
+  let s=0,n=0,pk=0;for(const c of P.clips){if(c.track!==tr.id||!isAV(c)||(c.vol??1)<=0)continue;const r=mxClip(c);if(!r)continue;const v=c.vol??1;s+=r.n*(r.l*v)**2;n+=r.n;pk=Math.max(pk,r.pk*v);}
+  return n?{l:Math.sqrt(s/n),pk}:null;
+}
+const mxDbMean=a=>a.length?Math.pow(10,a.reduce((s,x)=>s+Math.log10(x),0)/a.length):0;
+const STD_L=.1; /* about -20 dBFS rms, a common speech/music level */
+async function mxMeasureAll(cs){const ms=new Set(cs.map(c=>c.media));$('#mxInfo').textContent='Mengukur keras suara…';await Promise.all([...ms].map(id=>mxMeasure(MEDIA.get(id))));}
+function mxRenderRows(){
+  const box=$('#mxRows');box.innerHTML='';
+  const trs=mxTracks().filter(tr=>tr.main||P.clips.some(c=>c.track===tr.id&&isAV(c)));
+  if(!trs.length){box.innerHTML='<p class="small">Belum ada video atau audio di timeline.</p>';}
+  for(const tr of trs){
+    const r=document.createElement('div');r.className='mxrow';
+    const ck=document.createElement('input');ck.type='checkbox';ck.checked=!MX.skip.has(tr.id);ck.title='Ikut auto volume';ck.onchange=()=>{ck.checked?MX.skip.delete(tr.id):MX.skip.add(tr.id);mxRenderRef();};r.appendChild(ck);
+    const L=mxTrackL(tr),nm=document.createElement('div');nm.className='nm';nm.textContent=tr.name;const sm=document.createElement('small');sm.textContent=L?'Keras '+mxDb(L.l*(tr.vol??1)):'Tidak ada suara terukur';nm.appendChild(sm);r.appendChild(nm);
+    const s=document.createElement('input');s.type='range';s.min=0;s.max=2;s.step=.01;s.value=tr.vol??1;const b=document.createElement('b');b.textContent=pct(tr.vol??1);
+    s.oninput=()=>{if(MX.pre===null)MX.pre=snap();tr.vol=+s.value;if(Math.abs(tr.vol-1)<.015){tr.vol=1;}b.textContent=pct(tr.vol);dirty=true;};
+    s.onchange=()=>{if(tr.vol===1)delete tr.vol;mxCommit();sm.textContent=L?'Keras '+mxDb(L.l*(tr.vol??1)):sm.textContent;};
+    r.appendChild(s);r.appendChild(b);
+    const mu=document.createElement('button');mu.textContent=tr.mute?'🔇':'🔊';mu.className=tr.mute?'act':'';mu.title=tr.mute?'Nyalakan suara trek':'Bisukan trek';mu.onclick=()=>{mut(()=>tr.mute=!tr.mute);mxRenderRows();};r.appendChild(mu);
+    box.appendChild(r);
+  }
+  $('#mxM').value=mxMaster();$('#mxMV').textContent=pct(mxMaster());
+}
+function mxCommit(){if(MX.pre!==null){pushUndo(MX.pre);MX.pre=null;}scheduleSave();renderTL();dirty=true;}
+$('#mxM').oninput=()=>{const mt=mainTrack();if(!mt)return;if(MX.pre===null)MX.pre=snap();let v=+$('#mxM').value;if(Math.abs(v-1)<.015)v=1;mt.mvol=v;$('#mxMV').textContent=pct(v);dirty=true;};
+$('#mxM').onchange=()=>{const mt=mainTrack();if(mt&&mt.mvol===1)delete mt.mvol;mxCommit();};
+function mxSelAV(){return selClips().filter(c=>isAV(c)&&(c.vol??1)>0);}
+function mxRenderRef(){
+  const sx=$('#mxRef'),old=MX.ref;sx.innerHTML='';const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;sx.appendChild(o);};
+  add('avg','Rata-rata yang dipilih');add('std','Standar (sekitar −20 dB)');
+  if(MX.mode==='trk'){for(const tr of mxTracks())if(!MX.skip.has(tr.id)&&mxTrackL(tr))add('t:'+tr.id,'Sama dengan trek '+tr.name);}
+  else{const p=prim();if(p&&isAV(p))add('prim','Sama dengan klip utama yang dipilih');}
+  sx.value=[...sx.options].some(o=>o.value===old)?old:'avg';MX.ref=sx.value;
+  $$('#mxMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===MX.mode));
+  $('#mxInnerL').hidden=MX.mode!=='trk';
+  const n=mxSelAV().length;$('#mxMode button[data-v=sel]').textContent=`Samakan klip dipilih (${n})`;
+  $('#mxGo').disabled=MX.busy||(MX.mode==='sel'?n<1:false);
+  if(!MX.busy)$('#mxInfo').textContent=MX.mode==='sel'?(n?`${n} klip suara dipilih. Volume tiap klip diatur supaya kerasnya sama.`:'Pilih dulu klip video atau audio di timeline (tahan Shift atau Ctrl untuk memilih beberapa).'):'Volume tiap trek yang dicentang diatur supaya kerasnya sama.';
+}
+$('#mxRef').onchange=()=>MX.ref=$('#mxRef').value;
+$('#mxInner').onchange=()=>MX.inner=$('#mxInner').checked;
+$$('#mxMode button').forEach(b=>b.onclick=()=>{MX.mode=b.dataset.v;mxRenderRef();});
+const mxCap=(v,pk)=>{let g=clamp(v,0,2),lim=false;if(v>2)lim=true;if(pk>0&&g*pk>1){g=Math.max(0,1/pk);lim=true;}return {g:Math.round(g*100)/100,lim};};
+async function mxAuto(){
+  if(MX.busy)return;MX.busy=true;$('#mxGo').disabled=true;
+  try{
+    if(MX.mode==='sel'){
+      const cs=mxSelAV();await mxMeasureAll(cs);
+      const rs=cs.map(c=>({c,r:mxClip(c),tv:trk(c.track)?.vol??1})).filter(x=>x.r);
+      const skipped=cs.length-rs.length;
+      if(!rs.length){$('#mxInfo').textContent='Klip yang dipilih tidak punya suara yang bisa diukur.';return;}
+      let ref=STD_L;if(MX.ref==='avg')ref=mxDbMean(rs.map(x=>x.r.l*(x.c.vol??1)*x.tv));else if(MX.ref==='prim'){const p=rs.find(x=>x.c.id===prim()?.id);if(p)ref=p.r.l*(p.c.vol??1)*p.tv;}
+      let lim=0;mut(()=>{for(const x of rs){const k=mxCap(ref/(x.r.l*x.tv),x.r.pk*x.tv);x.c.vol=k.g;if(k.lim)lim++;}});
+      $('#mxInfo').textContent=`${rs.length} klip disamakan ke sekitar ${mxDb(ref)}.`+(lim?` ${lim} klip dibatasi supaya tidak pecah atau lewat 200%.`:'')+(skipped?` ${skipped} klip dilewati karena tidak ada suaranya.`:'');
+    }else{
+      const trs=mxTracks().filter(t=>!MX.skip.has(t.id)&&!t.mute);await mxMeasureAll(P.clips.filter(c=>isAV(c)&&trs.some(t=>t.id===c.track)));
+      const pre=snap();let lim=0,nc=0;
+      if(MX.inner)for(const tr of trs){const L=mxTrackL(tr);if(!L)continue;for(const c of P.clips){if(c.track!==tr.id||!isAV(c)||(c.vol??1)<=0)continue;const r=mxClip(c);if(!r)continue;const k=mxCap(L.l/r.l,r.pk);c.vol=k.g;nc++;if(k.lim)lim++;}}
+      const ls=trs.map(tr=>({tr,L:mxTrackL(tr)})).filter(x=>x.L);
+      if(!ls.length){restore(pre);$('#mxInfo').textContent='Belum ada trek dengan suara yang bisa diukur.';return;}
+      let ref=STD_L;if(MX.ref==='avg')ref=mxDbMean(ls.map(x=>x.L.l*(x.tr.vol??1)));else if(MX.ref.startsWith('t:')){const t=ls.find(x=>'t:'+x.tr.id===MX.ref);if(t)ref=t.L.l*(t.tr.vol??1);}
+      for(const x of ls){const k=mxCap(ref/x.L.l,x.L.pk);x.tr.vol=k.g;if(x.tr.vol===1)delete x.tr.vol;if(k.lim)lim++;}
+      pack();pushUndo(pre);changed(true);
+      $('#mxInfo').textContent=`${ls.length} trek disamakan ke sekitar ${mxDb(ref)}`+(MX.inner&&nc?`, ${nc} klip di dalamnya ikut diratakan`:'')+'.'+(lim?` ${lim} dibatasi supaya tidak pecah atau lewat 200%.`:'');
+    }
+    toast('Volume sudah disamakan. Tekan ▶ Putar untuk mendengar.');
+  }finally{MX.busy=false;mxRenderRows();mxRenderRef();}
+}
+function openMix(mode){
+  ensureAudio();MX.mode=mode||(mxSelAV().length>=2?'sel':'trk');$('#mxInner').checked=MX.inner;
+  mxRenderRows();mxRenderRef();if(!$('#dMix').open)$('#dMix').showModal();
+  const cs=P.clips.filter(isAV);if(cs.some(c=>!MEDIA.get(c.media)?.rms))mxMeasureAll(cs).then(()=>{if(!$('#dMix').open)return;mxRenderRows();mxRenderRef();});
+}
+$('#mxGo').onclick=mxAuto;
+$('#mxClose').onclick=()=>{if(playing)pause();$('#dMix').close();};
+$('#dMix').addEventListener('close',()=>{if(MX.pre!==null)mxCommit();});
+$('#mxPlay').onclick=()=>{togglePlay();$('#mxPlay').textContent=playing?'❚❚ Jeda':'▶ Putar';};
+$('#mxReset').onclick=()=>{mut(()=>{for(const tr of P.tracks)delete tr.vol;const mt=mainTrack();if(mt)delete mt.mvol;});mxRenderRows();mxRenderRef();$('#mxInfo').textContent='Master dan semua trek kembali 100%. Volume tiap klip tidak diubah.';};
+{const ref=$('#bSfxAdd');if(ref){const b=document.createElement('button');b.id='bMix';b.textContent='🎚 Volume';b.title='Master volume, volume tiap trek, auto volume';b.onclick=()=>openMix();ref.after(b);}}
+{const _rtl=renderTL;renderTL=function(){_rtl.apply(this,arguments);
+  for(const row of $$('#rows .trow')){const tr=trk(row.dataset.track);if(!tr||tr.kind==='text'||tr.kind==='fx')continue;const h=row.querySelector('.thead');if(!h||h.querySelector('.mixb'))continue;
+    const v=tr.vol??1,b=document.createElement('button');b.className='mixb'+(v!==1?' act':'');b.textContent='🎚';b.title=`Volume trek ${pct(v)}`;b.onclick=e=>{e.stopPropagation();openMix('trk');};
+    const n=h.querySelector('.tn');if(n)n.after(b);else h.appendChild(b);
+    if(v!==1&&n)n.title=`${tr.name} · volume ${pct(v)}`;}
+};}
+{const _rp=renderProps;renderProps=function(){_rp.apply(this,arguments);
+  const c=prim();if(!c||!isAV(c))return;const box=$('#props');if(!box||box.querySelector('.mxp'))return;
+  const f=[...box.querySelectorAll('.fld')].find(x=>/^Volume/.test(x.querySelector('span')?.textContent||''));
+  const b=document.createElement('button');b.className='ghost mxp';b.style.marginTop='6px';b.textContent='🎚 Auto volume / volume trek';b.onclick=()=>openMix(mxSelAV().length>=2?'sel':'trk');
+  if(f)f.after(b);else box.appendChild(b);
+};}
+}catch(e){console.error('mixer',e);}
+
 /* ---------- auto highlight (same analysis as Divcut HP) ---------- */
 const AS={total:15,clip:0,trans:'mix',td:.5,sync:true,kb:true,mode:'replace',music:''};
 let cancelAn=false;
