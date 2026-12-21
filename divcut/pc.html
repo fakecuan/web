@@ -602,7 +602,7 @@ function drawClip(ctx,c,t,o){
   const kb=c.kb==='in'?1+.1*lp:c.kb==='out'?1.1-.1*lp:1;
   const a=clamp((c.opacity??1)*(o.a??1),0,1);
   const fit=c.fit||'cover';
-  if(!ms){const m=MEDIA.get(c.media);if(m&&m.missing){ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#3a1515';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ff9a8c';ctx.font=`600 ${Math.round(Math.min(W,H)/22)}px Figtree,sans-serif`;ctx.textAlign='center';ctx.fillText('File "'+m.name+'" belum disambungkan',W/2,H/2);ctx.restore();}return;}
+  if(!ms){const m=MEDIA.get(c.media);if(m&&m.missing){ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#3a1515';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ff9a8c';ctx.textAlign='center';let fs=Math.round(Math.min(W,H)/20);ctx.font=`700 ${fs}px Figtree,sans-serif`;ctx.fillText('File belum disambungkan',W/2,H/2-fs*.7);ctx.font=`500 ${fs*.75}px Figtree,sans-serif`;let nm=m.name;while(nm.length>4&&ctx.measureText(nm).width>W*.9)nm=nm.slice(0,-2);if(nm!==m.name)nm=nm.slice(0,-1)+'…';ctx.fillText(nm,W/2,H/2+fs*.6);ctx.restore();}return;}
   const {src,w,h}=ms;
   ctx.save();ctx.globalAlpha=a;
   if(fit==='blur'){bgC.width=48;bgC.height=Math.max(8,Math.round(48*H/W));const k0=Math.max(bgC.width/w,bgC.height/h);bgX.filter='blur(3px)';bgX.drawImage(src,(bgC.width-w*k0)/2,(bgC.height-h*k0)/2,w*k0,h*k0);bgX.filter='none';
