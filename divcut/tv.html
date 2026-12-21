@@ -630,9 +630,12 @@ function loadMeta(m){
 // Divcut's own video converter (ffmpeg compiled to WebAssembly), for videos this device can't show,
 // e.g. 4K 10-bit H.265 from a DJI drone on a DJI RC 2. Downloaded once (about 32 MB), kept in the browser cache.
 const DVFF_VER='0.12.10',DVFF_CDN=`https://cdn.jsdelivr.net/npm/@ffmpeg/core@${DVFF_VER}/dist/umd/`;
-async function dvffBlobURL(name,type,onp){
-  const url=DVFF_CDN+name;let c=null;
-  try{c=await caches.open('divcut-ffmpeg-'+DVFF_VER);const hit=await c.match(url);if(hit)return URL.createObjectURL(new Blob([await hit.arrayBuffer()],{type}));}catch(e){c=null;}
+// older WebViews (e.g. on a DJI RC 2) have no WebAssembly SIMD: they get the older single-thread build (about 24 MB)
+const DVFF_ST_VER='0.11.1',DVFF_ST_CDN=`https://cdn.jsdelivr.net/npm/@ffmpeg/core-st@${DVFF_ST_VER}/dist/`;
+const DVFF_SIMD=!/[?&]nosimd/.test(location.search)&&(()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));}catch(e){return false;}})();
+async function dvffBlobURL(name,type,onp,cdn){
+  const url=(cdn||DVFF_CDN)+name;let c=null;
+  try{c=await caches.open('divcut-ffmpeg-'+(cdn===DVFF_ST_CDN?'st-'+DVFF_ST_VER:DVFF_VER));const hit=await c.match(url);if(hit)return URL.createObjectURL(new Blob([await hit.arrayBuffer()],{type}));}catch(e){c=null;}
   const r=await fetch(url);if(!r.ok)throw new Error(`unduh pengolah gagal (${r.status})`);
   const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(onp&&total)onp(got/total);}
@@ -647,6 +650,17 @@ ff.FS.mkdir('/in');ff.FS.mount(ff.FS.filesystems.WORKERFS,{blobs:[{name:'in.mp4'
 ff.exec(...d.args);const ret=ff.ret;if(ret!==0)throw new Error('kode '+ret);
 const out=ff.FS.readFile('/out.mp4');self.postMessage({t:'done',data:out},[out.buffer]);}
 catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)});}};`;
+// the older build: input goes into memory (no WORKERFS), entry point is 'main'
+const DVFF_WORKER_ST=`self.onmessage=async function(e){var d=e.data;try{importScripts(d.coreURL);
+var ended=false;var log=function(m){if(m==='FFMPEG_END'){ended=true;return;}self.postMessage({t:'log',m:m});};
+var Core=await self.createFFmpegCore({mainScriptUrlOrBlob:d.coreURL,locateFile:function(p){return /\.wasm$/.test(p)?d.wasmURL:p;},print:log,printErr:log});
+var buf=new FileReaderSync().readAsArrayBuffer(d.blob);Core.FS.writeFile('in.mp4',new Uint8Array(buf));buf=null;
+var args=['./ffmpeg','-nostdin','-y'].concat(d.args.map(function(a){return a==='/in/in.mp4'?'in.mp4':(a==='/out.mp4'?'out.mp4':a);}));
+var ptr=Core._malloc(args.length*4);args.forEach(function(s,i){var n=Core.lengthBytesUTF8(s)+1,b=Core._malloc(n);Core.stringToUTF8(s,b,n);Core.setValue(ptr+4*i,b,'i32');});
+var main=Core.cwrap('main','number',['number','number']);var ret;try{ret=main(args.length,ptr);}catch(x){if(!(x&&(x.name==='ExitStatus'||/exit/i.test(String(x)))))throw x;}
+var out;try{out=Core.FS.readFile('out.mp4');}catch(x){throw new Error('hasil tidak dibuat (kode '+ret+')');}
+self.postMessage({t:'done',data:out},[out.buffer]);}
+catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)});}};`;
 let dvffBusy=Promise.resolve();
 // onp(stage,frac): stage 'dl' while downloading the converter, 'conv' while converting. isCancelled(): stop early.
 function dvConvert(blob,key,onp,isCancelled){
@@ -656,9 +670,10 @@ async function dvConvertNow(blob,key,onp,isCancelled){
   const ck=location.origin+'/divcut-conv/'+encodeURIComponent(key);let cc=null;
   try{cc=await caches.open('divcut-conv');const hit=await cc.match(ck);if(hit){const b=await hit.blob();if(b.size)return b;}}catch(e){cc=null;}
   onp&&onp('dl',0);
-  const coreURL=await dvffBlobURL('ffmpeg-core.js','text/javascript',f=>onp&&onp('dl',f*.02));
-  const wasmURL=await dvffBlobURL('ffmpeg-core.wasm','application/wasm',f=>onp&&onp('dl',.02+f*.98));
-  const w=new Worker(URL.createObjectURL(new Blob([DVFF_WORKER],{type:'text/javascript'})));
+  const cdn=DVFF_SIMD?DVFF_CDN:DVFF_ST_CDN;
+  const coreURL=await dvffBlobURL('ffmpeg-core.js','text/javascript',f=>onp&&onp('dl',f*.02),cdn);
+  const wasmURL=await dvffBlobURL('ffmpeg-core.wasm','application/wasm',f=>onp&&onp('dl',.02+f*.98),cdn);
+  const w=new Worker(URL.createObjectURL(new Blob([DVFF_SIMD?DVFF_WORKER:DVFF_WORKER_ST],{type:'text/javascript'})));
   const vf="scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',format=yuv420p";
   const args=['-i','/in/in.mp4','-map','0:v:0','-map','0:a:0?','-vf',vf,'-r','30','-c:v','libx264','-preset','ultrafast','-crf','23','-c:a','aac','-b:a','128k','-movflags','+faststart','/out.mp4'];
   const out=await new Promise((res,rej)=>{let last='',dur=0;
