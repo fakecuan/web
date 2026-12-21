@@ -2252,14 +2252,14 @@ function mxRenderRef(){
   $('#mxInnerL').hidden=MX.mode!=='trk';
   const n=mxSelAV().length;$('#mxMode button[data-v=sel]').textContent=`Samakan klip dipilih (${n})`;
   $('#mxGo').disabled=MX.busy||(MX.mode==='sel'?n<1:false);
-  if(!MX.busy)$('#mxInfo').textContent=MX.mode==='sel'?(n?`${n} klip suara dipilih. Volume tiap klip diatur supaya kerasnya sama.`:'Pilih dulu klip video atau audio di timeline (tahan Shift atau Ctrl untuk memilih beberapa).'):'Volume tiap trek yang dicentang diatur supaya kerasnya sama.';
+  if(!MX.busy&&!MX.keep)$('#mxInfo').textContent=MX.mode==='sel'?(n?`${n} klip suara dipilih. Volume tiap klip diatur supaya kerasnya sama.`:'Pilih dulu klip video atau audio di timeline (tahan Shift atau Ctrl untuk memilih beberapa).'):'Volume tiap trek yang dicentang diatur supaya kerasnya sama.';
 }
 $('#mxRef').onchange=()=>MX.ref=$('#mxRef').value;
 $('#mxInner').onchange=()=>MX.inner=$('#mxInner').checked;
-$$('#mxMode button').forEach(b=>b.onclick=()=>{MX.mode=b.dataset.v;mxRenderRef();});
+$$('#mxMode button').forEach(b=>b.onclick=()=>{MX.mode=b.dataset.v;MX.keep=false;mxRenderRef();});
 const mxCap=(v,pk)=>{let g=clamp(v,0,2),lim=false;if(v>2)lim=true;if(pk>0&&g*pk>1){g=Math.max(0,1/pk);lim=true;}return {g:Math.round(g*100)/100,lim};};
 async function mxAuto(){
-  if(MX.busy)return;MX.busy=true;$('#mxGo').disabled=true;
+  if(MX.busy)return;MX.busy=true;MX.keep=true;$('#mxGo').disabled=true;
   try{
     if(MX.mode==='sel'){
       const cs=mxSelAV();await mxMeasureAll(cs);
@@ -2284,7 +2284,7 @@ async function mxAuto(){
   }finally{MX.busy=false;mxRenderRows();mxRenderRef();}
 }
 function openMix(mode){
-  ensureAudio();MX.mode=mode||(mxSelAV().length>=2?'sel':'trk');$('#mxInner').checked=MX.inner;
+  ensureAudio();MX.keep=false;MX.mode=mode||(mxSelAV().length>=2?'sel':'trk');$('#mxInner').checked=MX.inner;
   mxRenderRows();mxRenderRef();if(!$('#dMix').open)$('#dMix').showModal();
   const cs=P.clips.filter(isAV);if(cs.some(c=>!MEDIA.get(c.media)?.rms))mxMeasureAll(cs).then(()=>{if(!$('#dMix').open)return;mxRenderRows();mxRenderRef();});
 }
@@ -2292,7 +2292,7 @@ $('#mxGo').onclick=mxAuto;
 $('#mxClose').onclick=()=>{if(playing)pause();$('#dMix').close();};
 $('#dMix').addEventListener('close',()=>{if(MX.pre!==null)mxCommit();});
 $('#mxPlay').onclick=()=>{togglePlay();$('#mxPlay').textContent=playing?'❚❚ Jeda':'▶ Putar';};
-$('#mxReset').onclick=()=>{mut(()=>{for(const tr of P.tracks)delete tr.vol;const mt=mainTrack();if(mt)delete mt.mvol;});mxRenderRows();mxRenderRef();$('#mxInfo').textContent='Master dan semua trek kembali 100%. Volume tiap klip tidak diubah.';};
+$('#mxReset').onclick=()=>{mut(()=>{for(const tr of P.tracks)delete tr.vol;const mt=mainTrack();if(mt)delete mt.mvol;});mxRenderRows();mxRenderRef();MX.keep=true;$('#mxInfo').textContent='Master dan semua trek kembali 100%. Volume tiap klip tidak diubah.';};
 {const ref=$('#bSfxAdd');if(ref){const b=document.createElement('button');b.id='bMix';b.textContent='🎚 Volume';b.title='Master volume, volume tiap trek, auto volume';b.onclick=()=>openMix();ref.after(b);}}
 {const _rtl=renderTL;renderTL=function(){_rtl.apply(this,arguments);
   for(const row of $$('#rows .trow')){const tr=trk(row.dataset.track);if(!tr||tr.kind==='text'||tr.kind==='fx')continue;const h=row.querySelector('.thead');if(!h||h.querySelector('.mixb'))continue;
