@@ -1837,7 +1837,8 @@ function sfxRender(key){
 let sfxPrev=null;
 async function sfxPreview(src){try{if(sfxPrev){sfxPrev.pause();if(sfxPrev._own)URL.revokeObjectURL(sfxPrev.src);}let url,own=false;
   if(typeof src==='string'){const r=await sfxRender(src);if(!r)return;url=URL.createObjectURL(r.blob);own=true;}else url=src.url;
-  if(!url)return;const a=new Audio(url);a._own=own;sfxPrev=a;await a.play();}catch(e){}}
+  if(!url)return;const a=new Audio(url);a._own=own;sfxPrev=a;await a.play();return a;}catch(e){return null;}}
+const sfxPlaying=()=>!!(sfxPrev&&!sfxPrev.paused&&!sfxPrev.ended);
 async function sfxAttach(m){const r=await sfxRender(m.sfx);if(!r)return;const f=new File([r.blob],(SFX[m.sfx]?.n||m.sfx)+'.wav',{type:'audio/wav'});m.dur=r.dur;attachFile(m,f,null);}
 async function sfxMedia(key){
   for(const m of MEDIA.values())if(m.sfx===key&&!m.bad)return m;
@@ -1908,7 +1909,8 @@ function pickInfo(id){
   const d=SFX[id];return d?{icon:'▶',name:d.n,play:()=>sfxPreview(id)}:null;}
 function sfxTile(g,id,extra){const inf=pickInfo(id);if(!inf)return null;const b=document.createElement('button');if(id===sfxPick)b.className='on';
   b.innerHTML=`<b>${inf.icon}</b>`;b.appendChild(document.createTextNode(inf.name));if(extra){const sm=document.createElement('small');sm.textContent=extra;b.appendChild(sm);}
-  b.onclick=()=>{sfxPick=id;inf.play();renderSfx();};g.appendChild(b);return b;}
+  if(id===sfxPick&&sfxPlaying()){const st=document.createElement('small');st.textContent='⏸ ketuk lagi untuk jeda';b.appendChild(st);}
+  b.onclick=async()=>{if(id===sfxPick&&sfxPlaying()){sfxPrev.pause();renderSfx();return;}sfxPick=id;await inf.play();renderSfx();if(sfxPrev)sfxPrev.addEventListener('ended',()=>{if($('#dSfx').open)renderSfx();},{once:true});};g.appendChild(b);return b;}
 function sfxEmpty(g,t){const p=document.createElement('p');p.className='small';p.style.gridColumn='1/-1';p.textContent=t;g.appendChild(p);}
 function openSfx(mode,clip){sfxMode=mode;sfxTarget=clip||null;sfxPick=null;
   const m=clip&&MEDIA.get(clip.media);if(m){sfxPick=pickOf(m);if(m.sfx)sfxCat=SFX[m.sfx]?.c||sfxCat;else sfxCat='own';}
@@ -1957,7 +1959,11 @@ function sfxPropsSection(box,c){
   const p=document.createElement('p');p.className='small';p.textContent=m&&m.sfx?`Suara: ${SFX[m.sfx]?.n||m.sfx}${c.autoSfx?' · dipasang otomatis dari teks':''}`:'Ganti suara klip ini dengan efek suara atau suara impor.';s.appendChild(p);
   const row=document.createElement('div');row.className='btnrow';
   const b1=document.createElement('button');b1.className='go';b1.textContent='Ganti suara';b1.onclick=()=>openSfx('swap',c);
-  const b2=document.createElement('button');b2.textContent='▶ Dengar';b2.onclick=()=>{if(m)m.sfx?sfxPreview(m.sfx):sfxPreview(m);};row.append(b1,b2);s.appendChild(row);
+  const b2=document.createElement('button');b2.textContent='▶ Dengar';
+  b2.onclick=async()=>{if(b2._a&&sfxPrev===b2._a&&sfxPlaying()){sfxPrev.pause();b2.textContent='▶ Dengar';return;}
+    if(!m)return;const a=m.sfx?await sfxPreview(m.sfx):m.lib?await libUrl({id:m.lib}).then(u=>u?sfxPreview({url:u}):sfxPreview(m)):await sfxPreview(m);
+    if(!a)return;b2._a=a;b2.textContent='⏸ Jeda';const reset=()=>{b2.textContent='▶ Dengar';};a.addEventListener('ended',reset);a.addEventListener('pause',reset);};
+  row.append(b1,b2);s.appendChild(row);
 }
 
 /* auto sound effects from the words in captions and text clips */
