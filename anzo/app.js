@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '2.2';          // naikkan setiap ada perubahan
+const APP_VERSION = '2.3';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -993,7 +993,12 @@ async function closeEditor() {
   if (ED.baseUrl) { URL.revokeObjectURL(ED.baseUrl); ED.baseUrl = null; }
   if (ED.thumbDirty && pg) { ED.thumbDirty = false; await refreshThumb(pg); }
 }
-function setEdTitle() { const i = STATE.proj ? STATE.proj.pages.indexOf(ED.pg.id) : -1; $('#edTitle').textContent = (i >= 0 ? `#${i + 1} · ` : '') + ED.pg.name; }
+function setEdTitle() { const ids = STATE.proj ? STATE.proj.pages : [], i = ids.indexOf(ED.pg.id); $('#edTitle').textContent = (i >= 0 ? `#${i + 1} · ` : '') + ED.pg.name; $('#edPrev').disabled = i <= 0; $('#edNext').disabled = i < 0 || i >= ids.length - 1; }
+function navPage(d) { // pindah halaman langsung dari editor (tanpa kembali dulu); edit tersimpan otomatis
+  if (!ED.pg || !STATE.proj) return; const ids = STATE.proj.pages, j = ids.indexOf(ED.pg.id) + d;
+  if (j < 0 || j >= ids.length) { toast(d < 0 ? 'Ini halaman pertama' : 'Ini halaman terakhir'); return; }
+  location.replace('#e-' + ids[j]);
+}
 function renderVersionSelect() {
   const s = $('#edVersion'); const pg = ED.pg;
   s.innerHTML = pg.versions.map((v, i) => `<option value="${i}">${esc(v.name)}${hasEdit(v.edit) ? ' ✎' : ''}</option>`).join('');
@@ -2122,6 +2127,7 @@ function bindUI() {
   $('#edBack').onclick = () => go('#p-' + STATE.proj.id);
   $('#edTitle').onclick = async () => { const pg = ED.pg; const n = await ask('Nama halaman', pg.name); if (n) { pg.name = n; await savePage(pg); setEdTitle(); STATE.proj.dirty = true; saveProj(STATE.proj); } };
   $('#edVersion').onchange = async e => { const vi = +e.target.value; await saveEdit(); ED.pg.active = vi; await savePage(ED.pg); ED.thumbDirty = true; await loadVersion(); };
+  $('#edPrev').onclick = () => navPage(-1); $('#edNext').onclick = () => navPage(1);
   $('#edUndo').onclick = undo; $('#edRedo').onclick = redo; $('#edMore').onclick = edMoreMenu;
   $('#tools').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); };
   $('#props').addEventListener('input', propsInput); $('#props').addEventListener('change', propsInput); $('#props').addEventListener('click', propsClick);
@@ -2130,6 +2136,7 @@ function bindUI() {
     if ($('#editor').hidden || !ED.c || e.target.closest('input,textarea,select')) return;
     const a = ED.c.getActiveObject(); if (a && a.isEditing) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) spacePan(true); return; }
+    if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); navPage(e.key === 'PageUp' ? -1 : 1); return; }
     if (ED.isVec ? vecKey(e) : PX.key(e)) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }

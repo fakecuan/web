@@ -207,3 +207,7 @@ form.f{display:grid;gap:10px}
 .doccol b{flex:1;font:600 13px ui-monospace,monospace}
 .doccol small{color:#9a9da3}
 .doccol .btn{min-height:34px;padding:4px 10px}
+
+.ed-bar .icon.nav{font-size:30px;min-width:40px;line-height:1}
+.ed-bar .icon.nav:disabled{opacity:.3}
+@media (orientation:landscape) and (min-width:560px){#editor .ed-bar .icon.nav{min-width:32px}}
