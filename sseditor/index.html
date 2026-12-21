@@ -1,6 +1,150 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<script>
+/* r143: TAB FILE — halaman utama menjadi bingkai tab. Tiap tab = editor sendiri di iframe (?tab=ID), jadi file, Undo,
+   Import ZIP, Simpan, Edit pola dll. tidak saling mengganggu. Hanya tab aktif yang menggambar 3D.
+   PC: deret tab di atas. HP/APK: dropdown. Tab yang belum disimpan dicadangkan otomatis (IndexedDB) dan ditawarkan
+   untuk dibuka lagi kalau aplikasi tertutup sendiri. ?notabs=1 = tanpa tab. */
+(function(){
+var inFrame=false;try{inFrame=window.top!==window.self}catch(e){inFrame=true}
+if(inFrame){var ps=null;try{ps=window.parent;if(!ps.__TABSHELL)ps=null}catch(e){ps=null}
+  var m=/[?&]tab=([\w-]+)/.exec(location.search);
+  if(ps&&m){window.__TABMODE=true;window.__TABID=m[1];window.__TABPE=/[?&]pe=1/.test(location.search);window.__TABRESTORE=/[?&]restore=1/.test(location.search);
+    try{if(!window.DivaNative&&ps.DivaNative)window.DivaNative=ps.DivaNative}catch(e){}}
+  return}
+if(/[?&](tab|notabs)=/.test(location.search)||!window.indexedDB||!document.write)return;
+window.__TABSHELL=1;document.title='Skinsuit 3D';
+document.write('<plaintext id="tabsrc" hidden style="display:none">');
+var Q=location.search.replace(/^\?/,''),HASH=location.hash;
+var LS={g:function(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},s:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+var TABS=[],ACT=null,PREV=null,SEQ=0;
+function phone(){return !!window.DivaNative||innerWidth<640||(matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<600)}
+function maxTabs(){return phone()?4:8}
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function win(t){try{return t&&t.fr&&t.fr.contentWindow}catch(e){return null}}
+function byId(id){for(var i=0;i<TABS.length;i++)if(TABS[i].id===id)return TABS[i];return null}
+function act(){return byId(ACT)}
+function newId(){return 't'+Date.now().toString(36)+(++SEQ)+Math.random().toString(36).slice(2,5)}
+/* ---- penyimpanan cadangan per tab (dipakai juga oleh editor di dalam tab) ---- */
+var DBP=null;function db(){if(!DBP)DBP=new Promise(function(res,rej){var r=indexedDB.open('sknTabs',1);r.onupgradeneeded=function(){r.result.createObjectStore('d')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}});return DBP}
+function dbOp(mode,fn){return db().then(function(d){return new Promise(function(res,rej){var tx=d.transaction('d',mode),st=tx.objectStore('d'),out;var r=fn(st);if(r)r.onsuccess=function(){out=r.result};tx.oncomplete=function(){res(out)};tx.onerror=tx.onabort=function(){rej(tx.error)}})})}
+function dbKeys(){return dbOp('readonly',function(st){return st.getAllKeys()})}
+function dbDelTab(id){return dbOp('readwrite',function(st){st.delete(id+':src');st.delete(id+':st')}).catch(function(){})}
+window.__TABDB={get:function(k){return dbOp('readonly',function(st){return st.get(k)})},put:function(k,v){return dbOp('readwrite',function(st){st.put(v,k)})},del:function(k){return dbOp('readwrite',function(st){st.delete(k)})}};
+function saveSession(){LS.s('skn_tabs',{t:Date.now(),act:ACT,list:TABS.map(function(t){return{id:t.id,kind:t.kind,title:t.title||''}})})}
+/* ---- UI ---- */
+function ui(){var css=document.createElement('style');css.textContent=
+'html,body{margin:0;height:100%;overflow:hidden;background:#e9e7ee;font:13px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1b1f}'+
+'*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}'+
+':root{--tbh:36px;--ac:#e8701a}body.ph{--tbh:42px}'+
+'#tbar{position:fixed;left:0;right:0;top:0;height:var(--tbh);display:flex;align-items:flex-end;gap:2px;padding:0 6px;background:#dedbe4;border-bottom:1px solid #cfccd6;z-index:5;user-select:none;padding-top:env(safe-area-inset-top)}'+
+'#tlist{display:flex;align-items:flex-end;gap:2px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none;height:100%}#tlist::-webkit-scrollbar{display:none}'+
+'.tb{display:flex;align-items:center;gap:6px;height:30px;min-width:96px;width:210px;flex:0 1 auto;padding:0 6px 0 11px;border-radius:9px 9px 0 0;background:#cfccd7;color:#3b3b44;cursor:pointer;border:0;font:inherit;position:relative}'+
+'.tb:hover{background:#d8d5df}.tb.on{background:#f7f6f9;color:#111;box-shadow:0 -1px 0 #cfccd6 inset;font-weight:600}'+
+'.tb .ti{flex:none;width:14px;text-align:center;opacity:.75}.tb .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}'+
+'.tb .td{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ac)}.tb .tx{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:none;color:inherit;font-size:13px;cursor:pointer;line-height:22px;padding:0}.tb .tx:hover{background:#0000001a}'+
+'.tb.ld .tn{opacity:.6}'+
+'#tadd{flex:none;width:30px;height:30px;margin:0 0 0 2px;border:0;border-radius:8px;background:none;font-size:20px;line-height:28px;color:#333;cursor:pointer;align-self:center}#tadd:hover{background:#0000001a}'+
+'#tdd{display:none;flex:1;min-width:0;align-items:center;gap:8px;height:32px;margin:0 0 5px;padding:0 12px;border:1px solid #0000001a;border-radius:16px;background:#fff;font:600 13.5px system-ui,sans-serif;color:#1b1b1f;cursor:pointer}'+
+'#tdd .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}#tdd .tc{flex:none;color:#6b6b73;font-weight:500}#tdd .td{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ac)}'+
+'body.ph #tbar{align-items:center;padding:0 8px;gap:8px}body.ph #tlist{display:none}body.ph #tdd{display:flex;margin:0}body.ph #tadd{width:36px;height:36px;border-radius:18px;background:#fff;border:1px solid #0000001a;font-size:22px}'+
+'#tfr{position:fixed;left:0;right:0;bottom:0;top:var(--tbh)}#tfr iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#e9e7ee}#tfr iframe.off{visibility:hidden;pointer-events:none}'+
+'#tmenu{position:fixed;z-index:20;min-width:230px;max-width:calc(100vw - 16px);max-height:calc(100vh - 60px);overflow:auto;background:#fff;border-radius:12px;box-shadow:0 10px 34px #0003;padding:6px}'+
+'#tmenu[hidden],#tdlg[hidden]{display:none}#tmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;color:#1b1b1f;text-align:left;cursor:pointer}'+
+'#tmenu button:hover{background:#f2f1f5}#tmenu .mi{width:18px;text-align:center;flex:none}#tmenu .mn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tmenu .on{background:#fff2e8;font-weight:600}'+
+'#tmenu .mx{flex:none;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#555}#tmenu .mx:hover{background:#0000001a}#tmenu .hr{height:1px;background:#eee;margin:4px 6px}#tmenu .td{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ac)}'+
+'#tmenu small{display:block;padding:6px 10px 2px;color:#888;font-size:11.5px}'+
+'#tdlg{position:fixed;inset:0;z-index:30;background:#0005;display:flex;align-items:center;justify-content:center;padding:16px}#tdlg .bx{background:#fff;border-radius:14px;max-width:420px;width:100%;padding:18px;box-shadow:0 12px 40px #0004}'+
+'#tdlg p{margin:0 0 16px;white-space:pre-line;font-size:14.5px;line-height:1.45}#tdlg .ac{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#tdlg button{min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #d5d9e0;background:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}#tdlg button.pri{background:var(--ac);border-color:var(--ac);color:#fff}'+
+'#ttoast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:40;background:#1b1b1fe6;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}#ttoast.show{opacity:1}';
+document.head.appendChild(css);
+var b=document.body;b.insertAdjacentHTML('beforeend','<div id="tbar" role="tablist"><div id="tlist"></div><button id="tdd" aria-haspopup="menu" title="Pilih tab"><span class="tn"></span><span class="tc"></span><span>▾</span></button><button id="tadd" title="Tab baru" aria-label="Tab baru" aria-haspopup="menu">+</button></div><div id="tfr"></div><div id="tmenu" role="menu" hidden></div><div id="tdlg" hidden><div class="bx"><p></p><div class="ac"><button type="button" class="n">Batal</button><button type="button" class="y pri">OK</button></div></div></div><div id="ttoast"></div>');
+$('#tadd').onclick=function(e){e.stopPropagation();menuToggle('add',this)};
+$('#tdd').onclick=function(e){e.stopPropagation();menuToggle('list',this)};
+document.addEventListener('pointerdown',function(e){if(!e.target.closest('#tmenu,#tadd,#tdd'))menuClose()},true);
+addEventListener('resize',function(){menuClose();layout()});addEventListener('keydown',function(e){if(e.key==='Escape')menuClose()});
+layout()}
+function layout(){document.body.classList.toggle('ph',phone());render()}
+var TT=0;function toast(t){var e=$('#ttoast');e.textContent=t;e.classList.add('show');clearTimeout(TT);TT=setTimeout(function(){e.classList.remove('show')},Math.max(2600,t.length*55))}
+var DLG=null;function ask(msg,o){o=o||{};if(DLG)DLG(null);return new Promise(function(res){var d=$('#tdlg');d.querySelector('p').textContent=msg;var y=d.querySelector('.y'),n=d.querySelector('.n');y.textContent=o.ok||'OK';n.textContent=o.cancel||'Batal';
+  var done=function(v){d.hidden=true;DLG=null;y.onclick=n.onclick=d.onclick=null;res(v)};DLG=done;y.onclick=function(){done(true)};n.onclick=function(){done(false)};d.onclick=function(e){if(e.target===d)done(null)};d.hidden=false;setTimeout(function(){y.focus()},30)})}
+function label(t){return t.title||(t.kind==='pe'?'Edit pola':'Desain baru')}
+function render(){var L=$('#tlist');if(!L)return;
+  L.innerHTML=TABS.map(function(t){return '<div class="tb'+(t.id===ACT?' on':'')+(t.ready?'':' ld')+'" role="tab" aria-selected="'+(t.id===ACT)+'" data-id="'+t.id+'" title="'+esc(label(t))+(t.dirty?' (belum disimpan)':'')+'"><span class="ti">'+(t.kind==='pe'?'✂':'◧')+'</span><span class="tn">'+esc(label(t))+'</span>'+(t.dirty?'<span class="td" title="Belum disimpan"></span>':'')+'<button class="tx" data-x="'+t.id+'" title="Tutup tab" aria-label="Tutup tab">✕</button></div>'}).join('');
+  L.querySelectorAll('.tb').forEach(function(el){el.onclick=function(e){if(e.target.closest('[data-x]'))return;activate(el.dataset.id)};el.onauxclick=function(e){if(e.button===1){e.preventDefault();closeTab(el.dataset.id)}}});
+  L.querySelectorAll('[data-x]').forEach(function(x){x.onclick=function(e){e.stopPropagation();closeTab(x.dataset.x)}});
+  var a=act(),dd=$('#tdd');if(a&&dd){dd.querySelector('.tn').textContent=(a.kind==='pe'?'✂ ':'')+label(a);dd.querySelector('.tc').textContent=TABS.length>1?(TABS.indexOf(a)+1)+'/'+TABS.length:'';var od=dd.querySelector('.td');if(a.dirty&&!od)dd.insertBefore(Object.assign(document.createElement('span'),{className:'td'}),dd.querySelector('.tc'));else if(!a.dirty&&od)od.remove()}
+  var on=L.querySelector('.tb.on');if(on&&on.scrollIntoView)try{on.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}
+  if(!$('#tmenu').hidden&&MENU==='list')menuOpen('list',$('#tdd'))}
+var MENU=null;
+function menuClose(){var m=$('#tmenu');if(m)m.hidden=true;MENU=null}
+function menuToggle(kind,anchor){if(MENU===kind){menuClose();return}menuOpen(kind,anchor)}
+function menuOpen(kind,anchor){var m=$('#tmenu'),h='';MENU=kind;var pe=TABS.filter(function(t){return t.kind==='pe'})[0];
+  if(kind==='list'){h+='<small>Tab terbuka ('+TABS.length+')</small>'+TABS.map(function(t){return '<button data-go="'+t.id+'" class="'+(t.id===ACT?'on':'')+'"><span class="mi">'+(t.kind==='pe'?'✂':'◧')+'</span><span class="mn">'+esc(label(t))+'</span>'+(t.dirty?'<span class="td"></span>':'')+'<span class="mx" data-x="'+t.id+'" role="button" aria-label="Tutup tab">✕</span></button>'}).join('')+'<div class="hr"></div>'}
+  h+='<button data-a="open"><span class="mi">📂</span><span class="mn">Buka file di tab baru</span></button><button data-a="new"><span class="mi">＋</span><span class="mn">Desain baru di tab baru</span></button><button data-a="pe"><span class="mi">✂</span><span class="mn">'+(pe?'Ke tab Edit pola':'Edit pola di tab baru')+'</span></button>';
+  m.innerHTML=h;m.hidden=false;
+  m.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(e){if(e.target.closest('[data-x]')){e.stopPropagation();var id=e.target.closest('[data-x]').dataset.x;closeTab(id).then(function(){if(MENU==='list'&&TABS.length)menuOpen('list',$('#tdd'))});return}menuClose();activate(b.dataset.go)}});
+  m.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){menuClose();var a=b.dataset.a;if(a==='open')openNew();else if(a==='new')addTab({kind:'ed'});else openPe(null)}});
+  var r=anchor.getBoundingClientRect(),W=m.offsetWidth;var x=Math.min(Math.max(8,kind==='add'&&!phone()?r.left:r.left),innerWidth-W-8);m.style.left=x+'px';m.style.top=(r.bottom+4)+'px'}
+/* ---- tab ---- */
+function addTab(o){o=o||{};if(TABS.length>=maxTabs()){toast('Maksimal '+maxTabs()+' tab di perangkat ini supaya tetap lancar. Tutup salah satu tab dulu.');return null}
+  var id=o.id||newId(),t={id:id,kind:o.kind||'ed',title:o.title||'',dirty:false,ready:false,q:[]};
+  var src=location.pathname+'?'+(Q?Q+'&':'')+'tab='+id+(t.kind==='pe'?'&pe=1':'')+(o.restore?'&restore=1':'')+(o.hash?o.hash:'');
+  var f=document.createElement('iframe');f.className='off';f.setAttribute('allow','clipboard-read *; clipboard-write *; fullscreen *; web-share *; camera *; microphone *');f.title=label(t);f.src=src;t.fr=f;
+  if(o.then)t.q.push(o.then);TABS.push(t);$('#tfr').appendChild(f);if(o.bg!==true)activate(id);else render();saveSession();return t}
+function activate(id){var t=byId(id);if(!t)return;if(ACT&&ACT!==id){PREV=ACT;var o=act();if(o){var w=win(o);try{if(w&&w.__tabLeave)w.__tabLeave()}catch(e){}}}
+  ACT=id;TABS.forEach(function(x){var on=x.id===id;x.fr.classList.toggle('off',!on);var w=win(x);try{if(w){w.__tabHidden=!on;if(on&&w.__tabEnter)w.__tabEnter()}}catch(e){}});
+  try{t.fr.focus()}catch(e){}render();saveSession()}
+function closeTab(id,force){var t=byId(id);if(!t)return Promise.resolve(false);var info=poll1(t);
+  var go=function(){var i=TABS.indexOf(t);TABS.splice(i,1);try{win(t).__tabClosing=true}catch(e){}try{t.fr.src='about:blank'}catch(e){}t.fr.remove();dbDelTab(t.id);setTimeout(function(){dbDelTab(t.id)},1500);
+    if(ACT===id){var n=byId(PREV)||TABS[Math.min(i,TABS.length-1)]||TABS[i-1];ACT=null;if(n)activate(n.id)}
+    if(!TABS.length)addTab({kind:'ed'});render();saveSession();return true};
+  if(force||!info.dirty)return Promise.resolve(go());
+  return ask('"'+label(t)+'" belum disimpan.\n\nTutup tab ini dan buang perubahannya?',{ok:'Tutup tab',cancel:'Batal'}).then(function(v){return v===true?go():false})}
+function poll1(t){var w=win(t),i=null;try{i=w&&w.__tabInfo&&w.__tabInfo()}catch(e){}if(i){t.title=i.name||'';t.dirty=!!i.dirty}return{title:t.title,dirty:t.dirty}}
+function poll(){var ch=false;TABS.forEach(function(t){var a=t.title,d=t.dirty;poll1(t);if(a!==t.title||d!==t.dirty){ch=true;try{t.fr.title=label(t)}catch(e){}}});if(ch){render();saveSession()}}
+function openPe(srcWin){var t=TABS.filter(function(x){return x.kind==='pe'})[0];
+  var give=function(t){var w=win(t),f=null,dirty=false,nm='';try{if(srcWin){f=srcWin.__tabFile&&srcWin.__tabFile();var si=srcWin.__tabInfo&&srcWin.__tabInfo();dirty=!!(si&&si.dirty)}}catch(e){}if(f){try{w.__tabOfferPe(f,dirty)}catch(e){}}};
+  if(t){activate(t.id);if(srcWin){if(t.ready)give(t);else t.q.push(function(){give(t)})}return t}
+  t=addTab({kind:'pe'});if(t&&srcWin)t.q.push(function(){give(t)});return t}
+/* Buka file di tab baru: di PC file dipilih di sini (pemilih file butuh ketukan langsung), di APK pakai jendela Buka di tab itu */
+function pickFile(){return new Promise(function(res){
+  var viaInput=function(){var i=document.createElement('input');i.type='file';i.accept='.zprj,.zip,.json';i.style.display='none';document.body.appendChild(i);i.onchange=function(){var f=i.files&&i.files[0];i.remove();res(f?{f:f}:null)};i.click()};
+  if(typeof window.showOpenFilePicker==='function'){window.showOpenFilePicker({multiple:false}).then(function(a){return a[0].getFile().then(function(f){res({f:f,h:a[0]})})}).catch(function(e){if(e&&e.name==='AbortError')res(null);else viaInput()})}else viaInput()})}
+function openWith(p){if(!p)return;if(!/\.(zprj|zip|json)$/i.test(p.f.name)){toast('Pilih file .zprj (CLO), .zip, atau .json (proyek)');return}addTab({kind:'ed',then:function(w){w.__tabOpenWith(p.f,p.h)}})}
+function openNew(){if(TABS.length>=maxTabs()){addTab({});return}if(window.DivaNative){addTab({kind:'ed',then:'open'});return}pickFile().then(openWith)}
+/* dipanggil editor di dalam tab */
+window.__TABS={ready:function(id){var t=byId(id);if(!t)return;t.ready=true;var w=win(t);try{w.__tabHidden=id!==ACT}catch(e){}
+    var q=t.q.splice(0);q.forEach(function(a){try{if(typeof a==='function')a(win(t));else if(a==='open'){var w2=win(t);if(w2&&w2.__tabOpen)w2.__tabOpen()}}catch(e){console.warn('tab',e)}});poll1(t);render()},
+  add:function(o){return addTab(o||{kind:'ed'})},openWith:openWith,openPe:openPe,
+  back:function(){var p=byId(PREV);if(p&&p.id!==ACT){activate(p.id);return}var e=TABS.filter(function(x){return x.kind==='ed'})[0];if(e)activate(e.id);else addTab({kind:'ed'})},
+  close:function(id,force){return closeTab(id,force)},count:function(){return TABS.length},max:maxTabs,toast:toast,
+  isActive:function(id){return id===ACT},info:function(){return TABS.map(function(t){return{id:t.id,kind:t.kind,title:t.title,dirty:t.dirty}})}};
+/* ---- APK: panggilan dari aplikasi Android masuk ke bingkai ini, diteruskan ke tab aktif ---- */
+['__divaPick','__divaTree','__divaRecent','__divaResume','__gdAuth'].forEach(function(n){window[n]=function(){var w=win(act());if(w&&typeof w[n]==='function')return w[n].apply(w,arguments)}});
+window.__divaBack=function(){if(DLG){DLG(null);return 'handled'}if(MENU){menuClose();return 'handled'}var w=win(act());var r;try{r=w&&w.__divaBack?w.__divaBack():'exit'}catch(e){r='exit'}return r};
+function incoming(){var N=window.DivaNative,s='';try{s=N&&N.incoming?N.incoming():''}catch(e){}if(!s)return;
+  var a=act(),w=win(a),empty=false;try{empty=!!(a&&a.kind==='ed'&&a.ready&&w.__tabEmpty&&w.__tabEmpty())}catch(e){}
+  var send=function(t){var w2=win(t);try{w2.__divaIncoming(s)}catch(e){console.warn('incoming',e)}};
+  if(empty){send(a);return}var t=addTab({kind:'ed'});if(!t){/* tab penuh: buka di tab aktif kalau itu editor */if(a&&a.kind==='ed')send(a);return}t.q.push(function(){send(t)})}
+window.__divaIncoming=incoming;
+addEventListener('beforeunload',function(e){poll();if(TABS.some(function(t){return t.dirty})){e.preventDefault();e.returnValue=''}});
+/* ---- mulai: pulihkan tab yang belum disimpan dari sesi sebelumnya ---- */
+function start(){ui();var s=LS.g('skn_tabs'),list=(s&&s.list)||[];
+  dbKeys().catch(function(){return[]}).then(function(keys){keys=keys||[];var has={};keys.forEach(function(k){var m=/^(.+):st$/.exec(k);if(m)has[m[1]]=1});
+    var rs=list.filter(function(x){return x.kind==='pe'||has[x.id]}),nd=rs.filter(function(x){return has[x.id]}).length;
+    var clean=function(keep){keys.forEach(function(k){var id=String(k).split(':')[0];if(!keep[id])window.__TABDB.del(k).catch(function(){})})};
+    var fresh=function(){clean({});addTab({kind:'ed',hash:HASH});if(window.DivaNative)setTimeout(incoming,900)};
+    if(!nd){fresh();return}
+    ask('Ada '+nd+' tab yang belum disimpan dari sesi sebelumnya:\n'+rs.filter(function(x){return has[x.id]}).map(function(x){return '• '+(x.title||'Desain')}).join('\n')+'\n\nBuka lagi tab itu?',{ok:'Buka lagi',cancel:'Buang'}).then(function(v){
+      if(v!==true){fresh();return}var keep={};rs.forEach(function(x){keep[x.id]=1});clean(keep);
+      rs.forEach(function(x,i){addTab({id:x.id,kind:x.kind,title:x.title,restore:x.kind!=='pe',bg:true})});var a=byId(s.act)||TABS[0];if(a)activate(a.id);toast('Tab dipulihkan. Simpan supaya tidak hilang.');if(window.DivaNative)setTimeout(incoming,1500)})})
+  setInterval(poll,800)}
+document.addEventListener('DOMContentLoaded',function(){var p=document.getElementById('tabsrc');if(p)p.remove();start()});
+})();
+</script>
 <title>Skinsuit 3D</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Audiowide&family=Bebas+Neue&family=Black+Ops+One&family=Bungee&family=Cinzel:wght@700&family=Dancing+Script:wght@700&family=Great+Vibes&family=Lobster&family=Montserrat:wght@800&family=Orbitron:wght@700&family=Oswald:wght@600&family=Pacifico&family=Permanent+Marker&family=Racing+Sans+One&family=Russo+One&family=Staatliches&family=Teko:wght@600&family=Alfa+Slab+One&family=Big+Shoulders+Display:wght@800&family=Graduate&family=Holtwood+One+SC&family=Saira+Condensed:wght@800&family=Squada+One&display=swap">
 <style>
@@ -479,7 +623,7 @@ html,body{overscroll-behavior:none}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-19 r142</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-21 r143</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -1025,7 +1169,7 @@ const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.e
 let bb,C,S,DIST;function fitCam(){bb=new THREE.Box3().setFromObject(grp);C=bb.getCenter(new THREE.Vector3());S=bb.getSize(new THREE.Vector3());
 DIST=S.y*.6/Math.tan(35*Math.PI/360);ctl.target.copy(C);cam.position.set(C.x,C.y+S.y*.03,C.z+DIST);ctl.minDistance=DIST*.25;ctl.maxDistance=DIST*2.6;cam.near=DIST/200;cam.far=DIST*20;cam.updateProjectionMatrix()}fitCam();
 function fit(){const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}function fitBox(){const sh=$('#sheet');box.style.bottom=(sel&&innerWidth<760)?Math.min(sh.offsetHeight,innerHeight*.68)-12+'px':'0'}new ResizeObserver(fit).observe(box);addEventListener('resize',fitBox);new ResizeObserver(()=>fitBox()).observe($('#sheet'));fit();
-let tw=null;(function loop(t){requestAnimationFrame(loop);if(tw){const k=cl((t-tw.t0)/450,0,1),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const v=tw.a.clone().lerp(tw.b,e).normalize().multiplyScalar(tw.r0+(tw.r1-tw.r0)*e);cam.position.copy(ctl.target).add(v);if(k>=1)tw=null}ctl.update();R.render(sc,cam)})(0);
+let tw=null;(function loop(t){requestAnimationFrame(loop);if(window.__tabHidden)return;if(tw){const k=cl((t-tw.t0)/450,0,1),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const v=tw.a.clone().lerp(tw.b,e).normalize().multiplyScalar(tw.r0+(tw.r1-tw.r0)*e);cam.position.copy(ctl.target).add(v);if(k>=1)tw=null}ctl.update();R.render(sc,cam)})(0);
 
 /* kamera */
 const VIEWS={front:[0,.03,1],back:[0,.03,-1],left:[1,.03,0],right:[-1,.03,0],fq:[.7,.15,.7],bq:[-.7,.15,-.7]};
@@ -1377,7 +1521,8 @@ function projBlob(){return new Blob([JSON.stringify(projObj())],{type:'applicati
 /* simpan / simpan sebagai: nama & lokasi diingat, simpan berikutnya memakai file yang sama */
 const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const FS={json:{h:null,n:lsg('skn_json')||'desain-skinsuit',named:!!lsg('skn_json'),mime:'application/json',desc:'Proyek skinsuit'},pdf:{h:null,n:lsg('skn_pdf')||'pola-skinsuit',named:!!lsg('skn_pdf'),mime:'application/pdf',desc:'PDF pola'},zprj:{h:null,n:lsg('skn_zprj')||'desain-skinsuit',named:!!lsg('skn_zprj'),mime:'application/octet-stream',desc:'File CLO 3D'}};
-const canPick=()=>{try{return typeof window.showSaveFilePicker=='function'&&window.self===window.top}catch(e){return false}};
+const sameTop=()=>{try{return window.self===window.top||(!!window.__TABMODE&&window.top.location.origin===location.origin)}catch(e){return false}};
+const canPick=()=>{try{return typeof window.showSaveFilePicker=='function'&&sameTop()}catch(e){return false}};
 function askName(kind){const f=FS[kind];return new Promise(res=>{const m=$('#mname'),i=$('#nin');$('#mnt').textContent=kind=='pdf'?'Simpan PDF sebagai':kind=='zprj'?'Simpan file CLO sebagai':'Simpan proyek sebagai';$('#next').textContent='.'+kind;i.value=f.n;
  $('#nhint').textContent='File disimpan ke folder unduhan perangkat. Simpan berikutnya memakai nama ini.';m.hidden=false;setTimeout(()=>{i.focus();i.select()},50);
  const done=v=>{m.hidden=true;$('#nok').onclick=$('#ncan').onclick=i.onkeydown=null;res(v)};
@@ -3333,7 +3478,7 @@ $('#twnf').onclick=()=>twinCopy(false);$('#twfl').onclick=()=>twinCopy(true);
 try{const v=($('#appver').textContent.match(/(\d{4}-\d\d-\d\d)\s*(r\d+)/)||[]);$('#verb').textContent=v[2]?'Versi '+v[2]+' · '+v[1].slice(8)+'/'+v[1].slice(5,7):$('#appver').textContent}catch(e){}
 
 /* ---------- simpan menimpa file yang dibuka ---------- */
-const canOpenPick=()=>{try{return typeof window.showOpenFilePicker=='function'&&window.self===window.top}catch(e){return false}};
+const canOpenPick=()=>{try{return typeof window.showOpenFilePicker=='function'&&sameTop()}catch(e){return false}};
 /* izin tulis untuk file yang sudah punya handle (diminta saat tombol Simpan ditekan) */
 {const _gt=getTarget;getTarget=async function(kind,forceAs){const f=FS[kind];
   if(f.h&&!forceAs){try{const o={mode:'readwrite'};let s=f.h.queryPermission?await f.h.queryPermission(o):'granted';if(s!=='granted'&&f.h.requestPermission)s=await f.h.requestPermission(o);if(s==='granted')return{h:f.h}}catch(e){console.warn('izin tulis',e)}f.h=null}
@@ -3376,8 +3521,8 @@ if(window.DivaNative){(function(){
   /* file dari "Buka dengan" */
   async function openHandle(h){const f=await h.getFile();if(!/\.(zprj|zip|json)$/i.test(f.name)){toast('File ini bukan .zprj atau .json');return}
     const k=/\.(zprj|zip)$/i.test(f.name)?'zprj':'json',own=/\.(zprj|json)$/i.test(f.name);FS[k].h=own?h:null;FS[k].n=f.name.replace(/(\.zprj)?\.(zip|zprj|json)$/i,'');FS[k].named=true;lss('skn_'+k,FS[k].n);if(k==='json')FS.zprj.h=null;fnLabels();loadProject(f)}
-  window.__divaIncoming=()=>{let s='';try{s=N.incoming()}catch(e){}if(!s)return;let i;try{i=JSON.parse(s)}catch(e){return}if(i&&i.token)openHandle(handle(i)).catch(e=>toast('Gagal membuka: '+e.message))};
-  setTimeout(window.__divaIncoming,600);
+  window.__divaIncoming=(s0)=>{let s=typeof s0==='string'?s0:'';if(!s){try{s=N.incoming()}catch(e){}}if(!s)return;let i;try{i=JSON.parse(s)}catch(e){return}if(i&&i.token)openHandle(handle(i)).catch(e=>toast('Gagal membuka: '+e.message))};
+  if(!window.__TABMODE)setTimeout(window.__divaIncoming,600);
   /* tombol kembali Android */
   window.__divaBack=()=>{const vis=el=>el&&!el.hidden&&el.offsetParent!==null;
     const ms=[...document.querySelectorAll('.modal')].filter(m=>!m.hidden);if(ms.length){const m=ms[ms.length-1],x=m.querySelector('[data-x]');if(x)x.click();else m.hidden=true;return 'handled'}
@@ -4985,5 +5130,71 @@ $('#lnkb').onclick=()=>{const L=cur();if(!L)return;if(lnPartners(L).length)lnUnl
 #dupbox .lnseg button.on{background:var(--ac,#e8701a);color:#fff}
 #dupbox .lnexp{display:block;margin-bottom:6px}
 `;document.head.appendChild(css)}
+/* ================= r143: TAB FILE — bagian editor yang berjalan di dalam satu tab (bingkai tab ada di awal file) ================= */
+addEventListener('storage',e=>{if(e.key==='skinsuitLib'){try{LIB=JSON.parse(e.newValue||'[]')}catch(_){LIB=[]}try{libRender()}catch(_){}}});
+if(window.__TABMODE){(function(){
+  const PT=parent.__TABS,ID=window.__TABID,DBX=parent.__TABDB,PEMODE=!!window.__TABPE;
+  try{window.__tabHidden=!PT.isActive(ID)}catch(e){}
+  let SRC=null,SRCPUT=null,LOADED='',SAVED=false,DLAST='',RESTORING=false;
+  /* file yang dibuka di tab ini (dipakai untuk cadangan & Edit pola) */
+  {const _oz=openZprj;openZprj=async function(f){if(f){SRC=f;if(!f.__tpl&&!RESTORING)LOADED=f.name||LOADED}return _oz.apply(this,arguments)}}
+  {const _lp=loadProject;loadProject=function(f){if(f&&!RESTORING){LOADED=f.name||'file';SAVED=false}return _lp.apply(this,arguments)}}
+  {const _ok=svOk;svOk=function(){SAVED=true;DLAST='';DBX.del(ID+':st').catch(()=>{});return _ok.apply(this,arguments)}}
+  const tabName=()=>{if(!(LOADED||SAVED))return '';const k=ZP?'zprj':'json',f=FS[k];return(f&&f.named&&f.n)?f.n:String(LOADED).replace(/(\.zprj)?\.(zip|zprj|json)$/i,'')};
+  window.__tabEmpty=()=>!DIRTY&&!LOADED&&!SAVED;
+  window.__tabFile=()=>window.__zpLastFile||null;
+  window.__tabInfo=PEMODE?()=>({name:'Edit pola'+(PE.fname?' · '+String(PE.fname).replace(/\.(dvapola|json)$/i,''):''),dirty:!!PE.dirty,pe:1})
+                         :()=>({name:tabName(),dirty:!!DIRTY});
+  window.__tabOpen=null;
+  /* tab baru yang kosong: jangan memakai nama file tab lain untuk Simpan */
+  if(!window.__TABRESTORE&&!PEMODE){['json','zprj'].forEach(k=>{FS[k].h=null;FS[k].named=false;FS[k].n='desain-skinsuit';FS[k].drive=null;FS[k].dev=null});try{fnLabels()}catch(e){}}
+  /* ---- cadangan otomatis (IndexedDB): hanya kalau ada perubahan yang belum disimpan ---- */
+  const plain=v=>{if(v==null||typeof v!=='object')return typeof v==='function'?undefined:v;if(Array.isArray(v))return v.map(plain);const pr=Object.getPrototypeOf(v);if(pr!==Object.prototype&&pr!==null)return undefined;const o={};for(const k in v){if(k==='img')continue;const x=plain(v[k]);if(x!==undefined)o[k]=x}return o};
+  async function draftSave(){if(PEMODE||RESTORING||!DIRTY||window.__tabClosing)return;try{clearTimeout(hT);histCommit()}catch(e){}
+    const sig=((HS[HI]&&HS[HI].k)||'')+'|'+ls+'|'+(ZP?1:0);if(sig===DLAST)return;DLAST=sig;
+    try{if(ZP&&SRC&&SRCPUT!==SRC){await DBX.put(ID+':src',{f:SRC,name:SRC.name||'file.zprj',tpl:!!SRC.__tpl});SRCPUT=SRC}
+      const fs={};['json','zprj'].forEach(k=>{fs[k]={n:FS[k].n,named:!!FS[k].named}});
+      await DBX.put(ID+':st',{t:Date.now(),name:tabName(),proj:plain(projObj()),fs,loaded:LOADED,saved:SAVED,zp:!!ZP})}
+    catch(e){DLAST='';console.warn('cadangan tab',e)}}
+  window.__tabDraftSave=draftSave;
+  window.__tabLeave=()=>{draftSave()};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')draftSave()});
+  addEventListener('pagehide',()=>{draftSave()});
+  setInterval(()=>{if(DIRTY&&!busyOn())draftSave()},90000);
+  function busyOn(){const b=$('#busy');return b&&!b.hidden}
+  async function restore(){let rec=null,src=null;try{rec=await DBX.get(ID+':st');src=await DBX.get(ID+':src')}catch(e){}
+    if(!rec||!rec.proj)return;RESTORING=true;
+    try{if(rec.zp&&src&&src.f){let f=src.f;if(!(f instanceof File))f=new File([f],src.name||'file.zprj');if(src.tpl)f.__tpl=1;await openZprj(f)}
+      applyProject(rec.proj);
+      if(rec.fs)['json','zprj'].forEach(k=>{if(rec.fs[k]){FS[k].n=rec.fs[k].n;FS[k].named=rec.fs[k].named;FS[k].h=null}});try{fnLabels()}catch(e){}
+      LOADED=rec.loaded||'';SAVED=!!rec.saved;
+      await new Promise(r=>setTimeout(r,1000));try{clearTimeout(hT);histCommit()}catch(e){}setDirty(true);toast('Desain "'+(tabName()||'tanpa nama')+'" dipulihkan. Simpan supaya tidak hilang.')}
+    catch(e){console.error(e);toast('Tab tidak bisa dipulihkan: '+((e&&e.message)||e))}
+    finally{RESTORING=false}}
+  /* ---- tombol Buka: tab yang sudah berisi file bisa membuka file lain di tab baru ---- */
+  if(!PEMODE){const bo=$('#bopen'),_bo=bo.onclick;window.__tabOpen=()=>_bo.call(bo);
+    bo.onclick=async function(e){if(!window.__tabEmpty()&&PT.count()<PT.max()){
+        const r=await dvaAsk('Tab ini sudah berisi "'+(tabName()||'desain')+'".\n\nBuka file lain di tab baru?'+(DIRTY?'\n(Kalau isi tab ini diganti, perubahan yang belum disimpan akan hilang.)':''),{ok:'Tab baru',cancel:'Ganti isi tab ini'});
+        if(r===null)return;if(r===true){if(window.DivaNative){PT.add({kind:'ed',then:'open'});return}const p=await pickHere();if(p)PT.openWith(p);return}}
+      return _bo.call(this,e)}}
+  async function pickHere(){if(canOpenPick()&&!window.FORCEDL){try{const[h]=await showOpenFilePicker({multiple:false});return{f:await h.getFile(),h}}catch(e){if(e&&e.name==='AbortError')return null}}
+    return await new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='.zprj,.zip,.json';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{const f=i.files&&i.files[0];i.remove();res(f?{f}:null)};i.click()})}
+  window.__tabOpenWith=(f,h)=>{if(!f)return;const k=/\.(zprj|zip)$/i.test(f.name)?'zprj':'json',own=/\.(zprj|json)$/i.test(f.name);
+    FS[k].h=own&&h?h:null;FS[k].n=f.name.replace(/(\.zprj)?\.(zip|zprj|json)$/i,'');FS[k].named=true;FS[k].drive=null;FS[k].dev=null;lss('skn_'+k,FS[k].n);if(k==='json')FS.zprj.h=null;fnLabels();loadProject(f)};
+  /* ---- Edit pola sebagai tab ---- */
+  if(!PEMODE){peOpen=function(){PT.openPe(window)};const b=$('#bpe');if(b){b.onclick=()=>peOpen();b.title='Buka Edit pola di tab sendiri'}}
+  else{
+    peClose=async function(){PT.back()};const pc=$('#peclose');if(pc){pc.onclick=()=>peClose();pc.innerHTML='&larr; Ke editor';pc.title='Kembali ke tab editor (tab Edit pola tetap terbuka)'}
+    peOfferZprj=async function(){};
+    const PEND=[],ASKED={};let GO=false;
+    const offer=async(f,dirty)=>{const key=f.name+'|'+f.size+'|'+(f.lastModified||0);if(ASKED[key])return;ASKED[key]=1;
+      const ok=await dvaAsk('Masukkan file CLO "'+f.name+'" ke susunan Edit pola?'+(dirty?'\nPerubahan yang belum disimpan di tab file itu tidak ikut masuk. Simpan dulu di tab itu kalau perlu.':''),{ok:'Masukkan',cancel:'Tidak'});
+      if(ok)await peAdd([f])};
+    window.__tabOfferPe=(f,dirty)=>{if(!f)return;if(GO)offer(f,dirty);else PEND.push([f,dirty])};
+    {const _s=peOfferStart;peOfferStart=async function(){try{return await _s.apply(this,arguments)}finally{GO=true;const p=PEND.splice(0);for(const[f,d]of p)await offer(f,d)}}}
+  }
+  /* ---- mulai ---- */
+  setTimeout(async()=>{if(PEMODE){try{peOpen()}catch(e){console.error(e)}}else if(window.__TABRESTORE)await restore();try{PT.ready(ID)}catch(e){}},60);
+})()}
 </script>
 </body></html>
