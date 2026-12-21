@@ -2,7 +2,7 @@
    Penyimpanan lokal: IndexedDB (projects, pages, blobs, handles). */
 'use strict';
 (() => {
-const APP_VERSION = '2.4';          // naikkan setiap ada perubahan
+const APP_VERSION = '2.5';          // naikkan setiap ada perubahan
 const APP_DATE = '1 Des 2026';
 const PASS_HASH = 'f98204ba6963009734f0398a80f8e44f9d3ef74ebb9c49e5d4f000bd1c102d29';
 const BR = window.AnzoApp || null;                         // jembatan APK Android
@@ -170,6 +170,8 @@ const quality = () => LS.get('anzo-q', 0.82);
 
 /* ---------------- fabric ---------------- */
 fabric.filterBackend = new fabric.Canvas2dFilterBackend();
+// layar HP sangat tajam (DPR 3) membuat kanvas menggambar 9x piksel; batasi supaya ringan
+fabric.devicePixelRatio = Math.min(window.devicePixelRatio || 1, /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 1.5 : 2);
 Object.assign(fabric.Object.prototype, { transparentCorners: false, cornerColor: '#f39200', cornerStrokeColor: '#fff', borderColor: '#f39200', cornerStyle: 'circle', cornerSize: 16, touchCornerSize: 40, padding: 4, borderScaleFactor: 2 });
 const PROPS = ['blobId', 'nm', 'locked', 'arrow', 'ghost'];
 const FONTS = ['Archivo', 'Inter', 'Montserrat', 'Poppins', 'Oswald', 'Bebas Neue', 'Playfair Display', 'Roboto', 'Arial', 'Georgia'];
@@ -307,6 +309,7 @@ async function makeVectorVersion(objects, ptW, ptH, name) {
   return { id: uid(), name: name || 'Vektor', kind: 'vector', blobId: await putBlob(await whiteBlob(w, h)), w, h, edit: { objects, adj: { b: 0, c: 0, s: 0, h: 0 }, flipX: false, flipY: false } };
 }
 async function vectorPageBytes(pg, v) {
+  await needSvgPdf();
   const sc = new fabric.StaticCanvas(document.createElement('canvas'), { width: v.w, height: v.h, enableRetinaScaling: false });
   (await enliven(v.edit && v.edit.objects)).forEach(o => { if (o.visible !== false) sc.add(o); });
   const svgStr = sc.toSVG({ width: v.w, height: v.h, viewBox: { x: 0, y: 0, width: v.w, height: v.h } }); sc.dispose();
@@ -318,7 +321,13 @@ async function vectorPageBytes(pg, v) {
 }
 
 /* ---------------- baca PDF ---------------- */
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
+/* library berat dimuat saat diperlukan saja (buka / simpan PDF), supaya aplikasi cepat terbuka */
+const LIBS = { pdfjs: 'lib/pdf.min.js', pdflib: 'lib/pdf-lib.min.js', jspdf: 'lib/jspdf.umd.min.js', svg2pdf: 'lib/svg2pdf.umd.min.js' };
+const libP = {};
+function lib(k) { return libP[k] || (libP[k] = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = LIBS[k] + '?v=' + APP_VERSION; sc.onload = res; sc.onerror = () => { delete libP[k]; rej(new Error('Gagal memuat ' + k + ' (cek internet)')); }; document.head.append(sc); })); }
+async function needPdfJs() { await lib('pdfjs'); pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js'; }
+async function needPdfLib() { await lib('pdflib'); }
+async function needSvgPdf() { await lib('jspdf'); await lib('svg2pdf'); }
 async function renderPdfPage(page, { transparent = false } = {}) {
   const vp1 = page.getViewport({ scale: 1 }); let scale = 2;
   try { // kalau halaman = 1 gambar penuh, render pada resolusi asli gambarnya
@@ -336,6 +345,7 @@ async function renderPdfPage(page, { transparent = false } = {}) {
 }
 /** file PDF → gambar 1 halaman (pilih halaman kalau lebih dari satu). PNG tanpa kompresi. */
 async function pdfFileToImage(file, transparent) {
+  await needPdfJs();
   busy('Membaca PDF…');
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; busy();
   let n = 1;
@@ -357,6 +367,7 @@ async function readMeta(pdf) {
 }
 /** src: {handle} | {apkUri} | {gd:{id,name,parent}} */
 async function importPdf(bytes, fileName, src = {}) {
+  busy('Menyiapkan pembaca PDF…'); await needPdfJs(); await needPdfLib();
   busy('Membaca PDF…');
   let pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), isOffscreenCanvasSupported: false }).promise;
   const meta = await readMeta(pdf);
@@ -402,6 +413,7 @@ async function importPdf(bytes, fileName, src = {}) {
 
 /* ---------------- susun PDF ---------------- */
 async function buildPdf(proj, pages, q) {
+  busy('Menyiapkan penyusun PDF…'); await needPdfLib();
   const { PDFDocument } = PDFLib;
   let src = null;
   if (proj.pdfBlobId) { try { const b = await getBlob(proj.pdfBlobId); if (b) src = await PDFDocument.load(await b.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false }); } catch (e) { src = null; } }
@@ -926,6 +938,7 @@ async function addPageFlow() {
 }
 let PDF_ADD = false;
 async function addPagesFromPdf(blob) {
+  await needPdfJs();
   const p = STATE.proj; busy('Membaca PDF…');
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isOffscreenCanvasSupported: false }).promise;
   for (let i = 1; i <= pdf.numPages; i++) { busy(`Menambah halaman ${i} dari ${pdf.numPages}…`); const page = await pdf.getPage(i); const r = await renderPdfPage(page); const pg = await newPage(p, r.blob, nextPageName(p), { ptW: r.ptW, ptH: r.ptH }); p.pages.push(pg.id); }
@@ -1018,14 +1031,16 @@ async function loadVersion() {
   ED.c = c; ED.loading = true;
   PX.reset(); ED.baseId = v.blobId;
   const e = v.edit || {}; ED.adj = { b: 0, c: 0, s: 0, h: 0, ...(e.adj || {}) }; ED.flipX = !!e.flipX; ED.flipY = !!e.flipY;
-  ED.isVec = v.kind === 'vector'; c.perPixelTargetFind = ED.isVec; c.targetFindTolerance = ED.isVec ? 4 : 10;
+  ED.isVec = v.kind === 'vector'; c.perPixelTargetFind = false; c.targetFindTolerance = ED.isVec ? 4 : 10;
   ED.width = ED.isVec ? 1 : Math.max(2, Math.round(v.w / 200));
   if (ED.baseUrl) URL.revokeObjectURL(ED.baseUrl);
   ED.baseUrl = URL.createObjectURL(await getBlob(v.blobId));
   const img = await loadFImg(ED.baseUrl); ED.base = img; applyBase(img, { adj: ED.adj, flipX: ED.flipX, flipY: ED.flipY }); c.setBackgroundImage(img);
   await new Promise(r => requestAnimationFrame(r)); fitView();
-  (await enliven(e.objects)).forEach(o => { c.add(o); lockApply(o); });
-  c.renderAll(); ED.loading = false;
+  c.renderOnAddRemove = false;
+  const pageArea = v.w * v.h;
+  (await enliven(e.objects)).forEach(o => { c.add(o); lockApply(o); if (ED.isVec && o.width * o.height * Math.abs((o.scaleX || 1) * (o.scaleY || 1)) > pageArea * 0.12) o.perPixelTargetFind = true; });
+  c.renderOnAddRemove = true; c.renderAll(); ED.loading = false;
   ED.undo = [JSON.stringify(stateOf())]; ED.redo = []; updUndo();
   bindCanvas(c); setTool('select');
 }
@@ -2187,6 +2202,7 @@ async function checkFresh() {
   if (location.hash.startsWith('#gdauth')) { const q = location.hash.slice(8); history.replaceState(null, '', location.pathname + location.search); window.__anzoAuth(q); }
   await route();
   setTimeout(checkFresh, 1500);
+  setTimeout(() => { needPdfJs().catch(() => {}); needPdfLib().catch(() => {}); }, 4000);
   if (BR) { setTimeout(apkIncoming, 300); setTimeout(window.__gdAuth, 800); }
 })();
 })();

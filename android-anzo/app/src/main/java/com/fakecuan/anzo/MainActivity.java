@@ -112,7 +112,8 @@ public class MainActivity extends Activity {
     }
 
     void loadApp() {
-        web.getSettings().setCacheMode(online() ? WebSettings.LOAD_NO_CACHE : WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        // pakai cache (file versi ?v= & cek versi di aplikasi menjamin kode terbaru); tidak unduh ulang ±3 MB tiap buka
+        web.getSettings().setCacheMode(online() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
         web.loadUrl(BASE + "?apk=1");
     }
 
