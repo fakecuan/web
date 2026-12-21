@@ -118,7 +118,6 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 <header>
   <div class="hrow"><h1>Divcut<b>.</b></h1><div class="pbtns"><a class="ghost dlapk" id="dlApk" href="Divcut.apk" download="Divcut.apk" hidden>Unduh APK</a><a class="ghost dlapk" id="pcLink" href="pc.html" hidden>Versi PC</a><a class="ghost dlapk" id="manLink" href="editor.html" hidden>Editor manual</a><button class="ghost" id="bProj">Proyek</button><button class="go" id="bPSave">Simpan proyek</button></div></div>
   <p class="note" id="projNote" hidden></p>
-  <p class="note" id="appVer" hidden></p>
   <p>Pilih banyak video, aplikasi mencari bagian terbaiknya, memotong mengikuti ketukan musik, lalu menyusunnya jadi Story 9:16 dengan transisi.</p>
 </header>
 <main>
@@ -360,7 +359,6 @@ async function analyze(v,i,n){
   an.src=v.url;an.muted=true;
   if(!(await ev(an,'loadedmetadata',15000))){v.bad=true;return;}
   v.dur=an.duration;v.w=an.videoWidth;v.h=an.videoHeight;
-  if(!v.w){v.bad=true;v.noPic=true;return;}
   if(!isFinite(v.dur)||!v.dur){v.bad=true;return;}
   an.currentTime=0;await ev(an,'seeked',4000);
   v.samples=[];v._p=null;
@@ -947,7 +945,6 @@ $('#bSave').onclick=async()=>{
 window.__sorotBack=()=>{const d=$('#dlg');if(d&&d.open){d.close();return true;}const pd=$('#pdlg');if(pd&&pd.open){pd.close();return true;}if($('#ov').classList.contains('on')){cancelAn=true;return true;}return false;};
 /* ---------- projects (only links to videos, never the videos) ---------- */
 const NV=window.SorotNative||null;
-try{const ver=NV&&NV.appVersion&&NV.appVersion();if(ver){const e=document.getElementById('appVer');e.textContent='Divcut versi '+ver;e.hidden=false;}}catch(e){}
 if(!NV&&/github\.io$/.test(location.hostname)){$('#dlApk').hidden=false;$('#pcLink').hidden=false;}
 if(NV)$('#manLink').hidden=false;
 // APK: the normal file picker gives the page real files (plays like before); the app also
@@ -978,101 +975,11 @@ const proxyWait=new Map();
 window.__sorotProxy=(id,state,val)=>{const w=proxyWait.get(id);if(!w)return;
   if(state==='prog'){w.prog&&w.prog(parseFloat(val)||0);return;}
   proxyWait.delete(id);w.done(state,val);};
-function makeProxy(v,onProg,force){
+function makeProxy(v,onProg){
   return new Promise(res=>{const id='v'+v.id+'_'+Date.now();
     proxyWait.set(id,{prog:onProg,done:(state,val)=>res({state,val})});
-    try{if(force&&NV.convert)NV.convert(id,v.ref,v.size||0);else NV.proxy(id,v.ref,v.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
+    try{NV.proxy(id,v.ref,v.size||0);}catch(e){proxyWait.delete(id);res({state:'err',val:String(e)});}});
 }
-// Some phones' video files (e.g. H.265 from a DJI drone or controller) play only their sound here.
-// Such a video gets an H.264 copy made by the phone itself, whatever its size.
-const picV=document.createElement('video');picV.muted=true;picV.preload='metadata';
-async function picOK(v){
-  if(!v.url)return true;picV.src=v.url;
-  const ok=await Promise.race([ev(picV,'loadedmetadata',12000),ev(picV,'error',12000).then(()=>false)]);
-  const w=picV.videoWidth;picV.removeAttribute('src');picV.load();
-  return !!(ok&&w);
-}
-// Divcut's own video converter (ffmpeg compiled to WebAssembly), for videos this device can't show,
-// e.g. 4K 10-bit H.265 from a DJI drone on a DJI RC 2. Downloaded once (about 32 MB), kept in the browser cache.
-const DVFF_VER='0.12.10',DVFF_CDN=`https://cdn.jsdelivr.net/npm/@ffmpeg/core@${DVFF_VER}/dist/umd/`;
-// older WebViews (e.g. on a DJI RC 2) have no WebAssembly SIMD: they get the older single-thread build (about 24 MB)
-const DVFF_ST_VER='0.11.1',DVFF_ST_CDN=`https://cdn.jsdelivr.net/npm/@ffmpeg/core-st@${DVFF_ST_VER}/dist/`;
-const DVFF_SIMD=!/[?&]nosimd/.test(location.search)&&(()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));}catch(e){return false;}})();
-async function dvffBlobURL(name,type,onp,cdn){
-  const url=(cdn||DVFF_CDN)+name;let c=null;
-  try{c=await caches.open('divcut-ffmpeg-'+(cdn===DVFF_ST_CDN?'st-'+DVFF_ST_VER:DVFF_VER));const hit=await c.match(url);if(hit)return URL.createObjectURL(new Blob([await hit.arrayBuffer()],{type}));}catch(e){c=null;}
-  const r=await fetch(url);if(!r.ok)throw new Error(`unduh pengolah gagal (${r.status})`);
-  const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
-  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(onp&&total)onp(got/total);}
-  const b=new Blob(parts,{type});try{if(c)await c.put(url,new Response(b,{headers:{'content-type':type}}));}catch(e){}
-  return URL.createObjectURL(b);
-}
-const DVFF_WORKER=`self.onmessage=async e=>{const d=e.data;try{importScripts(d.coreURL);
-const ff=await self.createFFmpegCore({mainScriptUrlOrBlob:d.coreURL+'#'+btoa(JSON.stringify({wasmURL:d.wasmURL}))});
-ff.setLogger(x=>{if(x&&x.message)self.postMessage({t:'log',m:x.message});});
-ff.setProgress(x=>self.postMessage({t:'p',p:x.progress}));
-ff.FS.mkdir('/in');ff.FS.mount(ff.FS.filesystems.WORKERFS,{blobs:[{name:'in.mp4',data:d.blob}]},'/in');
-ff.exec(...d.args);const ret=ff.ret;if(ret!==0)throw new Error('kode '+ret);
-const out=ff.FS.readFile('/out.mp4');self.postMessage({t:'done',data:out},[out.buffer]);}
-catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)});}};`;
-// the older build: input goes into memory (no WORKERFS), entry point is 'main'
-const DVFF_WORKER_ST=`self.onmessage=async function(e){var d=e.data;try{importScripts(d.coreURL);
-var ended=false;var log=function(m){if(m==='FFMPEG_END'){ended=true;return;}self.postMessage({t:'log',m:m});};
-var Core=await self.createFFmpegCore({mainScriptUrlOrBlob:d.coreURL,locateFile:function(p){return /\.wasm$/.test(p)?d.wasmURL:p;},print:log,printErr:log});
-var buf=new FileReaderSync().readAsArrayBuffer(d.blob);Core.FS.writeFile('in.mp4',new Uint8Array(buf));buf=null;
-var args=['./ffmpeg','-nostdin','-y'].concat(d.args.map(function(a){return a==='/in/in.mp4'?'in.mp4':(a==='/out.mp4'?'out.mp4':a);}));
-var ptr=Core._malloc(args.length*4);args.forEach(function(s,i){var n=Core.lengthBytesUTF8(s)+1,b=Core._malloc(n);Core.stringToUTF8(s,b,n);Core.setValue(ptr+4*i,b,'i32');});
-var main=Core.cwrap('main','number',['number','number']);var ret;try{ret=main(args.length,ptr);}catch(x){if(!(x&&(x.name==='ExitStatus'||/exit/i.test(String(x)))))throw x;}
-var out;try{out=Core.FS.readFile('out.mp4');}catch(x){throw new Error('hasil tidak dibuat (kode '+ret+')');}
-self.postMessage({t:'done',data:out},[out.buffer]);}
-catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)});}};`;
-let dvffBusy=Promise.resolve();
-// onp(stage,frac): stage 'dl' while downloading the converter, 'conv' while converting. isCancelled(): stop early.
-function dvConvert(blob,key,onp,isCancelled){
-  const job=dvffBusy.then(()=>dvConvertNow(blob,key,onp,isCancelled));dvffBusy=job.catch(()=>{});return job;
-}
-async function dvConvertNow(blob,key,onp,isCancelled){
-  const ck=location.origin+'/divcut-conv/'+encodeURIComponent(key);let cc=null;
-  try{cc=await caches.open('divcut-conv');const hit=await cc.match(ck);if(hit){const b=await hit.blob();if(b.size)return b;}}catch(e){cc=null;}
-  onp&&onp('dl',0);
-  const cdn=DVFF_SIMD?DVFF_CDN:DVFF_ST_CDN;
-  const coreURL=await dvffBlobURL('ffmpeg-core.js','text/javascript',f=>onp&&onp('dl',f*.02),cdn);
-  const wasmURL=await dvffBlobURL('ffmpeg-core.wasm','application/wasm',f=>onp&&onp('dl',.02+f*.98),cdn);
-  const w=new Worker(URL.createObjectURL(new Blob([DVFF_SIMD?DVFF_WORKER:DVFF_WORKER_ST],{type:'text/javascript'})));
-  const vf="scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',format=yuv420p";
-  const args=['-i','/in/in.mp4','-map','0:v:0','-map','0:a:0?','-vf',vf,'-r','30','-c:v','libx264','-preset','ultrafast','-crf','23','-c:a','aac','-b:a','128k','-movflags','+faststart','/out.mp4'];
-  const out=await new Promise((res,rej)=>{let last='',dur=0;
-    const tick=setInterval(()=>{if(isCancelled&&isCancelled()){clearInterval(tick);w.terminate();rej(new Error('dibatalkan'));}},500);
-    const end=()=>{clearInterval(tick);w.terminate();};
-    w.onmessage=e=>{const d=e.data;
-      if(d.t==='log'){last=d.m;let m=/Duration: (\d+):(\d+):([\d.]+)/.exec(d.m);if(m&&!dur)dur=+m[1]*3600+ +m[2]*60+ +m[3];
-        m=/time=(\d+):(\d+):([\d.]+)/.exec(d.m);if(m&&dur&&onp)onp('conv',Math.min(.99,(+m[1]*3600+ +m[2]*60+ +m[3])/dur));}
-      else if(d.t==='p'){if(!dur&&onp&&d.p>0&&d.p<=1)onp('conv',d.p);}
-      else if(d.t==='done'){end();res(new Blob([d.data],{type:'video/mp4'}));}
-      else if(d.t==='err'){end();rej(new Error(d.m+(last?' · '+last.slice(0,160):'')));}};
-    w.onerror=e=>{end();rej(new Error(e.message||'pengolah berhenti'));};
-    w.postMessage({coreURL,wasmURL,blob,args});});
-  if(!out.size)throw new Error('hasilnya kosong');
-  try{if(cc)await cc.put(ck,new Response(out,{headers:{'content-type':'video/mp4'}}));}catch(e){}
-  onp&&onp('conv',1);return out;
-}
-
-// videos still without a picture get Divcut's own converter (downloaded once, about 32 MB)
-async function wasmFix(list){
-  let made=0;const todo=[];
-  for(const v of list){if(v.missing||!v.file)continue;if(v.wasm)continue;if(!(await picOK(v)))todo.push(v);}
-  for(let i=0;i<todo.length&&!cancelAn;i++){const v=todo[i];
-    const setBar=f=>$('#ovBar').style.width=((i+clamp(f,0,1))/todo.length*100).toFixed(1)+'%';setBar(0);
-    const set=(st,f)=>{if(st==='dl'){$('#ovS').textContent=`Mengunduh pengolah video Divcut (sekitar 32 MB, sekali saja): ${Math.round(f*100)}%`;}
-      else{setBar(f);$('#ovS').textContent=`Mengubah video ${i+1} dari ${todo.length} ke H.264: ${Math.round(f*100)}%. Video 4K bisa butuh waktu lama, biarkan Divcut tetap terbuka.`;}};
-    try{const b=await dvConvert(v.file,v.name+'|'+(v.size||v.file.size||0),set,()=>cancelAn);
-      if(v.url&&v.url.startsWith('blob:'))URL.revokeObjectURL(v.url);
-      v.file=b;v.url=URL.createObjectURL(b);v.wasm=true;v.noPic=false;v.bad=false;v.ok=false;made++;thumb(v.url,.5,v.canvas);}
-    catch(e){if(cancelAn)break;v.noPic=true;v.bad=true;v.why=String(e&&e.message||e);}}
-  return made;
-}
-function noPicNote(){const l=S.videos.filter(v=>v.noPic);
-  return l.length?` ${l.length} video (kemungkinan H.265) tidak bisa diubah supaya gambarnya tampil${l[0].why?`: ${l[0].why}`:''}.`:'';}
 async function useProxy(v,uri){
   const b=await loadRef(uri,0,null);if(!b||!b.size)return false;
   const blob=b.type==='video/mp4'?b:new Blob([b],{type:'video/mp4'});
@@ -1086,11 +993,9 @@ async function ensureProxies(list){
   for(let i=0;i<todo.length&&!cancelAn;i++){const v=todo[i];v.proxyTried=true;
     $('#ovS').textContent=`Memeriksa video ${i+1} dari ${todo.length}: ${v.name}`;
     const setBar=f=>$('#ovBar').style.width=((i+clamp(f,0,1))/todo.length*100).toFixed(1)+'%';setBar(0);
-    const force=!!NV.convert&&!(await picOK(v));
-    const r=await makeProxy(v,f=>{setBar(f);$('#ovS').textContent=force?`Mengubah format video ${i+1} dari ${todo.length} supaya gambarnya tampil: ${Math.round(f*100)}%`:`Memperkecil video ${i+1} dari ${todo.length} (4K ke 1080p): ${Math.round(f*100)}%`;},force);
+    const r=await makeProxy(v,f=>{setBar(f);$('#ovS').textContent=`Memperkecil video ${i+1} dari ${todo.length} (4K ke 1080p): ${Math.round(f*100)}%`;});
     if(cancelAn)break;
-    if(r.state==='done'&&await useProxy(v,r.val)){made++;v.noPic=false;v.bad=false;v.ok=false;thumb(v.url,.5,v.canvas);}
-    else if(force)v.noPic=true;
+    if(r.state==='done'&&await useProxy(v,r.val)){made++;thumb(v.url,.5,v.canvas);}
   }
   return made;
 }
@@ -1210,11 +1115,7 @@ function applyWork(v){
   return r;
 }
 async function nativeFind(list){
-  if(NV.convert){$('#ov').classList.add('on');$('#ovT').textContent='Menyiapkan video';
-    for(let i=0;i<list.length;i++){const v=list[i];if(v.pref||v.proxyTried){v.force=false;continue;}
-      $('#ovS').textContent=`Memeriksa video ${i+1} dari ${list.length}: ${v.name}`;
-      v.force=!(await picOK(v));if(v.force){v.ok=false;v.bad=false;}}}
-  const jobs=list.map(v=>({ref:v.ref,size:v.size||0,name:v.name,proxy:!!(NV.proxy&&!v.pref&&!v.proxyTried),force:!!v.force,an:!v.ok&&!v.bad}));
+  const jobs=list.map(v=>({ref:v.ref,size:v.size||0,name:v.name,proxy:!!(NV.proxy&&!v.pref&&!v.proxyTried),an:!v.ok&&!v.bad}));
   const st0=NV.workStart(JSON.stringify(jobs));
   if(st0!=='ok'&&st0!=='busy')return false;
   cancelAn=false;$('#ov').classList.add('on');$('#ovT').textContent='Mencari momen terbaik';
@@ -1225,13 +1126,13 @@ async function nativeFind(list){
     let st={};try{st=JSON.parse(NV.workStatus()||'{}');}catch(e){}
     if(cancelAn){NV.workCancel();break;}
     if(st.state==='run'&&st.n){const f=(st.i+clamp(st.f||0,0,1))/st.n;$('#ovBar').style.width=(f*100).toFixed(1)+'%';
-      $('#ovS').textContent=`${st.phase==='proxy'?'Menyiapkan salinan video':'Menganalisis'} ${st.i+1} dari ${st.n}: ${st.name||''} · ${Math.round(f*100)}%. Boleh buka aplikasi lain, nanti ada notifikasi.`;}
+      $('#ovS').textContent=`${st.phase==='proxy'?'Memperkecil video 4K':'Menganalisis'} ${st.i+1} dari ${st.n}: ${st.name||''} · ${Math.round(f*100)}%. Boleh buka aplikasi lain, nanti ada notifikasi.`;}
     if(st.state&&st.state!=='run')break;
   }
   window.__sorotWork=null;
   let proxied=0;
   for(const v of list){const r=applyWork(v);if(!r)continue;
-    if(r.proxy&&!v.pref){v.proxyTried=true;if(await useProxy(v,r.proxy)){proxied++;v.noPic=false;thumb(v.url,.5,v.canvas);}}else{v.proxyTried=true;if(v.force)v.noPic=true;}
+    if(r.proxy&&!v.pref){v.proxyTried=true;if(await useProxy(v,r.proxy)){proxied++;thumb(v.url,.5,v.canvas);}}else v.proxyTried=true;
     if(r.bad){v.bad=true;continue;}
     if(r.samples){v.dur=r.dur||v.dur;v.w=r.w||v.w;v.h=r.h||v.h;
       v.samples=r.samples.map(a=>({t:a[0],mo:a[1],sc:a[2],sh:a[3],br:a[4],sat:a[5]}));
@@ -1245,13 +1146,11 @@ async function nativeFind(list){
 $('#bFind').onclick=async()=>{
   audioInit();stopEngine();
   const nlist=S.videos.filter(v=>!v.missing&&!v.bad&&(!v.ok||(NV&&NV.proxy&&v.ref&&!v.pref&&!v.proxyTried)));
-  let allPic=true;
-  if(NV&&NV.workStart&&nlist.length&&nlist.every(v=>v.ref))for(const v of nlist){if(!v.pref&&!(await picOK(v))){allPic=false;break;}}
-  if(allPic&&NV&&NV.workStart&&nlist.length&&nlist.every(v=>v.ref)){
+  if(NV&&NV.workStart&&nlist.length&&nlist.every(v=>v.ref)){
     if(await nativeFind(nlist)){
       if(cancelAn){say('Dibatalkan.');return;}
       const bad=S.videos.filter(v=>v.bad).length;reselect(false);
-      say((S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.')+noPicNote(),!S.segs.length);
+      say(S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.',!S.segs.length);
       return;}
   }
   if(NV&&NV.proxy&&S.videos.some(v=>v.ref&&!v.pref&&!v.proxyTried&&!v.missing)){
@@ -1261,11 +1160,6 @@ $('#bFind').onclick=async()=>{
     if(cancelAn){say('Dibatalkan.');return;}
     if(made){segThumbs.clear();renderVids();renderTL();}
   }
-  {const cand=S.videos.filter(v=>!v.ok&&!v.missing&&(v.noPic||!v.bad));
-    if(cand.length){cancelAn=false;$('#ov').classList.add('on');$('#ovT').textContent='Menyiapkan video';
-      const made=await wasmFix(cand);$('#ov').classList.remove('on');
-      if(cancelAn){say('Dibatalkan.');return;}
-      if(made){segThumbs.clear();renderVids();renderTL();}}}
   const todo=S.videos.filter(v=>!v.ok&&!v.bad&&!v.missing);
   if(todo.length){
     cancelAn=false;$('#ov').classList.add('on');$('#ovT').textContent='Mencari momen terbaik';
@@ -1277,7 +1171,7 @@ $('#bFind').onclick=async()=>{
   }
   const bad=S.videos.filter(v=>v.bad).length;
   reselect(false);
-  say((S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.')+noPicNote(),!S.segs.length);
+  say(S.segs.length?`${S.segs.length} klip tersusun${bad?`, ${bad} video tidak bisa dibaca`:''}. Tekan Putar untuk melihat.`:'Tidak ada video yang bisa dibaca. Coba format MP4.',!S.segs.length);
 };
 function reselect(quiet){
   stopEngine();
