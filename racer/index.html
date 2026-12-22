@@ -113,7 +113,7 @@ html,body{background:#2f86e8;font-family:"Exo 2",system-ui,-apple-system,"Segoe 
 #top{background:linear-gradient(180deg,#0e2f73,#0b2559);border-bottom:2px solid #3f8ff0;box-shadow:0 4px 14px #0004;position:relative;z-index:6}
 #brandLogo{filter:invert(1) drop-shadow(0 2px 0 #0b1d45) drop-shadow(0 0 2px #0b1d45)}
 #brand .brandTitle span{font-style:italic;font-weight:900;font-size:16px;letter-spacing:.5px;background:linear-gradient(90deg,#173f8f,#1d4ea6);padding:6px 16px 6px 12px;border-radius:4px 14px 14px 4px;transform:skewX(-10deg);border:1px solid #4f9cff66}
-#skyBtn{display:none!important}.skyRow{margin:8px 0 6px}.skyRow>b{display:block;font-size:11px;letter-spacing:.08em;color:#9cc8ff;margin-bottom:5px;text-align:center}.skyRow>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.skyOpt{min-width:0;padding:6px 1px 7px!important;margin:0!important;border-radius:10px!important;border:1px solid #5aa8ff55!important;background:#0f2f66!important;color:#dcebff!important;font-size:10.5px!important;font-weight:800;line-height:1.15;box-shadow:none!important}.skyOpt i{display:block;font-style:normal;font-size:19px;margin-bottom:2px}.skyOpt.sel{background:linear-gradient(180deg,#ffe066,#ffb020)!important;color:#2c1a00!important;border-color:#fff3b0!important}
+#skyBtn{display:none!important}.skyRow{margin:8px 0 6px}.skyRow,.kcompact{container-type:inline-size}#app.main-menu #dialog .kcompact .choice{font-size:clamp(10.4px,4.7cqw,15px)!important;overflow-wrap:normal}#dialog .skyOpt{font-size:clamp(8.4px,3.1cqw,10.5px)!important;letter-spacing:-.01em}#dialog .skyOpt i{font-size:clamp(15px,5.6cqw,19px)}#dialog .skyRow{margin:5px 0 4px}.skyRow>div+b{margin-top:8px}#wxWind{position:absolute;left:50%;top:31%;transform:translateX(-50%) scale(.9);z-index:5;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:12px;background:#0b2350cc;border:1px solid #9cd4ff88;color:#fff;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap}#wxWind.on{opacity:1;transform:translateX(-50%) scale(1)}#wxWind b{font-size:13px;font-weight:900;text-align:center;line-height:1.15}#wxWind small{display:block;font-size:10.5px;color:#ffe066}#wxWind i{font-style:normal;color:#8fd0ff;font-size:17px;letter-spacing:-2px;animation:wxA .45s infinite alternate}@keyframes wxA{to{opacity:.35}}.skyRow>b{display:block;font-size:11px;letter-spacing:.08em;color:#9cc8ff;margin-bottom:5px;text-align:center}.skyRow>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.skyOpt{min-width:0;padding:6px 1px 7px!important;margin:0!important;border-radius:10px!important;border:1px solid #5aa8ff55!important;background:#0f2f66!important;color:#dcebff!important;font-size:10.5px!important;font-weight:800;line-height:1.15;box-shadow:none!important}.skyOpt i{display:block;font-style:normal;font-size:19px;margin-bottom:2px}.skyOpt.sel{background:linear-gradient(180deg,#ffe066,#ffb020)!important;color:#2c1a00!important;border-color:#fff3b0!important}
 #skyBtn{background:linear-gradient(180deg,#1f4fa8,#123678)!important;border:1px solid #5aa8ff88!important;border-radius:11px!important}
 #gfxBtn{background:linear-gradient(180deg,#1f4fa8,#123678)!important;border:1px solid #5aa8ff88!important;border-radius:11px!important;font-style:italic!important}
 #notifChip{background:linear-gradient(180deg,#1f4fa8,#123678);color:#fff;border-radius:12px;border:1px solid #5aa8ff88;width:38px;height:38px}
@@ -1109,7 +1109,7 @@ const laneBias=Math.sin(elapsed*.65+r.id*1.7)*3.5-(bankF(r.s)>.05?4:0);
 r.d+=((TRACK.route?p2BotLane(r,desired+laneBias):Math.max(-TRACK.width/2+6,Math.min(TRACK.width/2-7,desired+laneBias)))-r.d)*Math.min(1,1.7*dt)}
 {const h0=r._h??elevM(r.s,r._pd??r.d);r.s+=r.v*dt*(trackPos(r.s,r.d).arc?TRACK.rIn/(TRACK.radius+r.d):1);const h1=elevM(r.s,r.d);if(r.fall<=0)slopeApply(r,h0,h1);r._h=h1;r._pd=r.d}r.phase+=r.v*dt*.055;if(r.s>=endS&&(!sp.elim||aliveN<=3)){r.finished=true;r.finishTime=elapsed;finishOrder.push(r)}
 }
-if(TRACK.route&&state==='race'){marathonStep(dt);pack2Step(dt)}if(state==='race'){if(spec().tt)ttStep(dt);if(spec().battle)battleStep(dt)}
+if(state==='race')wxPush(dt);if(TRACK.route&&state==='race'){marathonStep(dt);pack2Step(dt)}if(state==='race'){if(spec().tt)ttStep(dt);if(spec().battle)battleStep(dt)}
 if(ITEMS_ON&&state==='race')itemsStep(dt);
 let collisionSound=false,playerHit=false;
 if(state==='race')for(let i=0;i<racers.length;i++)for(let j=i+1;j<racers.length;j++){
@@ -1521,7 +1521,7 @@ function glBuildWorld(){
  const spots=[];const ex=(x,z)=>(z<-238&&z>-345&&x>-350&&x<190)||(z>238&&z<330&&x>-210&&x<210)||(x>L/2+TRACK.radius+100&&x<L/2+TRACK.radius+200&&Math.abs(z)<110);
  for(let s=0;s<P;s+=34)for(let k=0;k<3;k++){const d=95+grnd()*440;tpos(s+grnd()*20,d,_t);if(!ex(_t.x,_t.y))spots.push([_t.x,_t.y,.8+grnd()*.7])}
  for(let i=0;i<70;i++){const a=grnd()*Math.PI*2,r=1050+grnd()*700;spots.push([Math.cos(a)*r*1.3,Math.sin(a)*r,1.4+grnd()*1.4])}
- const trunk=new T.InstancedMesh(new T.CylinderGeometry(1.4,2,12,5),lm('#7a5232'),spots.length);
+ const trunk=new T.InstancedMesh(new T.CylinderGeometry(1.4,2,12,5,4),gfxSway(new T.MeshLambertMaterial({color:'#7a5232'}),1,'trunk'),spots.length);
  const fol=new T.InstancedMesh(gfxFoliage(),gfxFoliageMat(),spots.length);
  const greens=['#4caf50','#66b83c','#3f9e48','#7cc046','#2f8a45','#8fb83a'].map(c=>new T.Color(c));
  spots.forEach(([x,z,k],i)=>{trunk.setMatrixAt(i,glMat4(x,6*k,z,0,0,0,k,k,k));fol.setMatrixAt(i,glMat4(x,(12+8)*k,z,0,grnd()*3,0,k*1.05,k*1.2,k*1.05));fol.setColorAt(i,greens[(grnd()*greens.length)|0])});
@@ -1819,11 +1819,11 @@ function crPart(ks,col){const L=ks.map(([k,m])=>({k,m})),g=crMerge(L),a=g.attrib
    pasca-proses (bloom, warna sinematik, blur kecepatan) untuk HIGH, dan gerakan skater baru berbasis inverse kinematics. */
 function gfxTime(){return GL.uT||(GL.uT={value:0})}
 /* ---- goyangan angin di GPU ---- */
-function gfxSway(mat,amt,flag){const uT=gfxTime(),uA={value:amt};mat.onBeforeCompile=s=>{s.uniforms.uT=uT;s.uniforms.uA=uA;
- s.vertexShader='uniform float uT;uniform float uA;\n'+s.vertexShader.replace('#include <begin_vertex>',flag?
- '#include <begin_vertex>\nfloat fw=clamp(position.x/14.,0.,1.);float fp=modelMatrix[3].x*.07+modelMatrix[3].z*.05;transformed.z+=(sin(position.x*.62-uT*6.5+fp)*1.5+sin(position.x*.3-uT*3.1+fp))*fw*uA;transformed.y+=sin(position.x*.5-uT*5.+fp)*.35*fw-fw*fw*.7;':
- '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat wp=instanceMatrix[3].x*.021+instanceMatrix[3].z*.017;float wh=max(0.,position.y+9.)*.055;transformed.x+=(sin(uT*1.35+wp)+.45*sin(uT*2.9+wp*2.3+position.y*.3))*wh*uA;transformed.z+=cos(uT*1.1+wp*1.4)*wh*.6*uA;\n#endif')};
- mat.customProgramCacheKey=()=>'sway'+(flag?1:0);return mat}
+function gfxSway(mat,amt,flag){const uT=gfxTime(),uA={value:amt},uW=GL.uWind||(GL.uWind={value:new THREE.Vector2()}),trunk=flag==='trunk';mat.onBeforeCompile=s=>{s.uniforms.uT=uT;s.uniforms.uA=uA;s.uniforms.uW=uW;
+ s.vertexShader='uniform float uT;uniform float uA;uniform vec2 uW;\n'+s.vertexShader.replace('#include <begin_vertex>',flag===true?
+ '#include <begin_vertex>\nfloat fw=clamp(position.x/14.,0.,1.);float fp=modelMatrix[3].x*.07+modelMatrix[3].z*.05;transformed.z+=(sin(position.x*.62-uT*6.5+fp)*1.5+sin(position.x*.3-uT*3.1+fp))*fw*uA;transformed.y+=sin(position.x*.5-uT*5.+fp)*.35*fw-fw*fw*.7*(1.-min(1.,length(uW)));transformed.z+=sin(position.x*.9-uT*15.+fp)*1.1*fw*length(uW);':
+ '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat wp=instanceMatrix[3].x*.021+instanceMatrix[3].z*.017;float wS=length(uW);float wH='+(trunk?'position.y+6.':'position.y*1.2+20.')+';vec3 wD=vec3(uW.x,0.,uW.y)*mat3(instanceMatrix);wD/=max(1e-4,dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz));float wL=pow(max(0.,wH)/30.,1.35)*15.*(.8+.2*sin(uT*3.4+wp*3.)+.07*sin(uT*11.+wp*7.));transformed+=wD*wL;transformed.y-=wS*wS*wL*.22;'+(trunk?'':'float wh=max(0.,position.y+9.)*.055;transformed.x+=(sin(uT*1.35+wp)+.45*sin(uT*2.9+wp*2.3+position.y*.3)+wS*.6*sin(uT*13.+wp*5.+position.y))*wh*uA;transformed.z+=cos(uT*1.1+wp*1.4)*wh*.6*uA;')+'\n#endif')};
+ mat.customProgramCacheKey=()=>'sway'+(trunk?2:flag?1:0);return mat}
 /* ---- pohon: beberapa gumpalan daun dengan gradasi terang-gelap ---- */
 function gfxFoliage(){const T=THREE,L=[[0,-1.6,0,8.4,7.2],[-5.2,-3.6,2.6,5.6,4.8],[4.9,-3.2,-3,5.8,5],[1.2,-3.8,5.2,5.2,4.6],[-1,5,.4,6,5.6]],pos=[],nor=[],col=[],lo=new T.Color('#6d8a78'),hi=new T.Color('#fffbe0'),c=new T.Color();
  L.forEach(([x,y,z,r,ry],k)=>{const g=new T.IcosahedronGeometry(1,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const nx=p.getX(i),ny=p.getY(i),nz=p.getZ(i),w=1+.13*Math.sin(nx*5.1+k*2)*Math.cos(nz*4.3+k)+.07*Math.sin(ny*7+k);
@@ -1838,22 +1838,23 @@ function gfxGrass(){return glCanvasTex(512,512,(x,w,h)=>{x.fillStyle='#6cb84a';x
 const GFX_SKY_H=['day','dusk','night'];
 function gfxNoise(){if(GL._nz)return GL._nz;const N=256,a=new Float32Array(N*N);let s=7;for(let i=0;i<N*N;i++){s=(s*16807)%2147483647;a[i]=s/2147483647}
  return GL._nz=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),x0=xi&255,x1=(xi+1)&255,y0=(yi&255)*N,y1=((yi+1)&255)*N,A=a[y0+x0],B=a[y0+x1],C=a[y1+x0],D=a[y1+x1];return A+(B-A)*u+(C-A)*v+(A-B-C+D)*u*v}}
-function gfxBakeSky(k){const p=SKY[k],W2=2048,H2=1024,c=document.createElement('canvas');c.width=W2;c.height=H2;const x=c.getContext('2d'),hz=H2/2,night=k==='night',dusk=k==='dusk',dawn=k==='dawn';
+function gfxBakeSky(k){const wK=wxNow(),wet=wK==='rain'||wK==='storm',p=wxSky(SKY[k],k),W2=2048,H2=1024,c=document.createElement('canvas');c.width=W2;c.height=H2;const x=c.getContext('2d'),hz=H2/2,night=k==='night',dusk=k==='dusk',dawn=k==='dawn';
  const g=x.createLinearGradient(0,0,0,hz);g.addColorStop(0,p.bg[0]);g.addColorStop(.7,p.bg[1]);g.addColorStop(.92,p.bg[2]);g.addColorStop(.985,p.fog);g.addColorStop(1,p.fog);x.fillStyle=g;x.fillRect(0,0,W2,hz+1);x.fillStyle=p.fog;x.fillRect(0,hz,W2,hz);
  // arah matahari / bulan
  const so=night?[-300,190,-420]:p.so,sl=Math.hypot(so[0],so[1],so[2]),sd=[so[0]/sl,so[1]/sl,so[2]/sl],su=((Math.atan2(sd[2],-sd[0])/(2*Math.PI))%1+1)%1,sx=su*W2,sy=(.5-Math.asin(sd[1])/Math.PI)*H2;
  const glow=(r,col,a)=>{for(const o of [-W2,0,W2]){const q=x.createRadialGradient(sx+o,sy,0,sx+o,sy,r);q.addColorStop(0,col.replace('A',a));q.addColorStop(.35,col.replace('A',(a*.38).toFixed(3)));q.addColorStop(1,col.replace('A','0'));x.fillStyle=q;x.fillRect(sx+o-r,Math.max(0,sy-r),r*2,Math.min(r*2,hz-Math.max(0,sy-r)))}};
- glow(night?260:dusk?620:420,night?'rgba(150,185,255,A)':dusk?'rgba(255,190,120,A)':dawn?'rgba(255,222,160,A)':'rgba(255,250,225,A)',night?.3:dusk?.75:dawn?.72:.5);
+ if(!wet)glow(night?260:dusk?620:420,night?'rgba(150,185,255,A)':dusk?'rgba(255,190,120,A)':dawn?'rgba(255,222,160,A)':'rgba(255,250,225,A)',night?.3:dusk?.75:dawn?.72:.5);
  // awan
  const cw=1024,ch=250,cc=document.createElement('canvas');cc.width=cw;cc.height=ch;const cx=cc.getContext('2d'),im=cx.createImageData(cw,ch),d=im.data,nz=gfxNoise();
- const hi=dusk?[255,214,178]:dawn?[255,240,224]:night?[58,76,120]:[255,255,255],lo=dusk?[150,84,112]:dawn?[196,170,196]:night?[16,26,54]:[150,186,222],cov=dusk?.49:night?.5:.5;
+ let hi=dusk?[255,214,178]:dawn?[255,240,224]:night?[58,76,120]:[255,255,255],lo=dusk?[150,84,112]:dawn?[196,170,196]:night?[16,26,54]:[150,186,222],cov=dusk?.49:night?.5:.5;
+ if(wK!=='clear'){const g=wK==='storm'?(night?[[34,42,60],[8,11,20]]:dusk?[[150,126,128],[58,50,64]]:[[142,152,164],[62,72,86]]):(night?[[52,64,92],[18,26,46]]:dusk?[[222,190,176],[132,102,116]]:[[226,232,238],[140,154,168]]),f=wK==='wind'?.35:1;hi=hi.map((v,i)=>v+(g[0][i]-v)*f);lo=lo.map((v,i)=>v+(g[1][i]-v)*f);cov=wK==='storm'?.27:wK==='rain'?.36:.45}
  const fb=(a,b)=>nz(a,b)*.5+nz(a*2.03+17,b*2.03+9)*.25+nz(a*4.1+31,b*4.1+47)*.125+nz(a*8.3+5,b*8.3+71)*.0625+nz(a*16.7+3,b*16.7+13)*.031;
  for(let j=0;j<ch;j++){const el=(1-(j+.5)/ch)*Math.PI*.5*.9766+.012,se=Math.sin(el),ce=Math.cos(el),fade=Math.min(1,Math.max(0,(el-.05)/.08)),D=1/(se+.16);
   for(let i=0;i<cw;i++){const th=(i+.5)/cw*2*Math.PI,dx=-Math.cos(th)*ce,dz=Math.sin(th)*ce,px=dx*D*2.1+40,py=dz*D*2.1+40,n=fb(px,py);let a=(n-cov)/.17;if(a<=0)continue;a=a>1?1:a;a=a*a*(3-2*a);
    const n2=fb(px+sd[0]*.16,py+sd[2]*.16),lit=Math.max(0,Math.min(1,.62+(n-n2)*5.5-(a*.18))),q=(j*cw+i)*4;d[q]=lo[0]+(hi[0]-lo[0])*lit;d[q+1]=lo[1]+(hi[1]-lo[1])*lit;d[q+2]=lo[2]+(hi[2]-lo[2])*lit;d[q+3]=a*fade*(night?150:235)}}
  cx.putImageData(im,0,0);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(cc,0,H2/2*.0234-6,W2,hz);
  // cakram matahari / bulan
- if(night){x.fillStyle='#f3f6ff';x.beginPath();x.arc(sx,sy,17,0,7);x.fill();x.fillStyle='rgba(170,185,220,.55)';for(const [a,b,r] of [[-5,-4,4],[5,3,5],[-2,7,3]]){x.beginPath();x.arc(sx+a,sy+b,r,0,7);x.fill()}}
+ if(wet){}else if(night){x.fillStyle='#f3f6ff';x.beginPath();x.arc(sx,sy,17,0,7);x.fill();x.fillStyle='rgba(170,185,220,.55)';for(const [a,b,r] of [[-5,-4,4],[5,3,5],[-2,7,3]]){x.beginPath();x.arc(sx+a,sy+b,r,0,7);x.fill()}}
  else{x.fillStyle=dusk?'#fff0cf':'#fffdf2';x.beginPath();x.arc(sx,sy,dusk?20:13,0,7);x.fill();glow(dusk?90:60,dusk?'rgba(255,226,170,A)':'rgba(255,255,240,A)',.9)}
  // bukit berlapis di cakrawala
  const mix=(a,b,t)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),t).getHexString(),base=night?'#0d1c38':dusk?'#5a3a5e':'#3f7f8a',near=night?'#0c1a2c':dusk?'#4a3a4a':'#4f8f5a';
@@ -1862,7 +1863,7 @@ function gfxBakeSky(k){const p=SKY[k],W2=2048,H2=1024,c=document.createElement('
  return c}
 const dawnK=k=>k==='dawn';
 function gfxSky(k){const T=THREE;if(!GL.dome){const t=new T.CanvasTexture(document.createElement('canvas'));t.wrapS=T.RepeatWrapping;GL.dome=new T.Mesh(new T.SphereGeometry(4200,48,32),new T.MeshBasicMaterial({map:t,side:T.BackSide,fog:false,depthWrite:false,depthTest:false}));GL.dome.renderOrder=-100;GL.dome.frustumCulled=false;GL.sc.add(GL.dome)}
- if(GL.domeK!==k){GL.domeK=k;const old=GL.dome.material.map,t=new T.CanvasTexture(gfxBakeSky(k));t.wrapS=T.RepeatWrapping;t.minFilter=T.LinearFilter;t.generateMipmaps=false;GL.dome.material.map=t;GL.dome.material.needsUpdate=true;old.dispose();
+ if(GL.domeK!==k+wxNow()){GL.domeK=k+wxNow();const old=GL.dome.material.map,t=new T.CanvasTexture(gfxBakeSky(k));t.wrapS=T.RepeatWrapping;t.minFilter=T.LinearFilter;t.generateMipmaps=false;GL.dome.material.map=t;GL.dome.material.needsUpdate=true;old.dispose();
   try{t.mapping=T.EquirectangularReflectionMapping;const pm=new T.PMREMGenerator(GL.rnd),e=pm.fromEquirectangular(t);t.mapping=T.UVMapping;t.needsUpdate=true;if(GL.envRT)GL.envRT.dispose();GL.envRT=e;GL.env=e.texture;GL.sc.environment=GL.env;pm.dispose()}catch(e){t.mapping=T.UVMapping}}
  if(GL.cloudM)GL.cloudM.visible=false;for(const m of GL.gloss||[])m.userData.hi.color.set(k==='night'?'#8a94b4':k==='dusk'?'#d8cfd6':'#ccd3e6');
  const R=GL.uRim||(GL.uRim={value:new T.Color()});R.value.set(k==='night'?'#7fa6ff':k==='dusk'?'#ffb27a':dawnK(k)?'#ffd9b0':'#dff1ff').multiplyScalar(k==='night'?.5:k==='dusk'?.55:.42);(GL.uFill||(GL.uFill={value:.2})).value=k==='night'?.3:k==='dusk'?.26:.2;
@@ -2004,7 +2005,7 @@ function glSyncRacers(dt,raceView){const keep=new Set();
   keep.add(r);
   const fl=(r.fall||0)>0;if(fl&&!m.wasFall){m.fallT=0;m.fallKind=(r._fallKind!=null)?r._fallKind:Math.floor(Math.random()*4);m.fallDir=Math.random()<.5?1:-1;m.fl=null;r._fallKind=null}if(fl&&!m.wasFall&&state!=='done'){try{let k=1;if(!me&&GL.cam){tpos(r.s,r.d,_t);const dx=_t.x-GL.cam.position.x,dz=_t.y-GL.cam.position.z;k=Math.max(0,1-Math.sqrt(dx*dx+dz*dz)/260)*.6}if(k>.05)sfx('fall',k)}catch(e){}}m.wasFall=fl;
   m.g.visible=r.alive||me;if(!m.g.visible)continue;
-  tpos(r.s,r.d,_t);m.g.scale.setScalar(.75);m.g.position.set(_t.x,contactY(r.s,r.d)+.35,_t.y);m.g.rotation.order='YXZ';m.g.rotation.y=-_t.h+(r.spinT>0?r.spinT*24:0)+(r.airT>0&&r.trick?(1-r.airT/r.air0)*6.283:0);if(r.spinT>0)m.g.position.y+=Math.sin(Math.min(1,r.spinT/1.5)*Math.PI)*10;if(r.airT>0)m.g.position.y+=Math.sin((1-r.airT/r.air0)*Math.PI)*14;{const arc=_t.arc?1:TRACK.route?-Math.sign(routeK(r.s))*Math.min(1,Math.abs(routeK(r.s))*MU*60)+(r._wob>0?Math.sin(GL.t*13+(r.id||0))*.9:0):bankF(r.s);const tgt=-arc*Math.min(.6,(r.v||0)/MAX_SPEED*.66);m.lean=(m.lean||0)+(tgt-(m.lean||0))*Math.min(1,dt*5);m.g.rotation.x=r.fall>0?0:m.lean}
+  tpos(r.s,r.d,_t);m.g.scale.setScalar(.75);m.g.position.set(_t.x,contactY(r.s,r.d)+.35,_t.y);m.g.rotation.order='YXZ';m.g.rotation.y=-_t.h+(r.spinT>0?r.spinT*24:0)+(r.airT>0&&r.trick?(1-r.airT/r.air0)*6.283:0);if(r.spinT>0)m.g.position.y+=Math.sin(Math.min(1,r.spinT/1.5)*Math.PI)*10;if(r.airT>0)m.g.position.y+=Math.sin((1-r.airT/r.air0)*Math.PI)*14;{const arc=_t.arc?1:TRACK.route?-Math.sign(routeK(r.s))*Math.min(1,Math.abs(routeK(r.s))*MU*60)+(r._wob>0?Math.sin(GL.t*13+(r.id||0))*.9:0):bankF(r.s);const tgt=-arc*Math.min(.6,(r.v||0)/MAX_SPEED*.66)-(WX.phase==='gust'?(r._wnd||0)*.2:0);m.lean=(m.lean||0)+(tgt-(m.lean||0))*Math.min(1,dt*5);m.g.rotation.x=r.fall>0?0:m.lean}
   if(!me&&player&&isFin()&&GL.cam){const dx=_t.x-GL.cam.position.x,dz=_t.y-GL.cam.position.z,ds=r.s-player.s;tpos(r.s,r.d,_t);if(ds>-3&&ds<12){m.g.visible=false;continue}}
   if(isFin()&&me){if(m.finP==null)m.finP=r.alive&&(racers.length<2||ranking().indexOf(r)<3)?'win':'tired';glPose(m,GL.t*2.2,m.finP,.85,0,dt);continue}m.finP=null;
   fxArms(m,r,me,dt);glPose(m,r.phase||0,state==='count'&&!(r.v>4)?'ready':'skate',Math.min(1,(r.v||0)/MAX_SPEED*1.2+.15),r.fall||0,dt)}
@@ -2157,7 +2158,8 @@ function fxArms(m,r,me,dt){const lt=me?(lastTapAt||0):(r.lastTap!=null?r.lastTap
 const SKY_ORDER=['random','dawn','day','dusk','night','auto'],SKY_ALL=['dawn','day','dusk','night'],SKY_ICON={random:'🎲',dawn:'🌅',day:'☀️',dusk:'🌇',night:'🌙',auto:'🕒'},SKY_NAME={random:'ACAK',dawn:'PAGI',day:'SIANG',dusk:'SORE',night:'MALAM',auto:'OTOMATIS'};
 let skyPick=(()=>{const v=lsGet('skate3d_sky2');return SKY_ORDER.includes(v)?v:'random'})();
 let skyRnd='day';function skyRoll(){const last=lsGet('skate3d_skyLast'),c=SKY_ALL.filter(k=>k!==last);skyRnd=c[Math.floor(Math.random()*c.length)];lsSet('skate3d_skyLast',skyRnd)}skyRoll();
-function skyMenu(){if(skyPick!=='random')return;skyRoll();setTimeout(()=>{if(state==='menu'&&GL.skyK!==skyNow())skyApply()},40)}
+function skyMenu(){if(skyPick!=='random'&&wxPick!=='random')return;if(skyPick==='random')skyRoll();if(wxPick==='random')wxRoll();setTimeout(()=>{if(state==='menu'&&skyDirty())skyApply()},40)}
+function skyDirty(){return GL.skyK!==skyNow()||WX.k!==wxNow()}
 function skyNow(){if(skyPick==='random')return skyRnd;if(skyPick!=='auto')return skyPick;const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h>=5&&h<9?'dawn':h>=9&&h<16?'day':h>=16&&h<18.5?'dusk':'night'}
 const SKY={
  dawn:{bg:['#3f7fd0','#8fbfe8','#fbd9c0','#ffe9cf'],fog:'#f0dccb',fn:780,ff:3000,clr:'#cfdcea',hs:'#e6ecff',hg:'#94867c',hi:.56,sc:'#ffdcae',si:.84,so:[390,190,230],cc:'#fff1e6',ce:'#c8b6cc',gr:'#fff4e2',win:.12,lamp:.15,stars:0},
@@ -2165,7 +2167,7 @@ const SKY={
  dusk:{bg:['#27306b','#7c4a8c','#ec8a5e','#ffc684'],fog:'#e2a283',fn:800,ff:3100,clr:'#e8a07c',hs:'#ffd2b0',hg:'#4f4250',hi:.58,sc:'#ffb57a',si:.9,so:[-420,170,240],cc:'#f6b79a',ce:'#7d4658',gr:'#f0d6c2',win:.45,lamp:.55,stars:0},
  night:{bg:['#020717','#08163a','#152a55','#26406d'],fog:'#16233f',fn:700,ff:2900,clr:'#0b1630',hs:'#9fbcff',hg:'#1a2233',hi:.46,sc:'#eef4ff',si:.78,so:[-60,420,40],cc:'#27314f',ce:'#111a30',gr:'#7d8cad',win:.9,lamp:1,stars:1}};
 function skyLabel(){const b=$('skyBtn');if(!b)return;const k=GL.skyK||skyNow();b.textContent=SKY_ICON[skyPick];b.title='Suasana: '+SKY_NAME[skyPick]+(skyPick==='auto'||skyPick==='random'?' ('+SKY_NAME[k]+')':'')+' • ketuk untuk ganti'}
-function skyApply(){if(!GL.ok)return;const k=skyNow(),p=SKY[k];GL.skyK=k;GL.skyFor=GL.worldObjs;
+function skyApply(){if(!GL.ok)return;const k=skyNow(),p=wxSky(SKY[k],k);WX.k=wxNow();WX.h0=p.hi;WX.bolt=Math.min(WX.bolt,3);GL.skyK=k;GL.skyFor=GL.worldObjs;
  const bg=GL.sc.background;if(bg&&bg._c){bg._fn=(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,p.bg[0]);g.addColorStop(.45,p.bg[1]);g.addColorStop(.75,p.bg[2]);g.addColorStop(1,p.bg[3]);x.fillStyle=g;x.fillRect(0,0,w,h)};glRedraw(bg)}
  if(GL.sc.fog){GL.sc.fog.color.set(p.fog);GL.sc.fog.near=p.fn;GL.sc.fog.far=p.ff}GL.rnd.setClearColor(p.clr);
  if(GL.hemi){GL.hemi.color.set(p.hs);GL.hemi.groundColor.set(p.hg);GL.hemi.intensity=p.hi}
@@ -2175,10 +2177,70 @@ function skyApply(){if(!GL.ok)return;const k=skyNow(),p=SKY[k];GL.skyK=k;GL.skyF
  for(const m of GL.winMats||[]){m.emissive.set(p.win?'#ffd58a':'#000000');m.emissiveIntensity=p.win}
  GL.lampLvl=p.lamp;GL.starLvl=p.stars;try{gfxSky(k)}catch(e){console.warn('langit',e)}skyLabel()}
 function skyRow(){const en=typeof gameLang!=='undefined'&&gameLang==='en',L=[['random',en?'RANDOM':'ACAK'],['dawn',en?'MORNING':'PAGI'],['day',en?'NOON':'SIANG'],['dusk',en?'SUNSET':'SORE'],['night',en?'NIGHT':'MALAM']];
- return `<div class="skyRow"><b>${en?'TIME OF DAY':'WAKTU BALAPAN'}</b><div>${L.map(([k,n])=>`<button type="button" class="skyOpt ${skyPick===k?'sel':''}" data-sky="${k}"><i>${SKY_ICON[k]}</i>${n}</button>`).join('')}</div></div>`}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sky]');if(!b)return;try{audioReady();sfx('ui')}catch(_){}skyPick=b.dataset.sky;lsSet('skate3d_sky2',skyPick);if(skyPick==='random')skyRoll();document.querySelectorAll('[data-sky]').forEach(x=>x.classList.toggle('sel',x===b));setTimeout(()=>{if(GL.skyK!==skyNow())skyApply()},30)});
+ return `<div class="skyRow"><b>${en?'TIME OF DAY':'WAKTU BALAPAN'}</b><div>${L.map(([k,n])=>`<button type="button" class="skyOpt ${skyPick===k?'sel':''}" data-sky="${k}"><i>${SKY_ICON[k]}</i>${n}</button>`).join('')}</div><b>${en?'WEATHER':'CUACA'}</b><div>${WX_ORDER.map(k=>`<button type="button" class="skyOpt ${wxPick===k?'sel':''}" data-wx="${k}"><i>${WX_ICON[k]}</i>${en?{random:'RANDOM',clear:'CLEAR',rain:'DRIZZLE',storm:'THUNDER',wind:'WINDY'}[k]:WX_NAME[k]}</button>`).join('')}</div></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sky]');if(!b)return;try{audioReady();sfx('ui')}catch(_){}skyPick=b.dataset.sky;lsSet('skate3d_sky2',skyPick);if(skyPick==='random')skyRoll();document.querySelectorAll('[data-sky]').forEach(x=>x.classList.toggle('sel',x===b));setTimeout(()=>{if(skyDirty())skyApply()},30)});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-wx]');if(!b)return;try{audioReady();sfx('ui')}catch(_){}wxPick=b.dataset.wx;lsSet('skate3d_wx',wxPick);if(wxPick==='random')wxRoll();document.querySelectorAll('[data-wx]').forEach(x=>x.classList.toggle('sel',x===b));setTimeout(()=>{if(skyDirty())skyApply()},30)});
 function skyCycle(){skyPick=SKY_ORDER[(SKY_ORDER.indexOf(skyPick)+1)%SKY_ORDER.length];lsSet('skate3d_sky2',skyPick);skyApply();skyLabel();
  setToast('SUASANA '+SKY_NAME[skyPick],skyPick==='random'?'GANTI TIAP BUKA GAME & KEMBALI KE MENU':skyPick==='auto'?'IKUT JAM HP: '+SKY_NAME[skyNow()]:(qual>0?'':'LAMPU & BINTANG TAMPIL DI MID/HIGH'))}
+
+/* ================= v1.64 CUACA: cerah, gerimis, mendung berpetir, angin besar ================= */
+const WX_ORDER=['random','clear','rain','storm','wind'],WX_ICON={random:'🎲',clear:'☀️',rain:'🌦️',storm:'⛈️',wind:'💨'},WX_NAME={random:'ACAK',clear:'CERAH',rain:'GERIMIS',storm:'PETIR',wind:'ANGIN'};
+let wxPick=(()=>{const v=lsGet('skate3d_wx');return WX_ORDER.includes(v)?v:'random'})(),wxRnd='clear';
+function wxRoll(){const last=lsGet('skate3d_wxLast'),c=['clear','clear','rain','storm','wind'].filter(k=>k!==last||k==='clear');wxRnd=c[Math.floor(Math.random()*c.length)];lsSet('skate3d_wxLast',wxRnd)}wxRoll();
+function wxNow(){return wxPick==='random'?wxRnd:wxPick}
+const WX={g:0,t:0,phase:'calm',T:3,side:1,dx:0,dz:1,n:0,bolt:4,fl:0,flT:9,th:[]};
+/* warna langit & cahaya menurut cuaca */
+function wxSky(p,k){const w=wxNow();if(w==='clear')return p;const L={rain:.5,storm:.82,wind:.26}[w],ng=k==='night',G=w==='storm'?(ng?['#04070d','#0a101c','#141d2c','#1c2738']:k==='dusk'?['#2b2a3a','#4a4152','#76616a','#a08078']:['#3b4656','#55626f','#7b8894','#9aa5ad']):(ng?['#070c18','#101a2e','#1c2942','#26344f']:k==='dusk'?['#4d4560','#7f6675','#b58f86','#d3aa92']:['#7288a0','#93a6b8','#b7c4ce','#cfd8dd']);
+ const mx=(a,b)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),L).getHexString(),o=Object.assign({},p);o.bg=p.bg.map((c,i)=>mx(c,G[i]));o.fog=mx(p.fog,G[2]);o.clr=mx(p.clr,G[2]);o.fn=p.fn*(1-L*.55);o.ff=p.ff*(1-L*.38);o.hs=mx(p.hs,ng?'#7d92bd':'#c3d0de');o.hi=p.hi*(1+L*(ng?.55:.12));o.si=p.si*(1-L*.72);o.gr=mx(p.gr,ng?'#5a6680':'#a9b5ab');
+ if(w!=='wind'){o.stars=0;o.lamp=Math.max(p.lamp,w==='storm'?.7:.3);o.win=Math.max(p.win,w==='storm'?.55:.2)}return o}
+/* hujan, daun & garis angin: dihitung di GPU dalam kotak yang mengikuti kamera */
+function wxField(kind){const T=THREE,rain=kind==='rain',N=rain?1100:kind==='leaf'?110:90,p=new Float32Array(N*6),e=new Float32Array(N*2);
+ if(kind==='leaf'){const q=new Float32Array(N*3),c=new Float32Array(N);for(let i=0;i<N;i++){q[i*3]=Math.random();q[i*3+1]=Math.random();q[i*3+2]=Math.random();c[i]=Math.random()}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(q,3));g.setAttribute('aE',new T.BufferAttribute(c,1));return wxMesh(new T.Points(g,wxMat(kind)),N)}
+ for(let i=0;i<N;i++){const a=Math.random(),b=Math.random(),c=Math.random();for(let j=0;j<2;j++){p[i*6+j*3]=a;p[i*6+j*3+1]=b;p[i*6+j*3+2]=c;e[i*2+j]=j}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('aE',new T.BufferAttribute(e,1));return wxMesh(new T.LineSegments(g,wxMat(kind)),N*2)}
+function wxMesh(m,n){m.frustumCulled=false;m.renderOrder=8;m.userData.n=n;GL.sc.add(m);return m}
+function wxMat(kind){const T=THREE,B=kind==='rain'?'vec3(110.,62.,110.)':'vec3(190.,46.,190.)';return new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uO:{value:new T.Vector3()},uD:{value:new T.Vector3()},uCam:{value:new T.Vector3()},uCol:{value:new T.Color('#dfe9f5')},uA:{value:.4},uP:{value:1}},
+ vertexShader:`attribute float aE;uniform vec3 uO,uD,uCam;uniform float uP;varying float vE;varying float vF;void main(){vec3 B=${B};vec3 q=position*B+uO;${kind==='leaf'?'q.y+=sin(uO.x*.05+position.x*40.)*4.;':kind==='line'?'q.y+=sin(uO.x*.02+position.z*30.)*2.;':''}q=mod(q-uCam+B*.5,B)-B*.5+uCam;${kind==='leaf'?'':'q+=uD*aE;'}vE=aE;vec3 r=abs(q-uCam)/(B*.5);vF=(1.-smoothstep(.7,1.,max(r.x,r.z)));vec4 m=modelViewMatrix*vec4(q,1.);${kind==='rain'?'if(q.y<.2)vF=0.;':'if(q.y<1.)vF=0.;'}vF*=smoothstep(4.,14.,-m.z);gl_Position=projectionMatrix*m;${kind==='leaf'?'gl_PointSize=uP*130./max(8.,-m.z);':''}}`,
+ fragmentShader:kind==='leaf'?'varying float vE,vF;uniform float uA;void main(){vec2 p=gl_PointCoord-.5;float a=vE*6.28;p=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));if(length(p*vec2(1.,2.1))>.48)discard;vec3 c=mix(vec3(.36,.56,.2),vec3(.82,.56,.2),fract(vE*7.3));gl_FragColor=vec4(c,uA*vF);}':'uniform vec3 uCol;uniform float uA;varying float vE,vF;void main(){gl_FragColor=vec4(uCol,uA*vF*'+(kind==='line'?'sin(vE*3.1416)':'(.35+.65*vE)')+');}'})}
+/* kilat: garis bercabang di langit */
+function wxBolt(){const T=THREE,cam=GL.cam,d=new T.Vector3();cam.getWorldDirection(d);const a=Math.atan2(d.z,d.x)+(Math.random()-.5)*.75,R=1500,cx=cam.position.x+Math.cos(a)*R,cz=cam.position.z+Math.sin(a)*R,rx=-Math.sin(a),rz=Math.cos(a),P=[],I=[];
+ const seg=(x0,y0,x1,y1,w)=>{const o=P.length/3,dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy)||1,nx=-dy/l*w,ny=dx/l*w;for(const [x,y,s] of [[x0,y0,1],[x0,y0,-1],[x1,y1,1],[x1,y1,-1]]){const X=x+nx*s;P.push(cx+rx*X,y+ny*s,cz+rz*X)}I.push(o,o+1,o+2,o+2,o+1,o+3)};
+ const run=(x,y,yE,w,br)=>{while(y>yE){const nx=x+(Math.random()-.5)*95,ny=y-26-Math.random()*44;seg(x,y,nx,ny,w);if(br&&Math.random()<.24)run(nx,ny,Math.max(yE,ny-130-Math.random()*170),w*.5,false);x=nx;y=ny;w*=.965}};run((Math.random()-.5)*200,820,10,5.5,true);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(I);if(!GL.wxB){GL.wxB=new T.Mesh(g,new T.MeshBasicMaterial({color:'#f1f0ff',transparent:true,fog:false,side:T.DoubleSide,depthWrite:false}));GL.wxB.frustumCulled=false;GL.wxB.renderOrder=-50;GL.sc.add(GL.wxB)}else{GL.wxB.geometry.dispose();GL.wxB.geometry=g}
+ WX.flT=0;WX.near=Math.random();const dl=.35+WX.near*1.5;WX.th.push(dl)}
+function wxThunder(near){if(!audioCtx||!sfxOn||document.hidden)return;try{aFx();const t=audioCtx.currentTime+.02,v=.5+.5*near;if(near>.6)noise(t,.28,.26*v,'sfx',{type:'highpass',f:1400,fTo:500,q:.6,rev:true});
+ noise(t,2.6,.62*v,'sfx',{type:'lowpass',f:near>.6?420:210,fTo:45,q:.8,a:.04,rev:true});for(let i=0;i<4;i++)noise(t+.25+i*.38+Math.random()*.2,.75,.36*v*(1-i*.18),'sfx',{type:'lowpass',f:150+Math.random()*90,fTo:42,q:1,a:.06});voice('sine',58,t,1.5,.2*v,'sfx',{to:30,glide:1.3,a:.03})}catch(e){}}
+/* suara hujan & angin yang terus berjalan */
+function wxAudio(w){if(!audioCtx)return;try{aFx();const c=audioCtx,now=c.currentTime;if(!WX.au){const mk=(type,f,q)=>{const s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();s.buffer=aNoise();s.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0;s.connect(b);b.connect(g);g.connect(aOut('sfx'));s.start();return{b,g}};WX.au={r:mk('highpass',2600,.4),w:mk('bandpass',380,1.6)}}
+ const on=sfxOn&&!gamePaused&&!document.hidden&&(state!=='tag')?1:0;WX.au.r.g.gain.setTargetAtTime(on*(w==='rain'?.045:w==='storm'?.075:0),now,.4);WX.au.w.g.gain.setTargetAtTime(on*(w==='wind'?.09+.3*WX.g:w==='storm'?.05:0),now,.25);WX.au.w.b.frequency.setTargetAtTime(300+WX.g*420+Math.sin(GL.t*2.3)*50,now,.2)}catch(e){}}
+/* angin: jeda tenang lalu hembusan; arah berganti-ganti */
+function wxWind(dt){const w=wxNow();if(w!=='wind'){WX.g+=((w==='storm'?.22:0)-WX.g)*Math.min(1,dt*2);WX.phase='calm';WX.t=0;return}
+ WX.t+=dt;if(WX.phase==='calm'){WX.g+=(.3-WX.g)*Math.min(1,dt*1.8);if(WX.t>WX.T){WX.phase='gust';WX.t=0;WX.T=1.9+Math.random()*1.1;WX.n++;if(Math.random()<.55)WX.side*=-1}}
+ else{WX.g+=((.82+.18*Math.sin(GL.t*7))-WX.g)*Math.min(1,dt*3.2);if(WX.t>WX.T){WX.phase='calm';WX.t=0;WX.T=2.6+Math.random()*2.6}}
+ const tz=WX.side;WX.dz+=(tz-WX.dz)*Math.min(1,dt*1.6);WX.dx=.32}
+/* dorongan ke samping (offline saja, supaya balapan online tetap adil) */
+function wxPush(dt){WX.lat=0;if(wxNow()!=='wind'||WX.phase!=='gust'||online||state!=='race'||spec().tt||!player)return;const W=TRACK.width/2-5;
+ for(const r of racers){r._wnd=0;if(r.remote||!r.alive||r.finished||r.fall>0||r.airT>0||r.tsHold||r.wingT>0)continue;let k=WX.side;if(!TRACK.route){tpos(r.s,1,_t);const x=_t.x,z=_t.y;tpos(r.s,-1,_t);const a=x-_t.x,b=z-_t.y,l=Math.hypot(a,b)||1;k=(a*WX.dx+b*WX.dz)/l}
+  const f=k*WX.g*Math.min(1,.35+r.v/MAX_SPEED);r._wnd=f;if(r===player)WX.lat=f;const nd=r.d+f*(r===player?14:6)*dt;if(Math.abs(nd)<W||Math.abs(nd)<Math.abs(r.d))r.d=nd}}
+function wxHud(){let e=WX.el;if(!e){e=WX.el=document.createElement('div');e.id='wxWind';($('stage')||document.body).appendChild(e)}const f=WX.lat||0,on=state==='race'&&!gamePaused&&Math.abs(f)>.25;const s=on?(f>0?'R':'L')+(Math.abs(f)>.7?3:2):'';if(s===WX.hs)return;WX.hs=s;e.classList.toggle('on',on);if(on){const n=+s[1],en=gameLang==='en',a=(f>0?'▶':'◀').repeat(n);e.innerHTML=(f>0?'':`<i>${a}</i>`)+`<b>💨 ${en?'STRONG WIND':'ANGIN BESAR'}<small>${en?(f>0?'STEER LEFT':'STEER RIGHT'):(f>0?'LAWAN KE KIRI':'LAWAN KE KANAN')}</small></b>`+(f>0?`<i>${a}</i>`:'')}}
+function wxFrame(dt){if(!GL.ok||!GL.sc)return;const w=wxNow(),T=THREE,cam=GL.cam,wet=w==='rain'||w==='storm',S=WX.S||(WX.S={});if(!gamePaused)wxWind(dt);
+ const uW=GL.uWind||(GL.uWind={value:new T.Vector2()});uW.value.set(WX.dx*WX.g,WX.dz*WX.g);
+ const show=(k,on,cnt)=>{if(on&&!S[k])S[k]=wxField(k);const m=S[k];if(m){m.visible=on;if(on)m.geometry.setDrawRange(0,Math.ceil(m.userData.n*cnt/2)*2)}return on?m:null};
+ const q=qual>1?1:qual>0?.6:.35,ng=GL.skyK==='night';let m=show('rain',wet,(w==='rain'?.5:1)*q);
+ if(m){const u=m.material.uniforms,vy=w==='rain'?-62:-95,vz=(w==='storm'?16*WX.dz:3),vx=w==='storm'?7:2;u.uO.value.x=(u.uO.value.x+vx*dt)%1100;u.uO.value.y=(u.uO.value.y+vy*dt)%620;u.uO.value.z=(u.uO.value.z+vz*dt)%1100;const c=WX.cv||(WX.cv=new T.Vector3()),lp=WX.lp||(WX.lp=cam.position.clone());if(dt>0)c.lerp(WX.tv||(WX.tv=new T.Vector3()).copy(cam.position).sub(lp).divideScalar(dt),.2);if(WX.tv){WX.tv.copy(cam.position).sub(lp).divideScalar(Math.max(dt,.001));if(WX.tv.length()>900)WX.tv.set(0,0,0);c.lerp(WX.tv,.2)}lp.copy(cam.position);
+  const L=w==='rain'?.034:.042;u.uD.value.set((vx-c.x*.35)*L,vy*L,(vz-c.z*.35)*L);u.uCam.value.copy(cam.position);u.uCol.value.set(ng?'#a9bddc':'#eef4fb');u.uA.value=(w==='rain'?.42:.55)*(ng?.75:1)}
+ const wd=w==='wind',adv=(m,k,a)=>{const u=m.material.uniforms,v=k*(.35+WX.g);u.uO.value.x=(u.uO.value.x+WX.dx*v*dt)%1900;u.uO.value.z=(u.uO.value.z+WX.dz*v*dt)%1900;u.uCam.value.copy(cam.position);u.uA.value=a;return u};
+ m=show('leaf',wd,q);if(m){const u=adv(m,95,.95);u.uP.value=GL.rnd.getPixelRatio()*(cam.isPerspectiveCamera?4.2:4)}
+ m=show('line',wd,q);if(m){const u=adv(m,150,.08+.42*WX.g);u.uD.value.set(WX.dx*16,0,WX.dz*16);u.uCol.value.set('#ffffff')}
+ // kilat & gluduk
+ if(w==='storm'&&!gamePaused&&!document.hidden){WX.bolt-=dt;if(WX.bolt<=0){WX.bolt=5+Math.random()*6.5;wxBolt()}}
+ for(let i=WX.th.length;i--;){WX.th[i]-=dt;if(WX.th[i]<=0){WX.th.splice(i,1);wxThunder(1-(WX.near||0))}}
+ WX.flT+=dt;const t=WX.flT,f=w==='storm'?(t<.09?1:t<.17?.25:t<.27?.7:Math.max(0,.7*(1-(t-.27)/.4))):0;if(GL.wxB){GL.wxB.visible=f>.02;GL.wxB.material.opacity=Math.min(1,f*1.3)}
+ if(GL.hemi&&(f>0||WX.fo)){WX.fo=f>0;GL.hemi.intensity=(WX.h0||.6)*(1+f*.75);if(GL.dome)GL.dome.material.color.setScalar(1+f*.5)}
+ // lintasan basah
+ if(WX.wetK!==wet+'|'+GL.glossQ){WX.wetK=wet+'|'+GL.glossQ;for(const g of GL.gloss||[]){const h=g.userData.hi;if(!h)continue;h.roughness=wet?.16:.42;h.envMapIntensity=wet?.5:.16}}
+ if(wet&&state==='race'&&player&&!gamePaused&&qual>0){WX.sp=(WX.sp||0)+dt;if(WX.sp>.09){WX.sp=0;for(const r of racers){if(!r.alive||r.fall>0||r.v<MAX_SPEED*.3||Math.abs(r.s-player.s)>160)continue;const g=GL.models&&GL.models.get(r);if(g&&g.g.visible)fxPart(g.g.position.x,g.g.position.y+1,g.g.position.z,{tex:'dust',col:'#dfeaf6',vx:(Math.random()-.5)*8,vy:6+Math.random()*5,vz:(Math.random()-.5)*8,life:.32,size:2.2,grow:2.2,op:.3,gy:-18})}}}
+ WX.at=(WX.at||0)+dt;if(WX.at>.2){WX.at=0;wxAudio(w)}wxHud()}
 
 const PB={smp:[],acc:0,ghost:null,gm:null,key:''};
 function pbReset(){if(PB.gm&&GL.sc){try{GL.sc.remove(PB.gm.g);glDisposeSkater(PB.gm)}catch(e){}}PB.gm=null;PB.smp=[];PB.acc=0;PB.ghost=null;if(TRACK.route||spec().team||spec().battle||online)return;PB.key='diva_pb_'+cfg.race;try{const j=localStorage.getItem(PB.key);if(j)PB.ghost=JSON.parse(j)}catch(e){}if(PB.ghost&&GL.ok&&GL.sc&&fxRich()){const m=glMakeSkater('#7fd4ff',AVATAR,{name:'REKOR',res:256});m.g.traverse(n=>{if(n.isMesh||n.isSprite){n.material=n.material.clone();n.material.transparent=true;n.material.opacity=.38}});m.g.visible=false;GL.sc.add(m.g);PB.gm=m}}
@@ -2186,7 +2248,7 @@ function pbStep(dt){if(gamePaused||!player||state!=='race'||TRACK.route||spec().
 function pbSave(t){if(!PB.key||!PB.smp.length)return;if(!PB.ghost||t<PB.ghost.t){try{localStorage.setItem(PB.key,JSON.stringify({t,smp:PB.smp}))}catch(e){}}}
 function pbRender(dt){if(!PB.gm)return;const m=PB.gm,g=PB.ghost;if(!fxRich()){m.g.visible=false;return}if(!g||!g.smp||!g.smp.length||state!=='race'){m.g.visible=false;return}const f=elapsed/.1,i=Math.min(g.smp.length-1,Math.floor(f));const q=g.smp[i];const s=raceStartS+q[0];m.g.visible=true;tpos(s,q[1],_t);m.g.scale.setScalar(.75);m.g.position.set(_t.x,elevU(s,q[1])+.35,_t.y);m.g.rotation.y=-_t.h;PB.ph=(PB.ph||0)+dt*9;glPose(m,PB.ph,'skate',.85,0,dt)}
 
-function fxFrame(dt,raceView){const rich=fxRich();try{pbStep(dt);pbRender(dt)}catch(e){}{const u=GL.uCheer||(GL.uCheer={value:0}),g=GL.lastLap||isFin()?1:0;u.value+=(g-u.value)*Math.min(1,dt*2)}if(rich&&GL.camFlashes&&raceView){const finD=player?Math.abs((finS()-player.s)/TRACK.perimeter*LAP_METERS):999;const near=isFin()||GL.lastLap||finD<85;for(const f of GL.camFlashes){const thr=near?.72:.92;const s=Math.sin(GL.t*17+f.ph);f.sp.visible=s>thr;if(f.sp.visible)f.sp.material.opacity=Math.min(1,(s-thr)/(1-thr))}}
+function fxFrame(dt,raceView){const rich=fxRich();try{wxFrame(dt)}catch(e){if(!WX.er){WX.er=1;console.warn('cuaca',e)}}try{pbStep(dt);pbRender(dt)}catch(e){}{const u=GL.uCheer||(GL.uCheer={value:0}),g=GL.lastLap||isFin()?1:0;u.value+=(g-u.value)*Math.min(1,dt*2)}if(rich&&GL.camFlashes&&raceView){const finD=player?Math.abs((finS()-player.s)/TRACK.perimeter*LAP_METERS):999;const near=isFin()||GL.lastLap||finD<85;for(const f of GL.camFlashes){const thr=near?.72:.92;const s=Math.sin(GL.t*17+f.ph);f.sp.visible=s>thr;if(f.sp.visible)f.sp.material.opacity=Math.min(1,(s-thr)/(1-thr))}}
  if(GL.skyFor!==GL.worldObjs)skyApply();else if(skyPick==='auto'){GL._skyChk=(GL._skyChk||0)+dt;if(GL._skyChk>10){GL._skyChk=0;if(skyNow()!==GL.skyK)skyApply()}}
  if(GL.fxObjs)for(const o of GL.fxObjs)o.visible=rich;
  if(GL.lampG){const on=rich&&(GL.lampLvl||0)>0;for(const s of GL.lampG)s.visible=on;if(GL.glowM)GL.glowM.opacity=GL.lampLvl||0}
@@ -3635,7 +3697,7 @@ function glBuildRouteWorld(){
  // pohon low-poly di luar kota
  {const spots=[];for(let s=S0;s<S1;s+=26){const m=sM(s),city=m<330||m>1760,br=inB(s);for(const sd of [-1,1]){if(city&&grnd()<.85)continue;if(br)continue;const d=sd*(HW+40+grnd()*360);tpos(s+grnd()*20,d,_t);if(maraNearRoad(_t.x,_t.y,HW+34))continue;spots.push([_t.x,_t.y,.8+grnd()*.8,elevU(s,0)*.6])}}
   for(let i=0;i<90;i++){const s=S0+grnd()*(S1-S0),sd=grnd()<.5?-1:1;tpos(s,sd*(500+grnd()*1500),_t);if(maraNearRoad(_t.x,_t.y,HW+60))continue;spots.push([_t.x,_t.y,1.4+grnd()*1.4,0])}
-  const trunk=new T.InstancedMesh(new T.CylinderGeometry(1.4,2,12,5),lm('#7a5232'),spots.length),fol=new T.InstancedMesh(gfxFoliage(),gfxFoliageMat(),spots.length);
+  const trunk=new T.InstancedMesh(new T.CylinderGeometry(1.4,2,12,5,4),gfxSway(new T.MeshLambertMaterial({color:'#7a5232'}),1,'trunk'),spots.length),fol=new T.InstancedMesh(gfxFoliage(),gfxFoliageMat(),spots.length);
   const greens=['#4caf50','#66b83c','#3f9e48','#7cc046','#2f8a45','#8fb83a'].map(c=>new T.Color(c));
   spots.forEach(([x,z,k,y0],i)=>{trunk.setMatrixAt(i,glMat4(x,y0+6*k,z,0,0,0,k,k,k));fol.setMatrixAt(i,glMat4(x,y0+20*k,z,0,grnd()*3,0,k*1.05,k*1.2,k*1.05));fol.setColorAt(i,greens[(grnd()*greens.length)|0])});sc.add(trunk,fol)}
  // bukit hijau di sekitar zona turunan
@@ -5717,9 +5779,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='1.63';
+const GAME_VER='1.64';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[ 
+ {d:'2026-12-22',i:'⛈️',t:'v1.64: Cuaca Gerimis, Petir & Angin Besar',b:'Cuaca kini berubah-ubah: gerimis dengan lintasan basah, mendung gelap dengan kilat dan gluduk, serta angin besar yang membuat pohon miring dan mendorong skater ke samping, jadi lawan dengan geser jempol. Angin hanya mendorong di balapan offline. Pilih cuaca di layar pilih lomba, di bawah pilihan waktu.'},
  {d:'2026-12-22',i:'🛼',t:'v1.63: Karakter & Penonton Baru',b:'Karakter dibuat ulang dengan tubuh utuh, wajah, rambut berhelai, dan tangan berjari. Jatuh lebih realistis: hilang keseimbangan, membentur, meluncur, lalu bangkit bertumpu tangan dan lutut. Penonton kini sosok orang yang bertepuk tangan dan melambai. Suasana pagi, siang, sore, atau malam berganti acak setiap buka game dan kembali ke menu, dan bisa dipilih sendiri di layar pilih lomba.'},
  {d:'2026-12-22',i:'🎨',t:'v1.62: Grafik & Animasi Baru',b:'Langit dengan awan, matahari terbenam, bulan dan bukit; pohon bergoyang dan bendera berkibar; lintasan mengilap serta cahaya sinematik (HIGH). Gerakan skater baru: dorongan kaki ke samping, kaki menyilang di tikungan, jongkok siap start, selebrasi menang, serta karakter berkedip dan melambai di menu.'},
  {d:'2026-12-15',i:'💥',t:'v1.61: 4 Variasi Animasi Jatuh Realistis & Efek Gesekan',b:'Tambahan 4 gaya jatuh realistis (terpeleset ke belakang, tersungkur ke depan, rebah samping meluncur, dan terduduk meluncur), animasi tangan/kaki sesuai gaya jatuh, fase bangkit lebih halus, serta percikan gesekan saat meluncur di aspal. Elimination 2,5 km kini 9 pembalap dengan 1 pembalap tersingkir tiap lap.'},
