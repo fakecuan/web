@@ -1353,6 +1353,12 @@ try{
  if(sv!==null&&sv!==''){qual=Math.max(0,Math.min(2,+sv||0));qualLocked=lsGet('skate3d_lock')==='1'}else qual=lo?1:2;
 }catch(e){}
 RS=QCFG[qual].rs;
+(()=>{const s=document.createElement('style');s.textContent=`#app.main-menu #headerActions button{white-space:nowrap}#app.main-menu #gfxBtn{padding:8px 7px!important;font-size:9.5px!important;letter-spacing:-.2px}#app.main-menu #accountChip .chipName{max-width:min(64px,17vw)}
+#menuTools{top:calc(var(--hb,50px) + 8px)}
+@media(max-aspect-ratio:1/1){html body #app.main-menu .menuBrand{top:calc(var(--hb,50px) + 6px)!important}html body #app.main-menu .menuBrand img{height:auto!important;width:auto!important;max-height:min(15vh,140px)!important;max-width:calc(100vw - 112px)!important}html body #app.main-menu #overlay:has(.hPanel){padding-top:calc(var(--hb,50px) + 12px + var(--lh,110px))!important}}
+@media(min-aspect-ratio:1/1){html body #app.main-menu .menuBrand img{max-width:max(120px,calc(2*(var(--hl,60vw) - 25vw) - 20px))!important;height:auto!important}}`;document.head.appendChild(s);
+ let a='';const f=()=>{if(state!=='menu')return;const h=$('headerActions'),i=document.querySelector('#app.main-menu .menuBrand img');if(!h)return;let b=0,l=1e9;for(const e of h.children){const r=e.getBoundingClientRect();if(r.width){b=Math.max(b,r.bottom);l=Math.min(l,r.left)}}if(!b)return;
+  const k=Math.ceil(b)+'px',m=Math.floor(l)+'px',n=i&&i.offsetHeight?i.offsetHeight+'px':'';if(a===k+m+n)return;a=k+m+n;const d=document.documentElement.style;d.setProperty('--hb',k);d.setProperty('--hl',m);if(n)d.setProperty('--lh',n)};setInterval(f,150);addEventListener('resize',()=>setTimeout(f,30))})();
 function gfxLabel(){const b=$('gfxBtn');if(b)b.textContent=(qualLocked?'':'AUTO ')+['LOW','MID','HIGH'][qual]}
 function setQuality(q,lock){qual=q;if(q===2)GL.ppOn=true;qualLocked=lock;RS=QCFG[q].rs;lsSet('skate3d_q',String(q));lsSet('skate3d_lock',lock?'1':'0');gfxLabel();perfAcc=0;perfN=0;resize()}
 {const gb=$('gfxBtn');if(gb){gfxLabel();gb.addEventListener('click',()=>{if(!qualLocked)setQuality(0,true);else if(qual<2)setQuality(qual+1,true);else setQuality(2,false)})}}
@@ -6101,7 +6107,7 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.0';
+const GAME_VER='2.01';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[ 
  {d:'2026-12-22',i:'🏆',t:'v2.0: RANKED — Peringkat Juara',b:'Kejuaraan 3 Seri sekarang menjadi RANKED online. Sistem mencarikan lawan dengan emblem setara, dan slot kosong diisi komputer. Kumpulkan bintang dan naik emblem: Kura-Kura, Kelinci, Rubah, Serigala, Cheetah, sampai Naga. Juara 1 dapat 2 bintang, juara 2 dan 3 dapat 1 bintang, dua terbawah berkurang 1. Emblem tidak pernah turun. Bintang tersimpan di akun, jadi masuk dulu sebelum main. Setiap naik emblem membuka Jejak Roda baru.'},
