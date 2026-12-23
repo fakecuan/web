@@ -9,5 +9,5 @@ adb shell dumpsys package com.fakecuan.divaskinsuit | grep versionName
 adb shell am force-stop com.fakecuan.divaskinsuit
 adb unroot; sleep 3; adb wait-for-device
 adb reverse tcp:8765 tcp:8765; adb reverse tcp:8801 tcp:8801
-timeout 1500 node uji-latar/emu.js
+timeout 540 node uji-latar/emu.js
 exit 0

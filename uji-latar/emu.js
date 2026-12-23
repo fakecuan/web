@@ -1,5 +1,5 @@
 const{execSync,execFileSync}=require('child_process'),fs=require('fs'),crypto=require('crypto');const PKG='com.fakecuan.divaskinsuit',sl=ms=>new Promise(r=>setTimeout(r,ms));
-let pass=0,fail=0;const ok=(n,c,x)=>{if(c){pass++;console.log('##OK  ',n)}else{fail++;console.log('##FAIL',n,x===undefined?'':(typeof x=='string'?x:JSON.stringify(x)).slice(0,1500))}};
+let pass=0,fail=0;const T00=Date.now();const ok=(n,c,x)=>{process.stdout.write('['+Math.round((Date.now()-T00)/1000)+'s] ');if(c){pass++;console.log('##OK  ',n)}else{fail++;console.log('##FAIL',n,x===undefined?'':(typeof x=='string'?x:JSON.stringify(x)).slice(0,1500))}};
 const adb=(...a)=>{try{return execFileSync('adb',a,{maxBuffer:3e8,encoding:'utf8',timeout:60000})}catch(e){return 'ERR '+(e.stdout||'')+(e.stderr||e.message)}},sh=s=>adb('shell',s);
 const shot=n=>{try{fs.mkdirSync('hasil',{recursive:true});fs.writeFileSync('hasil/'+n+'.png',execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:5e7}))}catch(e){console.log('shot',e.message)}};
 const pid=()=>sh('pidof '+PKG).trim().split(' ')[0];
@@ -20,20 +20,24 @@ const go=()=>ev(`window.__b0=zprjBlob;zprjBlob=async function(){const b=await __
  await get('/ctl');await start();await ev(`localStorage.setItem('gdTok',JSON.stringify({t:'TOK',exp:Date.now()+3e6}));localStorage.setItem('gdCid','"x"');1`);
  sh('am force-stop '+PKG);await sl(1500);await start();console.log('WebView',await ev('navigator.userAgent'));
  await load('UJI DRIVE');
+ let d,l;const GR=process.env.GR;
+ if(GR==='a'){const T0=Date.now();
  /* 1. Drive: pindah aplikasi saat file masih disiapkan */
  await get('/ctl?rate=1500');await dlog(1);await toDrive('UJI DRIVE');await go();const h0=await until(()=>notifs().find(n=>/Menyiapkan/.test(n.t)),20000,200);ok('1 notifikasi "Menyiapkan" muncul',h0,notifs());
  const tHome=Date.now();home();await sl(700);other();const before=(await dlog()).length;ok('1 pindah aplikasi terjadi sebelum unggah dimulai',before===0,before);ok('1 layanan latar depan aktif',fg());
  const p1=pid();sh('am kill '+PKG);await sl(1000);ok('1 Android tidak menghentikan proses di latar (am kill)',pid()===p1,[p1,pid()]);
  const run=await until(()=>notifs().find(n=>/Menyimpan UJI/.test(n.t)&&/MB/.test(n.x)),180000);ok('1 notifikasi progres unggah',run,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('1-progres');sh('cmd statusbar collapse');
- sh('am kill '+PKG);let d=await until(async()=>(await dlog()).find(x=>x.ev==='done'),240000);ok('1 unggahan selesai saat aplikasi di latar',d&&d.size===d.want,d);console.log('siap+unggah ms',Date.now()-tHome,d&&d.size);
+ sh('am kill '+PKG);d=await until(async()=>(await dlog()).find(x=>x.ev==='done'),240000);ok('1 unggahan selesai saat aplikasi di latar',d&&d.size===d.want,d);console.log('siap+unggah ms',Date.now()-tHome,d&&d.size);
  const n1=await until(()=>notifs().find(n=>/Tersimpan di Google Drive/.test(n.t)),15000);ok('1 notifikasi "Tersimpan di Google Drive"',n1,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('2-berhasil');sh('cmd statusbar collapse');
  ok('1 aplikasi masih di latar saat selesai',!/divaskinsuit/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')));await sl(4000);ok('1 layanan berhenti sendiri setelah selesai',!fg());
  front();await sl(2500);const s1=await until(()=>ev(`window.__done?JSON.stringify({d:DIRTY,s:$('#svr').textContent,h:window.__h}):null`),20000);const o1=JSON.parse(s1||'{}');ok('1 kembali ke aplikasi: tanda belum disimpan hilang',o1.d===false,s1);ok('1 isi file di Drive sama persis',d&&o1.h===d.sha,[o1.h,d&&d.sha]);
  /* 2. Drive: koneksi putus di tengah, di latar */
- await get('/ctl?rate=2500&drop=9000000');await dlog(1);await toDrive('UJI PUTUS');await go();await until(async()=>(await dlog()).some(x=>x.ev==='put'),120000);home();d=await until(async()=>(await dlog()).find(x=>x.ev==='done'),180000);let l=await dlog();ok('2 putus lalu lanjut dari posisi terakhir',d&&d.size===d.want&&l.some(x=>x.ev==='drop')&&l.some(x=>x.ev==='put'&&x.off>8e6),l);
+ await get('/ctl?rate=2500&drop=9000000');await dlog(1);await toDrive('UJI PUTUS');await go();await until(async()=>(await dlog()).some(x=>x.ev==='put'),120000);home();d=await until(async()=>(await dlog()).find(x=>x.ev==='done'),180000);l=await dlog();ok('2 putus lalu lanjut dari posisi terakhir',d&&d.size===d.want&&l.some(x=>x.ev==='drop')&&l.some(x=>x.ev==='put'&&x.off>8e6),l);
  /* 3. Drive gagal → notifikasi */
  front();await until(()=>ev('window.__done'),20000);await get('/ctl?fail=quota');await toDrive('UJI GAGAL');await go();await sl(400);home();const n3=await until(()=>notifs().find(n=>/Gagal menyimpan UJI GAGAL/.test(n.t)),180000);ok('3 gagal: notifikasi menyebut sebabnya',n3&&/penuh/.test(n3.x),notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('3-gagal');sh('cmd statusbar collapse');
  front();await sl(2000);ok('3 tanda belum disimpan tetap ada',await until(()=>ev('window.__done&&DIRTY'),20000));await ev(`$('#msvf').hidden=true;1`);
+ }
+ if(GR==='b'){const T0=Date.now();
  /* 4. perangkat */
  await get('/ctl');sh('mkdir -p /sdcard/Download');await ev(`FS.zprj.drive=null;FS.zprj.dev={fs:1,parent:'/storage/emulated/0/Download'};FS.zprj.n='UJI HP';FS.zprj.named=true;FS.zprj.h=null;setDirty(true);1`);await go();await until(()=>notifs().find(n=>/Menyiapkan UJI HP/.test(n.t)),20000,200);home();await sl(500);other();sh('am kill '+PKG);
  const n4=await until(()=>notifs().find(n=>/Tersimpan di perangkat/.test(n.t)),180000);ok('4 perangkat: selesai di latar + notifikasi',n4,notifs());const sum=sh('sha256sum "/sdcard/Download/UJI HP.zprj"').split(' ')[0];front();await sl(2000);const h4=await until(()=>ev('window.__done?window.__h:null'),20000);ok('4 isi file di perangkat sama persis',sum===h4,[sum,h4]);ok('4 tidak ada file sisa',!/part/.test(sh('ls -a /sdcard/Download')),sh('ls -a /sdcard/Download'));ok('4 tanda hilang',(await ev('DIRTY'))===false);
@@ -42,6 +46,8 @@ const go=()=>ev(`window.__b0=zprjBlob;zprjBlob=async function(){const b=await __
  /* 6. mesin halaman mati saat mengunggah */
  front();await until(()=>ev('window.__done'),30000);await get('/ctl?rate=1500');await dlog(1);await toDrive('UJI RENDER');await go();await until(async()=>(await dlog()).some(x=>x.ev==='put'),180000);home();adb('root');await sl(3000);adb('reverse','tcp:8765','tcp:8765');const p6=pid();const kids=sh("ps -A -o PID,NAME | grep -i 'webview.*sandboxed\\|sandboxed_process'");for(const m of kids.matchAll(/(\d+) \S*sandboxed\S*/g))sh('kill -9 '+m[1]);console.log('render',kids.trim().slice(0,300));
  d=await until(async()=>(await dlog()).find(x=>x.ev==='done'),180000);ok('6 halaman mati karena memori: unggahan tetap selesai',d&&d.size===d.want&&kids.includes('sandboxed'),[kids,await dlog()]);ok('6 aplikasi tidak ikut tertutup',pid()===p6,[p6,pid()]);
+ }
+ if(GR==='c'){const T0=Date.now();
  /* 7. aplikasi digeser dari daftar aplikasi terbaru saat mengunggah */
  sh('am force-stop '+PKG);await sl(1000);await start();await load('UJI GESER');await get('/ctl?rate=1500');await dlog(1);await toDrive('UJI GESER');await go();await until(async()=>(await dlog()).some(x=>x.ev==='put'),180000);home();await sl(800);const tid=()=>(/Task\{\S+ #(\d+)[^\n]*divaskinsuit/.exec(sh('dumpsys activity activities'))||[])[1];const t7=tid();const rm=sh('am stack remove '+t7);console.log('hapus task',t7,rm.slice(0,200),'sisa',tid());
  d=await until(async()=>(await dlog()).find(x=>x.ev==='done'),180000);ok('7 digeser dari Recent saat mengunggah: tetap selesai',d&&d.size===d.want&&!tid(),[t7,rm,await dlog()]);ok('7 notifikasi berhasil',await until(()=>notifs().find(n=>/Tersimpan di Google Drive/.test(n.t)&&/GESER/.test(n.x)),15000),notifs());
@@ -49,4 +55,5 @@ const go=()=>ev(`window.__b0=zprjBlob;zprjBlob=async function(){const b=await __
  await sl(1500);sh('am force-stop '+PKG);await sl(1000);await start();await load('UJI TUTUP');await dlog(1);await toDrive('UJI TUTUP');await go();await until(()=>notifs().find(n=>/Menyiapkan UJI TUTUP/.test(n.t)),20000,150);sh('am stack remove '+tid());ok('8 ditutup saat menyiapkan: notifikasi gagal',await until(()=>notifs().find(n=>/Gagal menyimpan UJI TUTUP/.test(n.t)),30000),notifs());
  /* 9. proses dihentikan paksa → pemberitahuan gagal */
  await sl(1500);sh('am force-stop '+PKG);await sl(1000);await start();await load('UJI MATI');await get('/ctl?rate=800');await dlog(1);await toDrive('UJI MATI');await go();await until(async()=>(await dlog()).some(x=>x.ev==='put'),180000);home();await sl(1500);sh('kill -9 '+pid());let n9=await until(()=>notifs().find(n=>/Gagal menyimpan UJI MATI/.test(n.t)),60000);console.log('9 otomatis',!!n9);if(!n9){front();n9=await until(()=>notifs().find(n=>/Gagal menyimpan UJI MATI/.test(n.t)),30000)}ok('9 proses dimatikan paksa: notifikasi gagal',n9,notifs());
+ }
  console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)})().catch(e=>{console.log('##ERROR',e.stack);console.log(notifs());shot('error');console.log(adb('logcat','-d','-t','300').split('\n').filter(x=>/divaskin|AndroidRuntime|chromium|ForegroundService/i.test(x)).join('\n').slice(-6000));console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)});

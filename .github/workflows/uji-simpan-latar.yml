@@ -4,11 +4,12 @@ on:
     branches: [uji-simpan-latar]
 permissions:
   contents: write
-concurrency: { group: uji-simpan-latar, cancel-in-progress: true }
 jobs:
   uji:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { gr: [a, b, c] } }
+    env: { GR: "${{ matrix.gr }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -52,4 +53,4 @@ jobs:
         run: |
           [ -d hasil ] || exit 0
           git checkout -q -- . ; git config user.name uji; git config user.email uji@users.noreply.github.com
-          git add -f hasil && git commit -qm "hasil uji" && git push -q origin HEAD:uji-simpan-latar || true
+          git add -f hasil && git commit -qm "hasil uji" && git push -q -f origin HEAD:uji-hasil-$GR || true
