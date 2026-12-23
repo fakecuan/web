@@ -5,6 +5,8 @@ jadi isinya selalu versi terbaru tanpa instal ulang. Bagian Android hanya menamb
 
 - **Buka & Simpan menimpa file yang sama** (.zprj / .json) lewat penyimpanan Android.
 - **"Buka dengan" Diva Skate Skinsuit** dari File Manager / WhatsApp.
+- **Simpan di latar belakang** (APK 1.9 ke atas): file diunggah ke Google Drive / ditulis ke perangkat oleh layanan
+  Android (`SaveService`), jadi tetap jalan saat pindah aplikasi. Progres, berhasil, dan gagal tampil di bar notifikasi.
 - **Bagikan** video 360° langsung ke Instagram.
 - Tombol kembali menutup jendela di aplikasi dulu.
 

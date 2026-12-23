@@ -8,6 +8,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
@@ -22,6 +23,7 @@ import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -77,11 +79,21 @@ public class MainActivity extends Activity {
 
     final Map<String, Target> targets = new HashMap<>();
     String incomingToken;
+    boolean resumed;
+    /** jendela pilih lokasi yang diminta saat aplikasi di latar; dibuka saat aplikasi kembali tampil */
+    Runnable pendingPick;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         com.fakecuan.updatecheck.UpdateCheck.run(this);
+        SaveService.leftovers(getApplicationContext());
+        createWeb();
+        handleIntent(getIntent());
+        loadApp();
+    }
+
+    void createWeb() {
         web = new WebView(this);
         setContentView(web);
         WebView.setWebContentsDebuggingEnabled(true);
@@ -102,9 +114,6 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
         web.setDownloadListener((url, ua, cd, mime, len) ->
                 web.evaluateJavascript("window.toast&&toast('Gunakan tombol Simpan / Unduh di aplikasi')", null));
-
-        handleIntent(getIntent());
-        loadApp();
     }
 
     String versionName() {
@@ -174,6 +183,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    Target take(String k) {
+        synchronized (targets) {
+            return targets.remove(k);
+        }
+    }
+
     String displayName(Uri u) {
         String n = null;
         try (Cursor c = getContentResolver().query(u, null, null, null, null)) {
@@ -240,12 +255,98 @@ public class MainActivity extends Activity {
                 }
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                try {
-                    startActivityForResult(i, RC_PICK);
-                } catch (Exception e) {
-                    js("window.__divaPick&&__divaPick(" + JSONObject.quote(req) + ",null)");
+                Runnable open = () -> {
+                    pickReq = req;
+                    try {
+                        startActivityForResult(i, RC_PICK);
+                    } catch (Exception e) {
+                        js("window.__divaPick&&__divaPick(" + JSONObject.quote(req) + ",null)");
+                    }
+                };
+                if (resumed) open.run();
+                else { // Android tidak mengizinkan membuka jendela dari latar belakang
+                    pendingPick = open;
+                    if (pickSave) SaveService.askPlace(MainActivity.this, name);
                 }
             });
+        }
+
+        /* ---------- simpan di latar belakang (layanan SaveService) ---------- */
+
+        /** halaman mulai menyiapkan file: jaga aplikasi tetap hidup dan tampilkan notifikasi */
+        @JavascriptInterface
+        public String bgHold(String name) {
+            return SaveService.hold(getApplicationContext(), name);
+        }
+
+        /** kabar dari halaman; false = penahan sudah tidak berlaku */
+        @JavascriptInterface
+        public boolean bgText(String id, String name, String text, int pct) {
+            return SaveService.holdText(id, name, text, pct);
+        }
+
+        /** selesai menyiapkan. msg diisi = gagal, tampil di notifikasi */
+        @JavascriptInterface
+        public void bgEnd(String id, String msg) {
+            SaveService.release(getApplicationContext(), id, msg);
+        }
+
+        /** file butuh pilihan lokasi, sedangkan aplikasi sedang di latar */
+        @JavascriptInterface
+        public void bgAsk(String name) {
+            runOnUiThread(() -> {
+                if (!resumed) SaveService.askPlace(MainActivity.this, name);
+            });
+        }
+
+        /** file sementara milik aplikasi; diisi lewat begin/chunk/end, lalu saveDrive / saveDevice */
+        @JavascriptInterface
+        public String spoolNew(String name) {
+            Target t = new Target();
+            t.file = new File(SaveService.spoolDir(MainActivity.this), UUID.randomUUID().toString());
+            t.name = name;
+            return register(t);
+        }
+
+        @JavascriptInterface
+        public void spoolDrop(String token) {
+            Target t = take(token);
+            if (t != null && t.file != null) t.file.delete();
+        }
+
+        @JavascriptInterface
+        public String saveDevice(String spool, String token, String name) {
+            Target d = get(token);
+            Target f = d == null ? null : take(spool);
+            if (f == null) return "";
+            return SaveService.device(getApplicationContext(), f.file, name, d.uri, d.file).id;
+        }
+
+        /** json: url, method, token, meta, mime, name */
+        @JavascriptInterface
+        public String saveDrive(String spool, String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                String url = o.getString("url"), method = o.getString("method");
+                if (!(url.startsWith(DriveUpload.API + "?") || url.startsWith(DriveUpload.API + "/"))) return "";
+                if (!("POST".equals(method) || "PATCH".equals(method))) return "";
+                Target f = take(spool);
+                if (f == null) return "";
+                return SaveService.drive(getApplicationContext(), f.file, o.getString("name"), url, method,
+                        o.getString("token"), o.optString("meta"), o.optString("mime")).id;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public String saveStatus(String id) {
+            return SaveService.status(id);
+        }
+
+        @JavascriptInterface
+        public boolean notifOk() {
+            return SaveService.manager(MainActivity.this).areNotificationsEnabled();
         }
 
         /** isi papan klip: gambar (token file) atau teks */
@@ -638,8 +739,19 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
+        SaveService.askDone(this);
+        Runnable p = pendingPick;
+        pendingPick = null;
+        if (p != null) p.run();
         if (web != null) web.evaluateJavascript("window.__divaResume&&__divaResume()", null);
     }
 
@@ -719,6 +831,24 @@ public class MainActivity extends Activity {
 
     // ---------- WebView ----------
     class Client extends WebViewClient {
+        @Override
+        public void onPageStarted(WebView v, String url, Bitmap icon) {
+            SaveService.releaseAll(getApplicationContext(), "Halaman dimuat ulang sebelum file selesai disiapkan.");
+        }
+
+        /** Android menghentikan mesin halaman (memori penuh): unggahan yang sudah berjalan tetap lanjut, halaman dimuat ulang */
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            SaveService.releaseAll(getApplicationContext(), "Memori HP penuh sebelum file selesai disiapkan.");
+            if (v == web) {
+                pendingPick = null;
+                createWeb();
+                v.destroy();
+                loadApp();
+            }
+            return true;
+        }
+
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
@@ -807,6 +937,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        SaveService.releaseAll(getApplicationContext(), "Aplikasi ditutup sebelum file selesai disiapkan.");
         if (web != null) web.destroy();
         super.onDestroy();
     }
