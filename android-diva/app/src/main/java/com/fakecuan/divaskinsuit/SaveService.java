@@ -217,8 +217,8 @@ public class SaveService extends Service {
             j.msg = err;
             failed(c, j.name, err);
         }
-        j.state = err == null ? "ok" : "err";
         unmark(c, j.id);
+        j.state = err == null ? "ok" : "err";
         kick();
     }
 
