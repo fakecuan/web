@@ -2857,7 +2857,7 @@ function slipStrip(s,c,m){
   hint.textContent=lim()<=.05?'Klip ini sudah memakai seluruh video, jadi bagiannya tidak bisa digeser.':c.freeze?'Geser garis kuning ke gambar yang mau dibekukan.':`Geser kotak kuning ke bagian yang mau dipakai. Panjang klip tetap ${fmtS(c.dur)}.`;
   const draw=()=>{
     const dpr=Math.min(2,devicePixelRatio||1),W=Math.max(60,cv.clientWidth||300),H=56;
-    if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
     const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#222';x.fillRect(0,0,W,H);
     const fr=m.frames||[];
     if(fr.length){const f0=fr[0].c,tw=Math.max(16,H*f0.width/f0.height),n=Math.ceil(W/tw);
@@ -2867,7 +2867,7 @@ function slipStrip(s,c,m){
     x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,0,a,H);x.fillRect(a+w,0,W-a-w,H);
     x.strokeStyle='#ffd21f';x.lineWidth=3;x.strokeRect(a+1.5,1.5,Math.max(0,w-3),H-3);
     const f=frameAt(m,(c.in||0)+(c.freeze?0:Math.min(.3,used()/2)));
-    if(f){const ph=64,pw=Math.round(ph*f.width/f.height);if(pv.width!==pw*2){pv.width=pw*2;pv.height=ph*2;pv.style.width=pw+'px';pv.style.height=ph+'px';}pv.getContext('2d').drawImage(f,0,0,pv.width,pv.height);pv.hidden=false;}else pv.hidden=true;
+    if(f){const ph=64,pw=Math.round(ph*f.width/f.height);if(pv.width!==pw*2||pv.height!==ph*2){pv.width=pw*2;pv.height=ph*2;pv.style.width=pw+'px';pv.style.height=ph+'px';}pv.getContext('2d').drawImage(f,0,0,pv.width,pv.height);pv.hidden=false;}else pv.hidden=true;
     info.textContent=c.freeze?`detik ${fmtS(c.in||0).replace(' dtk','')} dari ${fmtS(m.dur)}`:`${fmtS(c.in||0)} – ${fmtS((c.in||0)+used())} dari ${fmtS(m.dur)}`;
   };
   let dragX=null,off=0;
