@@ -1,0 +1,54 @@
+OK omzet awal: manual 560+600, otomatis 320
+OK urutan tombol: total, Edit harga, Copy invoice
+OK tidak ada geser samping
+OK satu tombol edit per pesanan, semua status
+OK pertama kali minta rekening
+OK invoice tanpa DP dan ongkir
+OK rekening tersimpan terkunci
+OK hanya lengan pendek
+OK titik ribuan
+OK dialog muat di layar
+OK invoice sama dengan contoh
+OK masih Belum ditagih + sisa
+OK omzet tidak berubah oleh DP/ongkir
+OK tiga jenis
+OK invoice banyak jenis
+OK manual satu jenis jadi per pcs
+OK manual tetap bila harga tidak diubah
+OK omzet tetap
+OK catatan total manual
+OK invoice total manual
+OK harga diubah mengganti manual
+OK omzet ikut harga baru
+OK DP kebesaran ditolak
+OK ukuran kosong ditolak
+OK pengingat DP pesanan lama
+OK Edit order menjaga DP dan ongkir
+OK omzet p1 tanpa ongkir
+OK No. PO menjaga harga khusus
+OK pengganti tetap tertaut
+OK laporan omzet sama
+OK perangkat lain melihat sisa
+OK perangkat lain tidak minta rekening
+OK LS: Edit harga hanya lengan panjang
+OK LS: invoice
+OK LS: ringkasan
+OK LS: total Rp320.000
+OK LS: omzet +320.000
+OK LS: laporan
+OK LS: harga khusus lama terbawa
+OK LS: harga biasa lagi
+OK LS: invoice harga baru
+OK laporan rinci terbuka
+OK CSV berisi pesanan
+OK ongkir 25.000 + DP tidak mengubah stat
+OK ongkir 25.000 + DP tidak mengubah laporan
+OK ongkir 25.000 + DP tidak mengubah pelanggan
+OK ongkir 25.000 + DP tidak mengubah csv
+OK ongkir tetap di invoice
+OK salin cadangan
+OK dikosongkan
+OK ditolak: tetap tersalin
+OK ditolak: masih ada setelah muat ulang
+OK tanpa galat halaman
+SEMUA LULUS
