@@ -1,0 +1,26 @@
+ids awal legR,legL,cuffR,cuffL,sleeveR,sleeveL,collar,torsoB,torsoF
+file custom uji {"gl":11,"refs":0,"avt":1,"design":true,"size":27179070}
+OK   file uji punya grafis CLO + avatar + data desain
+OK   pilihan Custom ada di ukuran
+{"val":"","txt":"Custom · POLA CUSTOM L","cust":{"name":"POLA CUSTOM L"},"cur":"","avg":false,"avb":true,"avt":0,"gl":0,"pg":0,"design":false,"F":["biru"],"B":["merah"],"S":["hijau"],"base":"#223344","last":{"moved":3,"lost":0,"empty":0,"gfx":11,"av":1,"pick":{"legR":"legR","legL":"legL","cuffR":"cuffR","cuffL":"cuffL","sleeveR":"sleeveR","sleeveL":"sleeveL","collar":"collar","torsoB":"torsoB","torsoF":"torsoF"}},"name":"desain-A"}
+OK   Custom terpilih dan tampil nama file
+OK   avatar file custom tidak dimuat
+OK   grafis file custom dibuang (pac + pola)
+OK   gambar editor pindah ke pola custom (badan depan/belakang/lengan)
+OK   warna dasar ikut
+OK   nama simpan tetap nama desain
+{"avt":0,"names":["SKN Kaki kanan · Warna dasar","SKN Kaki kiri · Warna dasar","SKN Manset kanan · Warna dasar","SKN Manset kiri · Warna dasar","SKN Lengan kanan · Warna dasar","SKN Lengan kiri · Warna dasar","SKN Lengan kiri · Gambar 1","SKN Kerah · Warna dasar","SKN Badan belakang · Warna dasar","SKN Badan belakang · Gambar 1","SKN Badan depan · Warna dasar","SKN Badan depan · Gambar 1"],"clo":0,"refs":0,"design":true,"dl":["sleeveL:1","torsoB:1","torsoF:1"],"size":1868835}
+OK   file simpanan: tanpa avatar & tanpa grafis lama, gambar editor ada
+OK   pilih ukuran biasa: Custom hilang, desain tetap
+OK   PC tanpa error
+{"ids":["sleeveL","sleeveR","torsoF","torsoB","collar"],"txt":"Custom · JERSEY_M_ANAK","F":1,"B":1,"S":1,"last":{"moved":3,"lost":0,"empty":0,"gfx":0,"av":0,"pick":{"sleeveL":"sleeveL","sleeveR":"sleeveR","torsoF":"torsoF","torsoB":"torsoB","collar":"collar"}},"avg":false}
+OK   HP: pola jersey custom dipakai lewat pemilih file
+OK   HP: gambar pindah, gambar tanpa pasangan dilaporkan 0
+OK   HP tanpa error
+OK   APK: penjelajah file terbuka untuk pola custom
+OK   APK: tombol Pemilih file sistem dipakai untuk Custom
+OK   APK: pola dari penjelajah dipakai
+OK   APK tanpa error
+OK   mode tab: pilihan Custom ada
+OK   mode tab tanpa error
+LULUS 20 GAGAL 0

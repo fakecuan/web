@@ -1,0 +1,23 @@
+OK   Kelola ukuran juga ada di daftar ukuran
+OK   nama kategori "XL" ditolak
+OK   nama kategori "jersey" ditolak
+OK   nama kategori "a/b" ditolak
+OK   nama kategori "" ditolak
+OK   kategori kosong dibuat, belum bisa dipilih
+OK   2 ukuran di kategori
+OK   kategori muncul di pilihan model
+OK   Baju sepeda dipakai, gambar depan ikut, nama file bertanda kategori
+OK   daftar ukuran hanya milik kategori
+OK   ganti ukuran di dalam kategori
+OK   r156 membedakan kategori
+OK   disimpan sebagai .zprj, bisa dibaca lagi
+OK   Edit pola menerima desain Baju sepeda
+OK   kembali ke lengan pendek
+OK   nama kategori diganti, desain ikut
+OK   nama lama di file tetap dikenali
+OK   nama ukuran diganti
+OK   kategori dihapus: desain tetap terbuka
+OK   kategori terhapus tidak ada di pilihan model
+OK   kategori dikembalikan dengan 2 ukuran
+OK   tanpa error
+== kat LULUS 22 GAGAL 0
