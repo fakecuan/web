@@ -1,0 +1,39 @@
+name: Uji tab Ukuran r159 (tidak merilis)
+on:
+  push:
+    branches: [uji-r159-ukuran]
+permissions:
+  contents: read
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { gr: [kat, lcust] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Uji
+        env: { GR: "${{ matrix.gr }}" }
+        run: |
+          cp -r uji-r159 /tmp/uji && cd /tmp/uji && npm init -y >/dev/null && npm i --no-audit --no-fund --ignore-scripts puppeteer-core@24 >/dev/null
+          (node srv.js "$GITHUB_WORKSPACE" >/dev/null 2>&1 &) ; sleep 1
+          set +e; mkdir -p hasil
+          case "$GR" in lcust) cd lama; mkdir -p ../hasil; sudo mkdir -p /home/claude/t146; sudo chmod -R 777 /home/claude; timeout 500 node cust.js > ../hasil/lcust.txt 2>&1; cd ..;; l*) cd lama; timeout 500 node u.js ${GR#l} > ../hasil/$GR.txt 2>&1; cd ..;; *) ROOT="$GITHUB_WORKSPACE" timeout 600 node w159.js $GR > hasil/$GR.txt 2>&1;; esac
+          cat hasil/$GR.txt; mkdir -p "$GITHUB_WORKSPACE/hasil" && cp -r hasil/. "$GITHUB_WORKSPACE/hasil/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "hasil-${{ matrix.gr }}", path: hasil }
+  kumpul:
+    needs: uji
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: semua }
+      - name: Simpan hasil ke cabang uji
+        run: |
+          git config user.name uji; git config user.email uji@users.noreply.github.com
+          git checkout -q --orphan hasil-baru && git rm -rq --cached . && git add -f semua && git commit -qm "hasil uji" && git push -q -f origin HEAD:refs/heads/uji-hasil-r159
