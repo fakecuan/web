@@ -1,0 +1,12 @@
+OK   versi r160
+OK   Lihat XL lengan pendek: leher-lis 97,8, leher-selangkangan 74,1, dada 43,2, lengan 29,9
+OK   raglan panjang 7S: bahu tidak ada, leher-lis 67,6, leher-selangkangan 50,1
+OK   jersey XL: panjang baju, tanpa bagian kaki
+OK   tidak ada yang keluar layar
+OK   semua ukuran bawaan terbaca lengkap
+OK   kategori sendiri: terukur, kaki disebut tidak ada
+OK   pola yang diganti: angkanya dari file pengguna
+OK   jersey pendek dewasa tidak lagi terbaca panjang
+OK   Esc menutup Lihat dulu
+OK   tanpa error
+== pc LULUS 11 GAGAL 0

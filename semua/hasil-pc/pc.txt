@@ -1,0 +1,20 @@
+OK   jersey: 14 ukuran, anak dulu
+OK   lengan tidak cocok: diperingatkan
+OK   jersey XL diganti
+OK   nama dengan LS ditolak
+OK   tanda aneh ditolak
+OK   ukuran yang sudah ada ditolak
+OK   jersey panjang XL ditambahkan
+OK   file rusak: diberi tahu, tidak ditambahkan
+OK   jersey XL (diganti) dipakai
+OK   jersey lengan panjang XL bisa dipilih
+OK   jersey M tidak punya lengan panjang: pindah ke pendek
+OK   ukuran yang sedang dipakai dihapus: ditandai, desain tetap
+OK   Terhapus berisi M bawaan
+OK   M dikembalikan
+OK   jersey XL kembali ke bawaan, file pengguna masuk Terhapus
+OK   hapus permanen membuang filenya, yang lain tetap
+OK   tab lain langsung ikut
+OK   Baru → pola lengan panjang
+OK   tanpa error
+== pc LULUS 19 GAGAL 0

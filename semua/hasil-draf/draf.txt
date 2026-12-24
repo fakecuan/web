@@ -1,0 +1,7 @@
+OK   tab 2 memakai kategori
+OK   sesudah dimatikan: tab kategori kembali sama
+OK   desain dengan ukuran yang sudah dihapus tetap terbuka seperti semula
+OK   ganti lengan di ukuran terhapus: tidak diam-diam memakai pola lain
+OK   pindah ke L biasa
+OK   tanpa error
+== draf LULUS 6 GAGAL 0

@@ -1,0 +1,21 @@
+OK   versi r159
+OK   tombol Ukuran di menu utama
+OK   ukuran bawaan XL tetap jalan
+OK   tab Ukuran terbuka: 16 ukuran lengan pendek, urut
+OK   tidak ada yang keluar layar
+OK   Unduh XL: nama & isi utuh
+OK   ganti ditanya dulu
+OK   ditawari memakai pola baru di desain terbuka
+OK   desain terbuka belum berubah
+OK   pola XL baru dipakai, gambar ikut, ukuran tetap XL
+OK   pilih ukuran lain lalu XL lagi: tetap pola baru
+OK   baris XL ditandai sudah diubah
+OK   batal hapus: tetap ada
+OK   4S lengan pendek hilang dari daftar
+OK   Back menutup tab Ukuran
+OK   4S masih ada untuk lengan panjang, lengan pendek tidak dipakai diam-diam
+OK   XXL ditambahkan
+OK   XXL dipakai, nama file ikut
+OK   Back menutup dari yang paling atas
+OK   tanpa error
+== hp LULUS 20 GAGAL 0
