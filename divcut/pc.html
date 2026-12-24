@@ -515,7 +515,7 @@ const fmtD=t=>{if(!isFinite(t))return '';const m=Math.floor(t/60),s=Math.floor(t
 function ev(el,name,ms=8000){return new Promise(r=>{let to;const f=()=>{clearTimeout(to);el.removeEventListener(name,f);r(true);};el.addEventListener(name,f);to=setTimeout(()=>{el.removeEventListener(name,f);r(false);},ms);});}
 async function seekTo(el,t,ms=4000){el.currentTime=t;await ev(el,'seeked',ms);if('requestVideoFrameCallback' in el){await new Promise(r=>{let done=0;const id=el.requestVideoFrameCallback(()=>{if(!done){done=1;r();}});setTimeout(()=>{if(!done){done=1;try{el.cancelVideoFrameCallback(id);}catch(e){}r();}},300);});}}
 let toastT=0;
-function toast(msg,err){const t=$('#toast');t.textContent=msg;t.hidden=false;t.classList.toggle('err',!!err);clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,err?6500:3200);}
+function toast(msg,err){msg=String(msg);if(err&&msg.length>160){console.warn(msg);msg='Ada yang tidak berjalan. Coba ulangi sekali lagi.';}const t=$('#toast');t.textContent=msg;t.hidden=false;t.classList.toggle('err',!!err);clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,err?6500:3200);}
 
 const TRANS=[['fade','Pudar'],['black','Gelap'],['flash','Kilat putih'],['zoomin','Zoom tembus'],['zoomout','Zoom mundur'],['slide','Geser'],['slideup','Geser ke atas'],['whip','Whip pan'],['glitch','Glitch'],['spin','Putar'],['circle','Lingkaran'],['bars','Tirai'],['shake','Guncang'],['blur','Blur']];
 const TSHORT={fade:'P',black:'G',flash:'K',zoomin:'Z',zoomout:'Z',slide:'→',slideup:'↑',whip:'W',glitch:'G',spin:'↻',circle:'○',bars:'≡',shake:'~',blur:'B'};
@@ -2613,8 +2613,10 @@ async function openFromLib(id){
   if(!o){toast('Proyek ini tidak bisa dibuka.',true);return;}
   if(hasContent())saveToLib(false);
   $('#dProj').close();
-  try{o.id=id;load(o);localStorage.setItem(DK,JSON.stringify(o));toast(`Proyek "${o.name}" dibuka.`);document.dispatchEvent(new Event('divcut:opened'));await reconnect();}
-  catch(e){toast('Proyek tidak bisa dibuka: '+e.message,true);}
+  try{o.id=id;load(o);}catch(e){console.error(e);toast('Proyek ini tidak bisa dibuka karena datanya rusak.',true);return;}
+  try{localStorage.setItem(DK,JSON.stringify(serialize()));}catch(e){}
+  toast(`Proyek "${o.name}" dibuka.`);document.dispatchEvent(new Event('divcut:opened'));
+  try{await reconnect();}catch(e){console.error(e);}
 }
 function openLib(){renderLibList();if(!$('#dProj').open)$('#dProj').showModal();}
 $('#bProj').onclick=openLib;$('#pClose').onclick=()=>$('#dProj').close();
@@ -2965,7 +2967,7 @@ function tplUse(id){
   const t=tplList().find(x=>x.id===id);if(!t)return;
   if(hasContent())saveToLib(false);
   const o=JSON.parse(JSON.stringify(t.o));o.id=null;o.name=t.name.replace(/\s*\(template\)\s*$/,'')+' baru';
-  try{load(o);}catch(e){toast('Template tidak bisa dibuka: '+e.message,true);return;}
+  try{load(o);}catch(e){(console.error(e),toast('Template ini tidak bisa dibuka karena datanya rusak.',true));return;}
   saveToLib(true);$('#dProj').close();document.dispatchEvent(new Event('divcut:opened'));
   setTimeout(tplFillAsk,400);
 }
