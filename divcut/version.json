@@ -1,5 +1,5 @@
 {
- "versionCode": 48,
- "versionName": "5.7",
- "notes": "Video langsung terbaca lewat Android, tidak loading terus. Tombol Sambungkan menampilkan daftar nama file di HP supaya mudah dicari."
+ "versionCode": 49,
+ "versionName": "5.8",
+ "notes": "Ganti klip dan daftar file di HP sekarang pakai gambar video. Klip tanpa file punya tombol Ganti video, dari Media atau dari HP."
 }
