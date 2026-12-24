@@ -30,7 +30,7 @@ const ver=()=>(/versionName=(\S+)/.exec(sh('dumpsys package '+PKG))||[])[1];
 const top=async code=>{const d=await cdp('Runtime.evaluate',{expression:code,awaitPromise:true,returnByValue:true});return d.result.result&&d.result.result.value};
 const upd=()=>{adb('root');return sh('am start -n '+PKG+'/.UpdateActivity')};
 const INSTALL=/^(Update|Install)$/i;
-(async()=>{const GR=process.env.GR;sh('logcat -G 16M');sh('appops set '+PKG+' MANAGE_EXTERNAL_STORAGE allow');sh('pm grant '+PKG+' android.permission.POST_NOTIFICATIONS');sh('settings put global stay_on_while_plugged_in 3');sh('settings put global package_verifier_enable 0');
+(async()=>{const GR=process.env.GR[0];sh('logcat -G 16M');sh('appops set '+PKG+' MANAGE_EXTERNAL_STORAGE allow');sh('pm grant '+PKG+' android.permission.POST_NOTIFICATIONS');sh('settings put global stay_on_while_plugged_in 3');sh('settings put global package_verifier_enable 0');
  await get('/ctl');ok('terpasang 1.10',ver()==='1.10',ver());
  if(GR==='a'){
  await start();ok('tidak ada bilah Unduh lama di halaman',await ev(`!document.querySelector('#apkupd')`));
@@ -76,4 +76,4 @@ const INSTALL=/^(Update|Install)$/i;
  const cf=await seen(/Do you want to (update|install)/i,120000);const d=(await dlog()).find(x=>x.ev==='done');ok('layar pasang baru muncul setelah file selesai diunggah utuh',cf&&d&&d.size===d.want,d);
  await tap(INSTALL);ok('terpasang 1.11',await until(()=>ver()==='1.11',60000,1000),ver());ok('tidak ada notifikasi gagal simpan',!notifs().some(x=>/Gagal/.test(x.t)),notifs());
  }
- console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)})().catch(async e=>{console.log('##ERROR',e.stack);shot('error');console.log('##LAYAR',texts(dump()).slice(0,800));console.log(adb('logcat','-d','-t','400').split('\n').filter(x=>/divaskin|AndroidRuntime|PackageInstaller|ActivityTaskManager/i.test(x)).join('\n').slice(-6000));console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)});
+ console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)})().catch(async e=>{console.log('##ERROR',e.stack.split('\n').slice(0,1)+' '+(ws&&ws.readyState));console.log(adb('logcat','-d','-b','all').split('\n').filter(x=>/am_kill|am_proc_died|am_proc_start|am_crash|am_anr|FATAL|lowmemorykiller.*[Kk]ill|has died|RenderProcess|render process|wm_finish_activity|wm_set_resumed|Force stopping/i.test(x)).slice(-45).map(x=>'##LOG '+x.slice(0,300)).join('\n'));console.log('##LOG',sh('cat /proc/meminfo | head -3').replace(/\n/g,' '));shot('error');console.log('##LAYAR',texts(dump()).slice(0,800));console.log(adb('logcat','-d','-t','400').split('\n').filter(x=>/divaskin|AndroidRuntime|PackageInstaller|ActivityTaskManager/i.test(x)).join('\n').slice(-6000));console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)});
