@@ -601,12 +601,12 @@ function loadMeta(m){
       if(ok&&metaV.duration===Infinity){metaV.currentTime=1e9;await ev(metaV,'durationchange',4000);}
     }
     m.dur=isFinite(metaV.duration)&&metaV.duration>0?metaV.duration:0;m.w=metaV.videoWidth;m.h=metaV.videoHeight;
-    if(m.kind==='video'&&!m.w)m.kind='audio';
+    if(m.kind==='video'&&!m.w&&m.dur>0)m.kind='audio';
     if(!m.dur){m.bad=true;}
     m.ready=true;metaV.removeAttribute('src');metaV.load();
   }).then(()=>{renderLib();renderAutoVids();refreshMusicSel();if(m.kind==='video')queueFrames(m);if(m.kind!=='image')decodeAudio(m).then(()=>{if(P.clips.some(c=>c.media===m.id))renderTL();});
     for(const c of P.clips)if(c.media===m.id)fixClipToMedia(c,m);rebuild();renderTL();dirty=true;
-    if(m.bad)toast(`"${m.name}" tidak bisa dibaca browser ini. Coba format MP4 (H.264) untuk video atau MP3 untuk audio.`,true);});
+    if(m.bad)dvMetaFail(m);else m._mf=0;});
   return metaBusy;
 }
 function fixClipToMedia(c,m){if(c.kind==='video'||c.kind==='audio'){if(m.dur&&c.in+c.dur*(c.speed||1)>m.dur+.05){c.dur=Math.max(MINLEN,(m.dur-c.in)/(c.speed||1));}}}
@@ -3124,13 +3124,39 @@ let dvT=0;
 {const _g=grab;grab=function(c,m){const s=_g(c,m);if(s)s.used=performance.now();return s;};}
 {const _sm=syncMedia;syncMedia=function(t,run){_sm(t,run);
   const now=performance.now();
+  // 5.6: a big 4K file can take a while to start. Restart a player only once per file, and only when it failed
+  // or has not even read the file's header after 15 s; restarting every few seconds kept the phone busy reading the same file.
   for(const s of pool){if(!s.cid||!s.url){s.stuck=0;continue;}
     if(s.el.readyState>=2&&!s.el.error){s.stuck=0;continue;}
     if(!s.stuck){s.stuck=now;continue;}
-    if(now-s.stuck>4000){s.stuck=now;try{const u=s.url;s.el.removeAttribute('src');s.el.load();s.el.src=u;}catch(e){}}}
+    if(s.rl!==s.url&&(s.el.error||(s.el.readyState===0&&now-s.stuck>15000))){s.stuck=now;s.rl=s.url;try{const u=s.url;s.el.removeAttribute('src');s.el.load();s.el.src=u;}catch(e){}}}
   const idle=pool.filter(s=>!s.cid&&s.url);
   if(idle.length>2){idle.sort((a,b)=>(a.used||0)-(b.used||0));for(const s of idle.slice(0,idle.length-2)){try{s.el.removeAttribute('src');s.el.load();}catch(e){}s.url=null;s.mid=null;}}
 };}
+
+/* 5.6: a file that did not open is tried again before it is called unreadable.
+   Before, one slow start (15 s without the file's details) marked it unreadable for the whole session. */
+async function dvMetaFail(m){
+  m._mf=(m._mf||0)+1;let gone=false;
+  if(String(m.url||'').startsWith('https://sorot.invalid/media')){
+    try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);const r=await fetch(m.url,{headers:{Range:'bytes=0-1'},signal:ac.signal});clearTimeout(tm);gone=r.status===404;try{r.body&&r.body.cancel();}catch(e){}}catch(e){}
+  }
+  if(gone){
+    const NV=window.SorotNative;let ref=null;
+    if(NV&&NV.findMedia&&!m._mfFind){m._mfFind=1;try{ref=NV.findMedia(m.name,m.size||0,m.kind)||null;}catch(e){}}
+    if(ref&&typeof dvLink==='function'){dvLink(m,ref);return;}
+  }else if(m._mf<=2){
+    // free the players that are not in use, wait a moment, then read the file's details again
+    for(const s of pool)if(!s.cid&&s.url){try{s.el.removeAttribute('src');s.el.load();}catch(e){}s.url=null;s.mid=null;}
+    await new Promise(r=>setTimeout(r,2000*m._mf));
+    m.bad=false;m.ready=false;loadMeta(m);return;
+  }
+  m._mf=0;m._mfFind=0;
+  toast(gone?`"${m.name}" tidak ditemukan di HP. Pilih ulang file itu di Media.`:`"${m.name}" belum bisa dibuka. Tutup lalu buka lagi proyeknya untuk mencoba lagi.`,true);
+}
+/* waveforms: read one file at a time, so several big videos are not loaded into memory together */
+{const _da=decodeAudio;let daQ=Promise.resolve();decodeAudio=function(m){if(m._dec)return m._dec;const p=daQ.then(()=>{m._dec=null;return _da(m);});daQ=p.then(()=>{},()=>{});m._dec=p;return p;};}
+{const st=document.createElement('style');st.textContent='#toast{overflow-wrap:anywhere;word-break:break-word;line-height:1.4}';document.head.appendChild(st);}
 
 window.__divcut={P,MEDIA,pool,seek,play,pause,get T(){return T;},splitAt,undo,redo,addFiles,changed};
 }

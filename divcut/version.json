@@ -1,5 +1,5 @@
 {
- "versionCode": 46,
- "versionName": "5.5",
- "notes": "Proyek terbuka lebih cepat: gambar kecil, gelombang suara dan salinan 1080p dipakai ulang. Pratinjau tidak lagi hitam saat video masih dimuat."
+ "versionCode": 47,
+ "versionName": "5.6",
+ "notes": "File yang lambat terbuka tidak lagi langsung dianggap rusak: Divcut mencoba lagi dan mencari filenya di HP. Video 4K tidak lagi dimuat ulang terus-menerus."
 }
