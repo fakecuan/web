@@ -1,0 +1,10 @@
+OK   simpan gagal: tidak ada pemberitahuan, layar tidak macet
+OK   simpan dibatalkan: tidak ada pemberitahuan
+OK   tidak ada internet saat menghapus: file tetap ada, bisa dicoba lagi
+OK   ditolak Drive: diberi tahu
+OK   file yang dipakai hilang: tidak ada yang dihapus
+OK   dicoba lagi berhasil
+OK   internet putus setelah simpan: simpan tetap berhasil, tanpa pesan gagal
+OK   login Google habis: tidak membuka halaman login sendiri
+OK   tanpa error
+== gagal LULUS 9 GAGAL 0

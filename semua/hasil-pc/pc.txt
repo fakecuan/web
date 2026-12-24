@@ -1,0 +1,9 @@
+OK   PC: simpan ukuran sama, tidak ada pemberitahuan
+OK   PC: diberi tahu 7S
+OK   PC: 2 file
+OK   PC: hanya 7S yang terhapus
+OK   PC: tujuan tetap 5S
+OK   PC: simpan lagi ke 5S tanpa pertanyaan
+OK   PC: menimpa file lama sendiri tidak dianggap 2 file
+OK   tanpa error
+== pc LULUS 8 GAGAL 0

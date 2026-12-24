@@ -1,0 +1,25 @@
+OK   tanda belum disimpan tetap ada selama unggah
+OK   Drive: diserahkan ke layanan Android (PATCH file yang sama, token, gambar kecil)
+OK   penahan dimulai sebelum file disiapkan, dilepas setelah diserahkan
+OK   selesai: tanda hilang, status Tersimpan
+OK   gagal: tanda tetap, pesan tampil, tidak ada notifikasi dobel
+OK   login habis: masuk lagi lalu tersimpan
+OK   perangkat: ditulis layanan Android
+OK   jeda antar langkah tidak memakai timer saat di latar
+OK   gagal saat menyiapkan → notifikasi gagal
+OK   simpan ulang di latar berhasil
+OK   PDF: penahan + ditulis layanan, penahan dilepas
+OK   Edit pola: susunan disimpan lewat layanan
+OK   Edit pola: PDF lewat layanan
+OK   tanpa error
+OK   notifikasi dimatikan → diberi tahu
+OK   APK lama: simpan ke perangkat seperti sebelumnya
+OK   APK lama: unggah Drive seperti sebelumnya
+LULUS 17 GAGAL 0
+OK   masih di sesi yang sama: langsung menulis ke file itu
+setelah dibuka lagi {"n":"KENZIE 7S","named":true,"h":false}
+OK   tab dibuka lagi: muncul "Simpan ke…" dengan Google Drive, bukan pemilih Android
+OK   tersimpan ke folder Drive yang dipilih
+OK   dibuka lagi setelah simpan ke Drive: Simpan menimpa file Drive yang sama tanpa bertanya
+OK   tujuan hilang (unggah pertama gagal): "Simpan ke…" lagi
+OK   tanpa error

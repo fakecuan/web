@@ -1,0 +1,11 @@
+OK   Back menutup jendela, tidak ada yang dihapus
+OK   tidak ditanya terus setelah ditutup
+OK   ukuran ketiga: ditanya lagi, 5S dan 7S disebut
+OK   3 file tampil
+OK   tidak bisa menandai semua file
+OK   Simpan semuanya: tidak ada yang dihapus
+OK   Simpan semuanya diingat
+OK   hapus yang baru: diberi tahu tab masih 4S
+OK   file baru dihapus: tujuan pindah ke file yang dipakai, titik oranye menyala
+OK   tanpa error
+== pilihan LULUS 10 GAGAL 0

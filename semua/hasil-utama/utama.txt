@@ -1,0 +1,11 @@
+OK   simpan ukuran sama: tidak ada pemberitahuan
+OK   ganti ke 5S lalu simpan: pemberitahuan menyebut 7S saja
+OK   file 5S baru ada, 7S masih ada
+OK   editor tetap bisa dipakai saat bilah tampil
+OK   jendela: tepat 2 file, belum ada yang ditandai, tombol Hapus mati
+OK   7S ditandai
+OK   hanya 7S yang dipindah ke Sampah (bukan hapus permanen)
+OK   tujuan Simpan = file 5S
+OK   simpan lagi menimpa file 5S yang sama, tanpa pemberitahuan
+OK   tanpa error
+== utama LULUS 10 GAGAL 0

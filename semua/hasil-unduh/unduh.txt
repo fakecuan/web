@@ -1,0 +1,34 @@
+OK   APK baru: Unduh PNG preview tanpa layar tunggu, tersimpan
+OK   APK baru: Unduh PNG preview penahan dilepas
+OK   APK baru: Unduh video tanpa layar tunggu, tersimpan
+OK   APK baru: Unduh video penahan dilepas
+OK   simpan file: teks layar tunggu tidak terpotong
+OK   simpan file: layar tunggu tertutup
+OK   Lanjut bekerja menutup layar, simpan tetap jalan
+OK   simpan kedua saat yang pertama berjalan ditahan
+OK   selesai: perubahan sesudahnya tetap bertanda belum disimpan
+OK   tombol kembali menutup layar
+OK   tanpa perubahan: tanda hilang setelah selesai
+OK   layanan macet: pindah ke cara lama, selesai
+OK   APK baru: tanpa error
+OK   APK 1.8: Unduh PNG preview tanpa layar tunggu, tersimpan
+OK   APK 1.8: Unduh video tanpa layar tunggu, tersimpan
+OK   APK 1.8: tanpa error
+LULUS 16 GAGAL 0
+ERR TypeError: Cannot read properties of null (reading '0')
+    at /tmp/uji/t5.js:5:135
+OK   selama mengunduh: progres + tombol Lanjut bekerja
+OK   file terbuka di tab itu, tertaut ke file Drive-nya
+OK   diserahkan ke layanan Android, bukan halaman
+OK   salinan sementara dihapus, penjaga dilepas setelah terbuka
+OK   gagal: isi tab tetap, pesan tampil
+OK   login habis: masuk lagi lalu file terbuka
+OK   Lanjut bekerja: layar & jendela file tertutup, unduhan diteruskan
+OK   setelah selesai: terbuka di tab baru, tertaut ke Drive
+OK   tab lama yang belum disimpan tidak tersentuh
+OK   penjaga dilepas
+OK   ambil motif: tombol Batalkan unduhan
+OK   tab ditutup saat mengunduh: unduhan dibatalkan
+OK   tanpa error
+OK   file terbuka di tab itu, tertaut ke file Drive-nya
+OK   APK lama: mengunduh dari halaman seperti sebelumnya

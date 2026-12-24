@@ -1,0 +1,6 @@
+OK   memori HP: diberi tahu
+OK   memori HP: file ditampilkan, tanpa tombol Hapus
+OK   simpan latar belakang ke Drive: diberi tahu
+OK   7S ke Sampah
+OK   tanpa error
+== apk LULUS 5 GAGAL 0
