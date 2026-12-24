@@ -1,5 +1,5 @@
 {
- "versionCode": 45,
- "versionName": "5.4",
- "notes": "Proyek dengan transisi bisa dibuka lagi tanpa pesan galat, dan filenya tersambung sendiri. Pesan galat dibuat pendek."
+ "versionCode": 46,
+ "versionName": "5.5",
+ "notes": "Proyek terbuka lebih cepat: gambar kecil, gelombang suara dan salinan 1080p dipakai ulang. Pratinjau tidak lagi hitam saat video masih dimuat."
 }
