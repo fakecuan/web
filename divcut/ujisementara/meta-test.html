@@ -3589,7 +3589,7 @@ function dvFix(c){
     if(m&&!m.missing&&!m.bad)continue;
     const b=document.createElement('button');b.type='button';b.className='dvfix';b.textContent=c.kind==='audio'?'Ganti audio':'Ganti video';
     b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('mousedown',e=>e.stopPropagation());b.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
-    b.onclick=e=>{e.stopPropagation();e.preventDefault();dvFix(c);};el.appendChild(b);}}catch(e){}
+    b.onclick=e=>{e.stopPropagation();e.preventDefault();dvFix(c);};el.appendChild(b);}dvConNeed();}catch(e){}
   return r;};}
 /* the properties of such a clip offer the same */
 {const _ct=clipTools;clipTools=function(box,c,m){_ct(box,c,m);
@@ -3902,5 +3902,3 @@ const be=document.getElementById('bExport');if(be)be.addEventListener('click',()
 </script>
 </body>
 </html>
-
-<!-- test page v2 -->
