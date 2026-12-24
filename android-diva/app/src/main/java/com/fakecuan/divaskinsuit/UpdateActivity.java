@@ -285,7 +285,7 @@ public class UpdateActivity extends Activity {
     /** memasang menutup aplikasi, jadi tunggu simpanan ke Drive / perangkat selesai */
     void waitSaves() throws Exception {
         if (SaveService.idle()) return;
-        show("Versi baru sudah terunduh. Menunggu file selesai disimpan dulu…", WAIT, null, null);
+        show("Versi baru sudah terunduh. Menunggu file selesai disimpan atau diunduh dulu…", WAIT, null, null);
         while (!SaveService.idle() && !gone) Thread.sleep(400);
     }
 

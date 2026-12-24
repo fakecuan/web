@@ -33,21 +33,24 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Simpan di latar belakang. Selama ada simpanan berjalan, layanan ini aktif (foreground service) supaya Android
+ * Simpan dan unduh di latar belakang. Selama ada pekerjaan berjalan, layanan ini aktif (foreground service) supaya Android
  * tidak menghentikan aplikasi saat pengguna pindah ke aplikasi lain, dan menampilkan progresnya di bar notifikasi.
  *
  * Hold = halaman web sedang menyiapkan file (masih butuh WebView).
  * Job  = file sudah lengkap di memori aplikasi; unggah / tulis dikerjakan di sini tanpa halaman web.
+ *        Unduhan dari Drive (load) juga Job; setelah lengkap, Hold "open" menjaga aplikasi selama halaman membuka filenya.
  */
 public class SaveService extends Service {
     static final String CH_RUN = "simpan_proses_v1", CH_DONE = "simpan_hasil_v1", PREFS = "simpan_berjalan";
-    static final int ID_RUN = 7001, ID_DONE = 7002, ID_ASK = 7003;
+    static final int ID_RUN = 7001, ID_DONE = 7002, ID_ASK = 7003, ID_LOAD = 7005;
     /** halaman tidak memberi kabar selama ini = dianggap berhenti */
-    static final long HOLD_MS = 15 * 60 * 1000;
+    static final long HOLD_MS = 15 * 60 * 1000, OPEN_MS = 3 * 60 * 1000;
 
     static class Hold {
         String name, text = "";
         int pct = -1;
+        /** file unduhan sedang dibuka halaman */
+        boolean open;
         long seen = System.currentTimeMillis();
     }
 
@@ -58,6 +61,14 @@ public class SaveService extends Service {
         volatile int code;
         volatile long sent, total;
         volatile boolean waiting;
+        // unduhan
+        boolean load;
+        DriveDownload dl;
+        File file;
+        /** {name, gd} untuk dibuka lagi kalau halamannya hilang; kosong = hanya bisa dipakai halaman yang memintanya */
+        String again = "";
+        /** halaman yang memintanya sudah tidak ada */
+        volatile boolean orphan;
     }
 
     static final Map<String, Hold> HOLDS = new LinkedHashMap<>();
@@ -103,12 +114,16 @@ public class SaveService extends Service {
             h = HOLDS.remove(id);
         }
         unmark(c, id);
-        if (h != null && msg != null && !msg.isEmpty()) failed(c, h.name, msg);
+        if (h != null && msg != null && !msg.isEmpty()) {
+            if (h.open) failedLoad(c, h.name, msg);
+            else failed(c, h.name, msg);
+        }
         kick();
     }
 
     /** halaman web hilang (ditutup / dimuat ulang / kehabisan memori) saat masih menyiapkan file */
     static void releaseAll(Context c, String msg) {
+        orphans(c);
         String[] ids;
         synchronized (JOBS) {
             ids = HOLDS.keySet().toArray(new String[0]);
@@ -161,6 +176,188 @@ public class SaveService extends Service {
         return j;
     }
 
+    // ---------- unduhan dari Google Drive ----------
+
+    static Job load(Context c, String fileId, String name, String token, long size, String again) {
+        Job j = new Job();
+        j.load = true;
+        j.again = again;
+        add(c, j, name, true, Math.max(0, size), "u");
+        j.file = new File(loadDir(c), j.id + ".bin");
+        j.dl = new DriveDownload(j.file, fileId, token, size, new DriveUpload.Host() {
+            @Override
+            public void sent(long n, long total) {
+                j.sent = n;
+                if (total > 0) j.total = total;
+            }
+
+            @Override
+            public void waiting(boolean w) {
+                j.waiting = w;
+            }
+
+            @Override
+            public boolean online() {
+                return SaveService.online(c);
+            }
+        });
+        new Thread(() -> {
+            String err = null;
+            int code = 0;
+            try {
+                j.dl.run();
+            } catch (DriveUpload.Fail e) {
+                err = e.getMessage();
+                code = e.code;
+            } catch (Throwable e) {
+                err = String.valueOf(e.getMessage());
+            }
+            loaded(c, j, err, code);
+        }, "unduh-drive").start();
+        return j;
+    }
+
+    private static void loaded(Context c, Job j, String err, int code) {
+        boolean deliver = false, lost;
+        synchronized (JOBS) { // bergantian dengan orphans()
+            lost = j.orphan && j.again.isEmpty();
+            if (err == null && !lost) {
+                if (!j.again.isEmpty()) try (FileOutputStream o = new FileOutputStream(record(j.file))) {
+                    o.write(j.again.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } catch (IOException ignored) {
+                }
+                deliver = j.orphan;
+                if (!deliver) opening(j.id, j.name);
+            } else j.file.delete();
+            j.sent = err == null ? j.total : j.sent;
+            j.msg = err == null ? "" : err;
+            j.code = code;
+            unmark(c, j.id);
+            j.state = err == null ? "ok" : "err";
+        }
+        if (code != -1 && (err != null || lost)) {
+            if (j.orphan || !front()) failedLoad(c, j.name, err != null ? err : "Halamannya sudah ditutup.");
+        } else if (code != -1 && !front()) {
+            note(c, j.name, ID_LOAD, android.R.drawable.stat_sys_download_done, "Selesai diunduh: " + j.name,
+                    "Ketuk untuk melihatnya di aplikasi (" + mb(j.total) + " MB).");
+        }
+        kick();
+        if (deliver) MAIN.post(SaveService::deliver);
+    }
+
+    static boolean front() {
+        MainActivity m = MainActivity.self;
+        return m != null && m.resumed;
+    }
+
+    /** halaman hilang (dimuat ulang / ditutup): unduhan tetap jalan, filenya dibuka lewat incoming() */
+    private static void orphans(Context c) {
+        synchronized (JOBS) {
+            for (Job j : JOBS.values()) if (j.load) {
+                j.orphan = true;
+                // sudah terunduh tapi belum sempat diambil halaman: tetap ada di loadDir
+                if (record(j.file).exists()) HOLDS.remove(j.id);
+            }
+        }
+    }
+
+    static void deliver() {
+        MainActivity m = MainActivity.self;
+        if (m != null && m.web != null)
+            m.web.evaluateJavascript("(!window.__TABS||__TABS.count())&&window.__divaIncoming&&__divaIncoming()", null);
+    }
+
+    static Job job(String id) {
+        synchronized (JOBS) {
+            return JOBS.get(id);
+        }
+    }
+
+    /** halaman sudah memegang isi file */
+    static void loadTaken(Context c, String id) {
+        if (!id.matches("u[0-9a-f]+")) return;
+        synchronized (JOBS) {
+            File f = new File(loadDir(c), id + ".bin");
+            record(f).delete();
+            f.delete();
+        }
+    }
+
+    /** aplikasi tetap dijaga selama halaman membuka file unduhan */
+    private static void opening(String id, String name) {
+        Hold h = new Hold();
+        h.name = name;
+        h.open = true;
+        synchronized (JOBS) {
+            HOLDS.put(id, h);
+        }
+    }
+
+    /** pengguna lanjut bekerja di tab itu: filenya nanti dibuka di tab lain */
+    static void loadLater(String id) {
+        Job j = job(id);
+        if (j == null || !j.load) return;
+        synchronized (JOBS) {
+            j.orphan = true;
+            if (record(j.file).exists()) HOLDS.remove(id);
+        }
+        if ("ok".equals(j.state)) MAIN.post(SaveService::deliver);
+    }
+
+    /** unduhan dibatalkan, atau tabnya ditutup pengguna */
+    static void loadCancel(Context c, String id) {
+        Job j = job(id);
+        if (j == null || !j.load) return;
+        j.dl.cancel();
+        if (!"run".equals(j.state)) loadTaken(c, id);
+        release(c, id, "");
+    }
+
+    static File loadDir(Context c) {
+        File d = new File(c.getFilesDir(), "unduh");
+        d.mkdirs();
+        return d;
+    }
+
+    static File record(File bin) {
+        return new File(bin.getPath().replaceAll("\\.bin$", ".json"));
+    }
+
+    /** unduhan selesai yang halamannya sudah tidak ada; diambil satu per satu. Catatannya dihapus dulu: file yang membuat
+     *  aplikasi mati saat dibuka tidak dibuka berulang-ulang */
+    static JSONObject nextLoad(Context c) {
+        File[] l = loadDir(c).listFiles();
+        if (l == null) return null;
+        for (File r : l) {
+            if (!r.getName().endsWith(".json")) continue;
+            String id = r.getName().replaceAll("\\.json$", "");
+            Job j = job(id);
+            if (j != null && !j.orphan) continue;
+            try (InputStream in = new FileInputStream(r)) {
+                byte[] b = new byte[(int) r.length()];
+                int n = in.read(b);
+                JSONObject o = new JSONObject(new String(b, 0, Math.max(0, n), java.nio.charset.StandardCharsets.UTF_8));
+                o.put("load", id);
+                if (!r.delete()) continue;
+                opening(id, o.optString("name"));
+                up(c);
+                return o;
+            } catch (Exception e) {
+                r.delete();
+            }
+        }
+        return null;
+    }
+
+    /** aplikasi sudah dibuka: pemberitahuan "Selesai diunduh" tidak perlu lagi */
+    static void seen(Context c) {
+        try {
+            for (android.service.notification.StatusBarNotification n : manager(c).getActiveNotifications())
+                if (n.getId() == ID_LOAD) manager(c).cancel(n.getTag(), ID_LOAD);
+        } catch (Exception ignored) {
+        }
+    }
+
     static String status(String id) {
         Job j;
         synchronized (JOBS) {
@@ -186,8 +383,11 @@ public class SaveService extends Service {
     // ---------- pekerjaan ----------
 
     private static Job add(Context c, String name, boolean drive, long total) {
-        Job j = new Job();
-        j.id = "j" + UUID.randomUUID().toString().substring(0, 8);
+        return add(c, new Job(), name, drive, total, "j");
+    }
+
+    private static Job add(Context c, Job j, String name, boolean drive, long total, String kind) {
+        j.id = kind + UUID.randomUUID().toString().substring(0, 8);
         j.name = name;
         j.drive = drive;
         j.total = total;
@@ -211,7 +411,7 @@ public class SaveService extends Service {
         j.code = code;
         if (err == null) {
             j.sent = j.total;
-            note(c, "ok:" + j.name, android.R.drawable.stat_sys_upload_done,
+            note(c, j.name, ID_DONE, android.R.drawable.stat_sys_upload_done,
                     j.drive ? "Tersimpan di Google Drive" : "Tersimpan di perangkat", j.name + " (" + mb(j.total) + " MB)");
         } else {
             j.msg = err;
@@ -300,11 +500,21 @@ public class SaveService extends Service {
     static void leftovers(Context c) {
         if (!idle()) return;
         SharedPreferences p = prefs(c);
-        for (Object n : p.getAll().values())
-            failed(c, String.valueOf(n), "Aplikasi dihentikan sebelum selesai.");
+        for (Map.Entry<String, ?> e : p.getAll().entrySet()) {
+            String n = String.valueOf(e.getValue()), why = "Aplikasi dihentikan sebelum selesai.";
+            if (e.getKey().startsWith("u")) failedLoad(c, n, why);
+            else failed(c, n, why);
+        }
         p.edit().clear().commit();
         File[] l = spoolDir(c).listFiles();
         if (l != null) for (File f : l) f.delete();
+        // unduhan: simpan hanya yang lengkap dan belum sempat dibuka, paling lama sehari
+        l = loadDir(c).listFiles();
+        long day = System.currentTimeMillis() - 24 * 60 * 60 * 1000L;
+        if (l != null) for (File f : l) {
+            boolean rec = f.getName().endsWith(".json"), whole = rec ? new File(f.getPath().replaceAll("\\.json$", ".bin")).exists() : record(f).exists();
+            if (!whole || f.lastModified() < day) f.delete();
+        }
     }
 
     static boolean online(Context c) {
@@ -338,12 +548,16 @@ public class SaveService extends Service {
         ticking = false;
         SaveService s = self;
         if (s == null) return;
-        long old = System.currentTimeMillis() - HOLD_MS;
+        long t = System.currentTimeMillis();
         String dead = null;
+        boolean quiet = false;
         synchronized (JOBS) {
-            for (Map.Entry<String, Hold> e : HOLDS.entrySet()) if (e.getValue().seen < old) dead = e.getKey();
+            for (Map.Entry<String, Hold> e : HOLDS.entrySet()) if (e.getValue().seen < t - (e.getValue().open ? OPEN_MS : HOLD_MS)) {
+                dead = e.getKey();
+                quiet = e.getValue().open;
+            }
         }
-        if (dead != null) release(s, dead, "Penyiapan file berhenti di tengah jalan.");
+        if (dead != null) release(s, dead, quiet ? "" : "Penyiapan file berhenti di tengah jalan.");
         if (idle()) {
             s.stopForeground(STOP_FOREGROUND_REMOVE);
             shown = "";
@@ -422,12 +636,12 @@ public class SaveService extends Service {
 
     static void channels(Context c) {
         NotificationManager nm = manager(c);
-        NotificationChannel a = new NotificationChannel(CH_RUN, "Proses simpan", NotificationManager.IMPORTANCE_LOW);
-        a.setDescription("Progres menyimpan file ke Google Drive atau perangkat");
+        NotificationChannel a = new NotificationChannel(CH_RUN, "Proses simpan dan unduh", NotificationManager.IMPORTANCE_LOW);
+        a.setDescription("Progres menyimpan file dan mengunduh dari Google Drive");
         a.setShowBadge(false);
         nm.createNotificationChannel(a);
-        NotificationChannel b = new NotificationChannel(CH_DONE, "Hasil simpan", NotificationManager.IMPORTANCE_DEFAULT);
-        b.setDescription("Pemberitahuan saat file berhasil atau gagal disimpan");
+        NotificationChannel b = new NotificationChannel(CH_DONE, "Hasil simpan dan unduh", NotificationManager.IMPORTANCE_DEFAULT);
+        b.setDescription("Pemberitahuan saat file berhasil atau gagal disimpan atau diunduh");
         nm.createNotificationChannel(b);
     }
 
@@ -456,17 +670,20 @@ public class SaveService extends Service {
         String title, text;
         int pct = -1;
         if (j != null) {
-            title = "Menyimpan " + j.name;
+            title = (j.load ? "Mengunduh " : "Menyimpan ") + j.name;
             if (j.waiting) text = "Menunggu koneksi internet, dilanjutkan otomatis";
             else {
                 if (j.total > 0) pct = (int) (j.sent * 100 / j.total);
-                text = (j.drive ? "Mengunggah ke Google Drive · " : "Menulis ke perangkat · ") + mb(j.sent) + " / " + mb(j.total) + " MB";
+                text = (j.load ? "Dari Google Drive · " : j.drive ? "Mengunggah ke Google Drive · " : "Menulis ke perangkat · ") + mb(j.sent) + (j.total > 0 ? " / " + mb(j.total) : "") + " MB";
                 if (pct >= 100) {
                     pct = -1;
-                    text = j.drive ? "Menunggu konfirmasi Google Drive…" : "Menyelesaikan file…";
+                    text = j.load ? "Menyelesaikan file…" : j.drive ? "Menunggu konfirmasi Google Drive…" : "Menyelesaikan file…";
                 }
             }
             if (more > 0) text += " · " + more + " file lagi";
+        } else if (h != null && h.open) {
+            title = "Membuka " + h.name;
+            text = "File sudah terunduh, sedang dibuka";
         } else {
             title = "Menyiapkan " + (h == null || h.name == null || h.name.isEmpty() ? "file" : h.name);
             text = h == null || h.text.isEmpty() ? "File sedang disiapkan untuk disimpan" : h.text;
@@ -476,7 +693,7 @@ public class SaveService extends Service {
         if (!force && key.equals(shown)) return null;
         shown = key;
         Notification.Builder b = new Notification.Builder(this, CH_RUN)
-                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setSmallIcon((j != null ? j.load : h != null && h.open) ? android.R.drawable.stat_sys_download : android.R.drawable.stat_sys_upload)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setOngoing(true)
@@ -489,15 +706,21 @@ public class SaveService extends Service {
     }
 
     static void failed(Context c, String name, String msg) {
-        note(c, "err:" + name, android.R.drawable.stat_notify_error, "Gagal menyimpan " + name,
-                (msg.matches("(?s).*[.!?]\\s*") ? msg.trim() : msg + ".") + " Buka aplikasi lalu simpan lagi.");
+        note(c, name, ID_DONE, android.R.drawable.stat_notify_error, "Gagal menyimpan " + name, dot(msg) + " Buka aplikasi lalu simpan lagi.");
+    }
+
+    static void failedLoad(Context c, String name, String msg) {
+        note(c, name, ID_DONE, android.R.drawable.stat_notify_error, "Gagal mengunduh " + name, dot(msg) + " Buka aplikasi lalu buka filenya lagi.");
+    }
+
+    private static String dot(String msg) {
+        return msg.matches("(?s).*[.!?]\\s*") ? msg.trim() : msg + ".";
     }
 
     /** satu notifikasi per nama file, supaya simpan berulang tidak menumpuk */
-    private static void note(Context c, String tag, int icon, String title, String text) {
+    private static void note(Context c, String name, int id, int icon, String title, String text) {
         try {
             channels(c);
-            String name = tag.substring(tag.indexOf(':') + 1);
             Notification n = new Notification.Builder(c, CH_DONE)
                     .setSmallIcon(icon)
                     .setContentTitle(title)
@@ -507,7 +730,7 @@ public class SaveService extends Service {
                     .setShowWhen(true)
                     .setContentIntent(openApp(c))
                     .build();
-            manager(c).notify(name, ID_DONE, n);
+            manager(c).notify(name, id, n);
         } catch (Exception ignored) {
         }
     }
