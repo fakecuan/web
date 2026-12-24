@@ -743,13 +743,13 @@ function syncMedia(t,run){
   for(const c of need){
     const m=MEDIA.get(c.media);let s=slotOf(c);if(!s){s=grab(c,m);if(!s)continue;}
     const el=s.el,md=m.dur||el.duration||0,vis=t>=c._vs&&t<c._ve;
-    let st=srcTime(c,vis?t:c._vs);const hi=Math.max(0,md-.05);const frozen=st<0||st>hi;st=clamp(st,0,hi);
+    let st=srcTime(c,vis?t:c._vs);const hi=Math.max(0,md-.05);const frozen=st<0||st>hi||!!c.freeze;st=clamp(st,0,hi);
     if(el.readyState<1){setG(s,0);continue;}
     if(vis&&run&&!frozen){
-      const rate=clamp(c.speed||1,.0625,16);if(el.playbackRate!==rate){el.playbackRate=rate;el.preservesPitch=true;}
+      const rate=clamp(dvRate(c,t),.0625,16);if(el.playbackRate!==rate){el.playbackRate=rate;el.preservesPitch=true;}
       if(!el.seeking&&Math.abs(el.currentTime-st)>.3)el.currentTime=st;
       if(el.paused&&!el.seeking&&!s.req){s.req=1;el.play().catch(()=>{}).finally(()=>s.req=0);}
-      setG(s,clipGain(c,t));
+      setG(s,clipGain(c,t));dvAud(s,c);
     }else{
       if(!el.paused)el.pause();setG(s,0);
       if(!el.seeking&&Math.abs(el.currentTime-st)>(run?.06:.015))el.currentTime=st;
@@ -760,7 +760,7 @@ function holdAll(){for(const s of pool){if(!s.el.paused)s.el.pause();setG(s,0);}
 function isStalled(t){
   for(const c of P.clips){if(!isAV(c)||!(t>=c._vs&&t<c._ve))continue;const m=MEDIA.get(c.media);if(!m||m.missing||m.bad)continue;
     const s=slotOf(c);if(!s)return true;const el=s.el;if(el.error)continue;
-    const st=srcTime(c,t),fr=st<0||st>(m.dur||el.duration||0)-.05;
+    const st=srcTime(c,t),fr=st<0||st>(m.dur||el.duration||0)-.05||!!c.freeze;
     if(el.seeking||el.readyState<(fr?2:3))return true;
     if(Math.abs(el.currentTime-clamp(st,0,(m.dur||0)-.05))>.35)return true;}
   return false;
@@ -1012,8 +1012,8 @@ function clipEl(c){
   if(c.kind!=='text'&&m&&!m.missing){const cvs=document.createElement('canvas');d.appendChild(cvs);paintClip(cvs,c,m);}
   const l=document.createElement('div');l.className='cl';
   let lab=c.kind==='fx'?'✨ '+(FX[c.fx]?.n||'Efek'):c.kind==='text'?(c.text||'Teks').replace(/\n/g,' '):(m?m.name:'?');
-  if((c.speed||1)!==1)lab=(Math.round(c.speed*100)/100+'×').replace('.',',')+' · '+lab;
-  if(isAV(c)&&(c.vol??1)===0)lab='🔇 '+lab;
+  if(c.freeze)lab='❄ Freeze · '+lab;else if(c.ramp&&c.ramp.L>0)lab='🐢 '+lab;else if((c.speed||1)!==1)lab=(Math.round(c.speed*100)/100+'×').replace('.',',')+' · '+lab;
+  if(isAV(c)&&!c.freeze&&(c.vol??1)===0)lab='🔇 '+lab;
   l.textContent=lab;d.appendChild(l);
   d.title=`${lab}\n${fmtT(c.start)} – ${fmtT(cEnd(c))} (${fmtS(c.dur)})`;
   const hl=document.createElement('div');hl.className='hl';const hr=document.createElement('div');hr.className='hr';d.appendChild(hl);d.appendChild(hr);
@@ -1217,7 +1217,7 @@ function splitAt(t){
   if(!targets.length&&sel.size){toast('Playhead tidak berada di klip yang dipilih. Geser playhead ke klip itu, atau tekan Esc untuk memisah semua klip di playhead.');return;}
   if(!targets.length)targets=P.clips.filter(c=>t>c.start+MINLEN/2&&t<cEnd(c)-MINLEN/2&&!trk(c.track)?.hide);
   if(!targets.length){toast('Taruh playhead di tengah klip untuk memisah.');return;}
-  mut(()=>{const nw=[];for(const c of targets){const r=JSON.parse(JSON.stringify(c,strip));r.id=nid();const d=t-c.start;r.start=t;r.dur=c.dur-d;if(isAV(c))r.in=(c.in||0)+d*(c.speed||1);else if(c.segs)r.in=(c.in||0)+d;r.trans=null;r.fadeIn=0;c.dur=d;c.fadeOut=0;P.clips.push(r);nw.push(r);}
+  mut(()=>{const nw=[];for(const c of targets){const r=JSON.parse(JSON.stringify(c,strip));r.id=nid();const d=t-c.start;r.start=t;r.dur=c.dur-d;if(isAV(c)){r.in=srcTime(c,t);if(r.ramp)r.ramp.a-=d;}else if(c.segs)r.in=(c.in||0)+d;r.trans=null;r.fadeIn=0;c.dur=d;c.fadeOut=0;P.clips.push(r);nw.push(r);}
     sel.clear();for(const r of nw)sel.add(r.id);primary=nw[0]?.id||null;});
 }
 function delSel(ripple){
@@ -2789,6 +2789,245 @@ function doReplace(c,m){
   sel.clear();sel.add(c.id);primary=c.id;renderProps();
   toast(short?`${m.name} lebih pendek, jadi klipnya sekarang ${fmtS(c.dur)}.`:`Klip diganti dengan ${m.name}.`);
 }
+
+/* ---- Divcut 5.1: smooth slow motion inside a clip, colour per clip, wind noise reduction, freeze frame,
+   project templates and voice recording. Inserted inside the editor block, after the 5.0 clip tools. ---- */
+
+/* ---- smooth slow motion (speed ramp): c.ramp={a:start of the slow part in clip seconds, L:length, s:slow speed} ----
+   Speed eases down over the first quarter of the window, holds, and eases back over the last quarter. */
+function rampH(x){ // integral of the dip shape from 0 to x (x clamped to 0..1), total .75
+  x=clamp(x,0,1);const q=.25,k=q/(2*Math.PI);
+  if(x<=q)return x/2-k*Math.sin(Math.PI*x/q);
+  if(x<=1-q)return q/2+(x-q);
+  const y=1-x;return .75-(y/2-k*Math.sin(Math.PI*y/q));
+}
+function rampDip(x){if(x<=0||x>=1)return 0;const q=.25;if(x<q)return (1-Math.cos(Math.PI*x/q))/2;if(x>1-q)return (1-Math.cos(Math.PI*(1-x)/q))/2;return 1;}
+function rampOn(c){return c.ramp&&c.ramp.L>0&&!c.freeze;}
+function rampSrc(c,u){const r=c.ramp,b=c.speed||1,s=Math.min(r.s,b);return b*u-(b-s)*r.L*(rampH((u-r.a)/r.L)-rampH(-r.a/r.L));}
+function dvRate(c,t){const b=c.speed||1;if(!rampOn(c))return b;const r=c.ramp,s=Math.min(r.s,b);return b-(b-s)*rampDip((t-c.start-r.a)/r.L);}
+{const _s=srcTime;srcTime=function(c,t){if(c.freeze)return c.in||0;if(rampOn(c))return (c.in||0)+rampSrc(c,t-c.start);return _s(c,t);};}
+
+/* ---- wind noise reduction: a high-pass and low-shelf filter in each player slot, set per clip (c.wind 0/1/2) ---- */
+wire=function(s){if(!AC||s.g)return;try{s.g=AC.createGain();s.g.gain.value=0;
+  s.hp=AC.createBiquadFilter();s.hp.type='highpass';s.hp.frequency.value=10;s.hp.Q.value=.7;
+  s.ls=AC.createBiquadFilter();s.ls.type='lowshelf';s.ls.frequency.value=300;s.ls.gain.value=0;
+  AC.createMediaElementSource(s.el).connect(s.hp);s.hp.connect(s.ls);s.ls.connect(s.g);s.g.connect(master);s.el.volume=1;}catch(e){}};
+const WIND=[[10,0],[140,-6],[230,-11]];
+function dvAud(s,c){if(!s.hp)return;const w=WIND[c.wind|0]||WIND[0];if(s._w!==(c.wind|0)){s._w=c.wind|0;s.hp.frequency.value=w[0];s.ls.gain.value=w[1];}}
+
+/* ---- colour per clip: c.col={b,c,s} brightness, contrast, saturation (1 = unchanged) ---- */
+function colOn(c){const k=c.col;return k&&(Math.abs((k.b??1)-1)>.004||Math.abs((k.c??1)-1)>.004||Math.abs((k.s??1)-1)>.004);}
+{const _d=drawClip;drawClip=function(ctx,c,t,o){
+  if(c.kind==='text'||!colOn(c))return _d(ctx,c,t,o);
+  const k=c.col,f=`brightness(${k.b??1}) contrast(${k.c??1}) saturate(${k.s??1})`;
+  ctx.save();const pf=ctx.filter;ctx.filter=(pf&&pf!=='none'?pf+' ':'')+f;try{_d(ctx,c,t,o);}finally{ctx.restore();}
+};}
+
+/* ---- freeze frame: a copy of the clip that holds one picture (c.freeze, tiny speed so length limits never bite) ---- */
+function dvFreeze(c,len){
+  if(c.kind!=='video'||c.freeze)return;
+  if(T<c.start-1e-3||T>cEnd(c)+1e-3){toast('Taruh playhead di klip ini dulu, di gambar yang mau dibekukan.');return;}
+  const at=clamp(T,c.start,cEnd(c));
+  mut(()=>{
+    const d=at-c.start,st=srcTime(c,at);
+    const later=P.clips.filter(x=>x.track===c.track&&x!==c&&x.start>=at-1e-4);
+    for(const x of later)x.start+=len;
+    const F=JSON.parse(JSON.stringify(c,strip));F.id=nid();F.start=at;F.dur=len;F.in=st;F.freeze=true;F.speed=.001;
+    delete F.ramp;F.trans=null;F.fadeIn=0;F.fadeOut=0;F.vol=0;F.kb=null;P.clips.push(F);
+    if(d>MINLEN/2&&cEnd(c)-at>MINLEN/2){
+      const B=JSON.parse(JSON.stringify(c,strip));B.id=nid();B.start=at+len;B.dur=c.dur-d;B.in=st;if(B.ramp)B.ramp.a-=d;B.trans=null;B.fadeIn=0;
+      c.dur=d;c.fadeOut=0;P.clips.push(B);
+    }else if(d<=MINLEN/2){c.start=at+len;c.trans=null;}
+    sel.clear();sel.add(F.id);primary=F.id;
+  });
+  toast(`Gambar dibekukan ${fmtS(len)}. Klip sesudahnya ikut bergeser.`);
+}
+
+/* ---- the panel: extra sections for the selected clip ---- */
+function dvTools(box,c,m){
+  if(!m)return;
+  const btnRow=s=>{const r=document.createElement('div');r.className='btnrow';r.style.flexWrap='wrap';s.appendChild(r);return r;};
+  const mkBtn=(r,t,f)=>{const x=document.createElement('button');x.textContent=t;x.onclick=f;r.appendChild(x);return x;};
+  const note=(s,t)=>{const p=document.createElement('p');p.className='small';p.textContent=t;s.appendChild(p);return p;};
+  if(c.freeze){
+    const s=sec(box,'Freeze frame');
+    note(s,`Klip ini gambar diam selama ${fmtS(c.dur)}. Tarik ujung klip di timeline untuk mengubah lamanya, atau geser "Bagian video yang dipakai" untuk memilih gambarnya.`);
+    return;
+  }
+  if(c.kind==='video'){
+    const s=sec(box,'Freeze frame');
+    note(s,'Bekukan gambar di posisi playhead, misalnya di momen finis. Klip sesudahnya ikut bergeser.');
+    const r=btnRow(s);for(const v of [1,1.5,2,3])mkBtn(r,'❄ '+fmtS(v),()=>dvFreeze(c,v));
+  }
+  if(c.kind==='video'||c.kind==='audio'){
+    const s=sec(box,'Slow motion halus');
+    if(!rampOn(c)){
+      note(s,'Kecepatan melambat pelan di bagian seru, lalu kembali normal. Taruh playhead di momennya, lalu tekan tombol.');
+      const r=btnRow(s);
+      mkBtn(r,'🐢 Pasang di playhead',()=>{
+        const L=Math.min(2,Math.max(.4,c.dur*.6));const u=(T>=c.start&&T<cEnd(c))?T-c.start:c.dur/2;
+        mut(()=>{c.ramp={a:clamp(u-L/2,0,Math.max(0,c.dur-L)),L,s:.35};});
+        if(T<c.start||T>=cEnd(c))seek(c.start+c.ramp.a);
+      });
+    }else{
+      const r0=c.ramp;
+      slider(s,c,'Mulai melambat',x=>x.ramp?.a??0,(x,v)=>{if(x.ramp)x.ramp.a=clamp(v,0,Math.max(0,x.dur-x.ramp.L));},0,+Math.max(0,c.dur-r0.L).toFixed(2),.04,v=>`detik ${fmtS(v).replace(' dtk','')} di klip`);
+      slider(s,c,'Lama bagian lambat',x=>x.ramp?.L??1,(x,v)=>{if(x.ramp){x.ramp.L=clamp(v,.3,x.dur);x.ramp.a=clamp(x.ramp.a,0,Math.max(0,x.dur-x.ramp.L));}},.3,+Math.max(.3,c.dur).toFixed(2),.05,fmtS);
+      slider(s,c,'Kecepatan paling lambat',x=>x.ramp?.s??.35,(x,v)=>{if(x.ramp)x.ramp.s=v;},.1,.9,.05,v=>(Math.round(v*100)/100+'×').replace('.',','));
+      const r=btnRow(s);
+      mkBtn(r,'▶ Putar bagian ini',()=>{seek(Math.max(c.start,c.start+c.ramp.a-.8));play();});
+      mkBtn(r,'Hapus slow motion',()=>mut(()=>{delete c.ramp;}));
+      note(s,'Panjang klip tetap. Karena melambat, klip memakai video sedikit lebih pendek dari biasanya.');
+    }
+  }
+  if(c.kind==='video'||c.kind==='image'){
+    const s=sec(box,'Warna');
+    const g=(x,k)=>x.col?.[k]??1,st=(x,k,v)=>{x.col=Object.assign({b:1,c:1,s:1},x.col||{});x.col[k]=v;};
+    slider(s,c,'Kecerahan',x=>g(x,'b'),(x,v)=>st(x,'b',v),.5,1.5,.02,pct);
+    slider(s,c,'Kontras',x=>g(x,'c'),(x,v)=>st(x,'c',v),.5,1.6,.02,pct);
+    slider(s,c,'Saturasi',x=>g(x,'s'),(x,v)=>st(x,'s',v),0,2,.02,pct);
+    const r=btnRow(s);
+    mkBtn(r,'Pakai ke semua klip',()=>{const k=Object.assign({b:1,c:1,s:1},c.col||{});let n=0;mut(()=>{for(const x of P.clips)if((x.kind==='video'||x.kind==='image')&&x!==c){x.col={...k};n++;}});toast(`Warna dipasang ke ${n} klip lain.`);});
+    mkBtn(r,'Kembalikan',()=>mut(()=>{for(const x of targets(c))delete x.col;}));
+  }
+  if(c.kind==='video'||c.kind==='audio'){
+    const s=sec(box,'Peredam suara angin');
+    select(s,c,'Kekuatan',[['0','Mati'],['1','Sedang'],['2','Kuat']],x=>String(x.wind|0),(x,v)=>{x.wind=+v||0;});
+    const r=btnRow(s);
+    mkBtn(r,'Pakai ke semua video',()=>{const w=c.wind|0;mut(()=>{for(const x of P.clips)if(x.kind==='video')x.wind=w;});toast(w?'Peredam angin dipasang ke semua video.':'Peredam angin dimatikan di semua video.');});
+    note(s,'Mengurangi suara gemuruh angin dan getaran, cocok untuk video drone dan rekaman di luar. Suara orang tetap terdengar.');
+  }
+}
+{const _ct=clipTools;clipTools=function(box,c,m){_ct(box,c,m);try{dvTools(box,c,m);}catch(e){console.error(e);}};}
+{const _rp=renderProps;renderProps=function(){_rp.apply(this,arguments);const c=prim();if(!c||!c.freeze)return;
+  for(const h of $$('#props h4'))if(['Kecepatan','Suara','Transisi masuk','Slow motion halus'].includes(h.textContent))h.parentNode.style.display='none';};}
+
+/* ---- project templates: keep the layout, text, logo and music, then swap in new videos ---- */
+const TPLK='divcut.templates';
+function tplList(){try{return JSON.parse(localStorage.getItem(TPLK)||'[]');}catch(e){return [];}}
+function tplWrite(a){try{localStorage.setItem(TPLK,JSON.stringify(a));return true;}catch(e){toast('Memori penyimpanan penuh. Hapus template atau proyek lama.',true);return false;}}
+function tplRender(){
+  const box=$('#tplBox');if(!box)return;box.innerHTML='';const a=tplList();
+  if(!a.length){const p=document.createElement('p');p.className='small';p.textContent='Belum ada template.';box.appendChild(p);return;}
+  for(const t of a){
+    const row=document.createElement('div');row.className='btnrow';row.style.cssText='align-items:center;margin:6px 0';
+    const n=document.createElement('span');n.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600';n.textContent=t.name;
+    const u=document.createElement('button');u.textContent='Pakai';u.className='go';u.onclick=()=>tplUse(t.id);
+    const d=document.createElement('button');d.textContent='Hapus';d.onclick=async()=>{if(!(await ask(`Hapus template "${t.name}"?`,'Hapus')))return;tplWrite(tplList().filter(x=>x.id!==t.id));tplRender();};
+    row.append(n,u,d);box.appendChild(row);
+  }
+}
+function tplSave(){
+  if(!P.clips.length){toast('Proyek ini masih kosong.');return;}
+  const nm=(prompt('Nama template:',(P.name||'Template')+' (template)')||'').trim();if(!nm)return;
+  const o=serialize();o.id=null;o.name=nm;
+  const a=tplList();a.unshift({id:'t'+Date.now().toString(36),name:nm,saved:Date.now(),o});
+  if(tplWrite(a)){tplRender();toast(`Template "${nm}" tersimpan.`);}
+}
+function tplUse(id){
+  const t=tplList().find(x=>x.id===id);if(!t)return;
+  if(hasContent())saveToLib(false);
+  const o=JSON.parse(JSON.stringify(t.o));o.id=null;o.name=t.name.replace(/\s*\(template\)\s*$/,'')+' baru';
+  try{load(o);}catch(e){toast('Template tidak bisa dibuka: '+e.message,true);return;}
+  saveToLib(true);$('#dProj').close();document.dispatchEvent(new Event('divcut:opened'));
+  setTimeout(tplFillAsk,400);
+}
+let tplDlg=null;
+function tplFillAsk(){
+  const mt=mainTrack();const slots=mt?trackClips(mt.id).filter(c=>(c.kind==='video'||c.kind==='image')&&!c.freeze):[];
+  if(!slots.length)return;
+  if(!tplDlg){
+    tplDlg=document.createElement('dialog');tplDlg.id='dTplFill';
+    tplDlg.innerHTML='<h3>Isi template dengan video baru</h3><p class="small" id="tfInfo"></p><input type="file" id="tfFile" accept="video/*,image/*" multiple hidden><div class="btnrow" style="justify-content:flex-end;margin-top:12px"><button id="tfLater">Nanti saja</button><button class="go" id="tfPick">Pilih video</button></div>';
+    document.body.appendChild(tplDlg);
+    $('#tfLater').onclick=()=>tplDlg.close();
+    $('#tfPick').onclick=()=>$('#tfFile').click();
+    $('#tfFile').onchange=e=>{const fs=[...e.target.files];e.target.value='';tplDlg.close();if(!fs.length)return;
+      const added=addFiles(fs);metaBusy.then(()=>{
+        const mt2=mainTrack();const sl=mt2?trackClips(mt2.id).filter(c=>(c.kind==='video'||c.kind==='image')&&!c.freeze):[];
+        const ok=added.filter(m=>m&&!m.bad&&(m.kind==='video'||m.kind==='image'));let n=0;
+        for(let i=0;i<sl.length&&i<ok.length;i++){doReplace(sl[i],ok[i]);n++;}
+        toast(n?`${n} klip template diganti dengan video baru. Panjang tiap klip tetap.`:'Tidak ada video yang bisa dipakai.');
+      });};
+  }
+  $('#tfInfo').textContent=`Template ini punya ${slots.length} klip di trek utama. Pilih video atau foto baru sesuai urutan, nanti klip diganti satu per satu dengan panjang yang sama. Teks, logo dan musik tetap. Klip yang tidak kebagian video tetap memakai video lama.`;
+  tplDlg.showModal();
+}
+{const nb=$('#pNew');if(nb){const d=document.createElement('details');d.className='plfile';d.id='tplWrap';
+  d.innerHTML='<summary>Template proyek</summary><p class="small">Simpan susunan proyek ini, termasuk teks, logo, musik dan transisi, lalu pakai lagi untuk video berikutnya.</p><div class="btnrow" style="margin:6px 0"><button id="tplSaveB">Simpan proyek ini sebagai template</button></div><div id="tplBox"></div>';
+  nb.insertAdjacentElement('afterend',d);$('#tplSaveB').onclick=tplSave;d.addEventListener('toggle',()=>{if(d.open)tplRender();});}}
+
+/* ---- voice recording: record narration from the microphone onto a Narasi track at the playhead ---- */
+let recDlg=null,REC=null;
+function narasiTrack(){let tr=P.tracks.find(t=>t.kind==='audio'&&t.narr);if(!tr){tr=addTrack('audio',true);tr.name='Narasi';tr.narr=true;tr.keep=true;}return tr;}
+function wavFrom(buf){ // mono 16-bit PCM WAV: has an exact length, plays everywhere, nothing thrown away by lossy coding
+  const sr=buf.sampleRate,n=buf.length,ch=buf.numberOfChannels,out=new DataView(new ArrayBuffer(44+n*2));
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)out.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');out.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);
+  out.setUint32(24,sr,true);out.setUint32(28,sr*2,true);out.setUint16(32,2,true);out.setUint16(34,16,true);w(36,'data');out.setUint32(40,n*2,true);
+  const cs=[];for(let c=0;c<ch;c++)cs.push(buf.getChannelData(c));
+  for(let i=0;i<n;i++){let v=0;for(let c=0;c<ch;c++)v+=cs[c][i];v=clamp(v/ch,-1,1);out.setInt16(44+i*2,v<0?v*32768:v*32767,true);}
+  return new Blob([out],{type:'audio/wav'});
+}
+async function keepOnPhone(blob,name){ // the phone app keeps a copy so the project finds it again later
+  const NV=window.SorotNative;if(!NV||!NV.recBegin)return false;
+  try{if(!NV.recBegin(name))return false;const ab=new Uint8Array(await blob.arrayBuffer()),CH=196608;
+    for(let i=0;i<ab.length;i+=CH){let s='';const part=ab.subarray(i,i+CH);for(let j=0;j<part.length;j+=8192)s+=String.fromCharCode.apply(null,part.subarray(j,j+8192));if(!NV.recChunk(btoa(s)))return false;}
+    const ref=NV.recEnd();if(!ref)return false;window.__sorotRefs&&window.__sorotRefs('',[{ref,name,size:blob.size}]);return true;}catch(e){return false;}
+}
+function recUI(state,msg){$('#rcStat').textContent=msg||'';$('#rcGo').hidden=state!=='idle';$('#rcStop').hidden=state!=='rec';$('#rcCancel').textContent=state==='rec'?'Batal':'Tutup';$('#rcPlay').disabled=state==='rec';}
+function openRec(){
+  if(!recDlg){
+    recDlg=document.createElement('dialog');recDlg.id='dRec';
+    recDlg.innerHTML='<h3>Rekam suara</h3><p class="small">Rekaman dimulai dari posisi playhead dan masuk ke trek Narasi. Pakai earphone supaya suara video tidak ikut terekam.</p><label class="fld" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rcPlay" checked> <span>Putar video sambil merekam</span></label><div style="font:700 28px/1.2 monospace;margin:10px 0" id="rcTime">00:00</div><div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div id="rcLvl" style="height:100%;width:0;background:var(--hot)"></div></div><p class="small" id="rcStat"></p><div class="btnrow" style="justify-content:flex-end;margin-top:12px"><button id="rcCancel">Tutup</button><button class="go" id="rcGo">● Mulai rekam</button><button class="go" id="rcStop" hidden>■ Berhenti</button></div>';
+    document.body.appendChild(recDlg);
+    $('#rcGo').onclick=recStart;$('#rcStop').onclick=()=>recStop(true);$('#rcCancel').onclick=()=>{if(REC)recStop(false);else recDlg.close();};
+    recDlg.addEventListener('cancel',e=>{if(REC){e.preventDefault();recStop(false);}});
+  }
+  recUI('idle','');$('#rcTime').textContent='00:00';$('#rcLvl').style.width='0';recDlg.showModal();
+}
+async function recStart(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){recUI('idle','Perangkat ini tidak bisa merekam dari sini.');return;}
+  recUI('busy','Meminta izin mikrofon…');$('#rcGo').hidden=true;
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){const n=e&&e.name;recUI('idle',n==='NotAllowedError'?'Izin mikrofon ditolak. Izinkan mikrofon untuk Divcut, lalu coba lagi.':n==='NotFoundError'?'Mikrofon tidak ditemukan di perangkat ini.':n==='NotReadableError'?'Mikrofon sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu coba lagi.':'Mikrofon tidak bisa dipakai: '+(e&&e.message||e));return;}
+  ensureAudio();
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  let rec;try{rec=new MediaRecorder(st,mime?{mimeType:mime,audioBitsPerSecond:192000}:{});}catch(e){st.getTracks().forEach(t=>t.stop());recUI('idle','Perekam gagal dibuat: '+e.message);return;}
+  const chunks=[];rec.ondataavailable=d=>{if(d.data&&d.data.size)chunks.push(d.data);};
+  let an=null,lv=null;try{if(AC){const src=AC.createMediaStreamSource(st);an=AC.createAnalyser();an.fftSize=512;src.connect(an);lv=new Float32Array(an.fftSize);}}catch(e){}
+  const withVid=$('#rcPlay').checked;
+  REC={rec,st,chunks,t0:T,start:performance.now(),an,lv,withVid,mon:monitor?monitor.gain.value:1,raf:0,stopped:new Promise(r=>rec.onstop=r)};
+  if(withVid&&P.clips.length){if(monitor)monitor.gain.value=.35;play();}
+  rec.start(500);recUI('rec','Sedang merekam…');
+  const tick=()=>{if(!REC)return;const s=(performance.now()-REC.start)/1000;$('#rcTime').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+    if(REC.an){REC.an.getFloatTimeDomainData(REC.lv);let p=0;for(const v of REC.lv)p=Math.max(p,Math.abs(v));$('#rcLvl').style.width=Math.min(100,p*140)+'%';}
+    REC.raf=requestAnimationFrame(tick);};tick();
+}
+async function recStop(keep){
+  const R=REC;if(!R)return;REC=null;cancelAnimationFrame(R.raf);
+  try{if(R.rec.state!=='inactive')R.rec.stop();}catch(e){}
+  await R.stopped;R.st.getTracks().forEach(t=>t.stop());
+  if(R.withVid){pause();if(monitor)monitor.gain.value=R.mon;}
+  $('#rcLvl').style.width='0';
+  if(!keep){recUI('idle','Rekaman dibatalkan.');return;}
+  recUI('busy','Menyimpan rekaman…');
+  try{
+    const raw=new Blob(R.chunks,{type:R.rec.mimeType||'audio/webm'});
+    ensureAudio();const buf=await AC.decodeAudioData(await raw.arrayBuffer());
+    if(buf.duration<.3){recUI('idle','Rekaman terlalu pendek.');return;}
+    const wav=wavFrom(buf),d=new Date(),p2=x=>String(x).padStart(2,'0');
+    const name=`Narasi ${p2(d.getDate())}-${p2(d.getMonth()+1)} ${p2(d.getHours())}.${p2(d.getMinutes())}.${p2(d.getSeconds())}.wav`;
+    const file=new File([wav],name,{type:'audio/wav'});
+    const kept=await keepOnPhone(wav,name);
+    if(!kept){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
+    const added=addFiles([file]);const m=added[0];
+    await metaBusy;
+    if(m&&!m.bad){mut(()=>{let tr=narasiTrack();const dd=m.dur||buf.duration;if(trackClips(tr.id).some(x=>x.start<R.t0+dd-1e-3&&cEnd(x)>R.t0+1e-3))tr=freeTrack('audio',R.t0,dd);const c=newMediaClip(m,tr.id,R.t0);if(c){c.vol=1;c.fadeOut=0;}});}
+    recUI('idle',`Rekaman ${fmtS(buf.duration)} masuk ke trek Narasi.`+(kept?'':' Salinannya juga diunduh, simpan bersama proyek supaya bisa disambungkan lagi.'));
+  }catch(e){recUI('idle','Rekaman gagal disimpan: '+(e&&e.message||e));}
+}
+{const b=$('#bSfxAdd');if(b){const r=document.createElement('button');r.id='bRec';r.title='Rekam suara narasi di playhead';r.textContent='🎙 Rekam';r.onclick=()=>{if(playing)pause();openRec();};b.insertAdjacentElement('afterend',r);}}
 
 window.__divcut={P,MEDIA,pool,seek,play,pause,get T(){return T;},splitAt,undo,redo,addFiles,changed};
 }
