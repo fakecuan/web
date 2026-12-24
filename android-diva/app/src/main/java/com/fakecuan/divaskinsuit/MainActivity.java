@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
 
     final Map<String, Target> targets = new HashMap<>();
     String incomingToken;
-    boolean resumed;
+    volatile boolean resumed;
     /** jendela pilih lokasi yang diminta saat aplikasi di latar; dibuka saat aplikasi kembali tampil */
     Runnable pendingPick;
 
@@ -377,6 +377,56 @@ public class MainActivity extends Activity {
             return SaveService.status(id);
         }
 
+        /* ---------- unduh dari Google Drive di latar belakang ---------- */
+
+        /** json: id, name, token, size, again (data untuk membuka lagi kalau halaman hilang; boleh kosong) */
+        @JavascriptInterface
+        public String loadDrive(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                String id = o.getString("id");
+                if (!id.matches("[A-Za-z0-9_-]+")) return "";
+                return SaveService.load(getApplicationContext(), id, o.getString("name"), o.getString("token"),
+                        o.optLong("size", -1), o.optString("again")).id;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** token untuk membaca file yang sudah selesai diunduh */
+        @JavascriptInterface
+        public String loadFile(String id) {
+            SaveService.Job j = SaveService.job(id);
+            if (j == null || !j.load || !"ok".equals(j.state)) return "";
+            Target t = new Target();
+            t.file = j.file;
+            t.name = j.name;
+            return register(t);
+        }
+
+        /** halaman sudah memegang isi file: salinan di memori aplikasi dihapus */
+        @JavascriptInterface
+        public void loadTaken(String id, String token) {
+            take(token);
+            SaveService.loadTaken(getApplicationContext(), id);
+        }
+
+        /** file sudah terbuka (atau gagal dibuka) di halaman */
+        @JavascriptInterface
+        public void loadEnd(String id) {
+            SaveService.release(getApplicationContext(), id, "");
+        }
+
+        @JavascriptInterface
+        public void loadLater(String id) {
+            SaveService.loadLater(id);
+        }
+
+        @JavascriptInterface
+        public void loadCancel(String id) {
+            SaveService.loadCancel(getApplicationContext(), id);
+        }
+
         @JavascriptInterface
         public boolean notifOk() {
             return SaveService.manager(MainActivity.this).areNotificationsEnabled();
@@ -431,7 +481,19 @@ public class MainActivity extends Activity {
         public String incoming() {
             String k = incomingToken;
             incomingToken = null;
-            if (k == null) return "";
+            if (k == null) { // unduhan yang selesai setelah halamannya hilang
+                JSONObject o = SaveService.nextLoad(getApplicationContext());
+                if (o == null) return "";
+                Target d = new Target();
+                d.file = new File(SaveService.loadDir(MainActivity.this), o.optString("load") + ".bin");
+                d.name = o.optString("name");
+                try {
+                    o.put("token", register(d));
+                } catch (Exception e) {
+                    return "";
+                }
+                return o.toString();
+            }
             Target t = get(k);
             return t == null ? "" : info(k, t);
         }
@@ -782,6 +844,7 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         SaveService.askDone(this);
+        SaveService.seen(this);
         Runnable p = pendingPick;
         pendingPick = null;
         if (p != null) p.run();

@@ -159,6 +159,8 @@ window.__divaBack=function(){if(DLG){DLG(null);return 'handled'}if(MENU){menuClo
 function incoming(){var N=window.DivaNative,s='';try{s=N&&N.incoming?N.incoming():''}catch(e){}if(!s)return;
   var a=act(),w=win(a),empty=false;try{empty=!!(a&&a.kind==='ed'&&a.ready&&w.__tabEmpty&&w.__tabEmpty())}catch(e){}
   var send=function(t){var w2=win(t);try{w2.__divaIncoming(s)}catch(e){console.warn('incoming',e)}};
+  /* r155: file untuk Edit pola → tab Edit pola (dibuka kalau belum ada) */
+  var pe=false;try{pe=!!JSON.parse(s).pe}catch(e){}if(pe){var p=TABS.filter(function(x){return x.kind==='pe'})[0];if(p)activate(p.id);else p=addTab({kind:'pe',force:true});if(p.ready)send(p);else p.q.push(function(){send(p)});return}
   if(empty){send(a);return}/* selalu di tab baru: isi tab yang sudah ada tidak pernah ditimpa */var t=addTab({kind:'ed',force:true});t.q.push(function(){send(t)})}
 window.__divaIncoming=incoming;
 addEventListener('beforeunload',function(e){poll();if(TABS.some(function(t){return t.on&&t.dirty})){e.preventDefault();e.returnValue=''}});
@@ -685,7 +687,7 @@ body.pemode.iemode #toast,body.pemode.iemode #busy{z-index:740}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-24 r154</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-24 r155</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -3596,7 +3598,7 @@ if(window.DivaNative){(function(){
   async function openHandle(h){const f=await h.getFile();if(!/\.(zprj|zip|json)$/i.test(f.name)){toast('File ini bukan .zprj atau .json');return}
     const k=/\.(zprj|zip)$/i.test(f.name)?'zprj':'json',own=/\.(zprj|json)$/i.test(f.name);FS[k].h=own?h:null;FS[k].n=f.name.replace(/(\.zprj)?\.(zip|zprj|json)$/i,'');FS[k].named=true;lss('skn_'+k,FS[k].n);if(k==='json')FS.zprj.h=null;fnLabels();loadProject(f)}
   window.__divaIncoming=(s0)=>{let s=typeof s0==='string'?s0:'';if(!s){try{s=N.incoming()}catch(e){}}if(!s)return;let i;try{i=JSON.parse(s)}catch(e){return}if(i&&i.token)openHandle(handle(i)).catch(e=>toast('Gagal membuka: '+e.message))};
-  if(!window.__TABMODE)setTimeout(window.__divaIncoming,600);
+  if(!window.__TABMODE)setTimeout(()=>window.__divaIncoming(),600);
   /* tombol kembali Android */
   window.__divaBack=()=>{const vis=el=>el&&!el.hidden&&el.offsetParent!==null;
     const ms=[...document.querySelectorAll('.modal')].filter(m=>!m.hidden);if(ms.length){const m=ms[ms.length-1],x=m.querySelector('[data-x]');if(x)x.click();else m.hidden=true;return 'handled'}
@@ -4257,6 +4259,7 @@ window.__gdAuth=()=>{let q='';try{q=N.authResult()}catch(e){}if(!q)return;const 
   else{toast('Login Google dibatalkan'+(p.get('error')?' ('+p.get('error')+')':''));if(w)w.rej(new Error('batal'))}};
 setTimeout(window.__gdAuth,800);
 async function gdTok(){if(gdOk())return GD_TOK.t;return await gdLogin()}
+async function gdTokBg(again){if(again){GD_TOK=null;LS.set('gdTok',null)}if(!gdOk()&&document.hidden)throw new Error('Login Google Drive sudah habis masa berlakunya');return gdTok()}
 async function gdFetch(url,opt={},again){const t=await gdTok();const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
   if(r.status===401&&!again){GD_TOK=null;LS.set('gdTok',null);return gdFetch(url,opt,true)}
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('Drive '+r.status+(m?': '+m:''))}return r}
@@ -4265,7 +4268,10 @@ async function gdQuery(q,orderBy,max){let out=[],pt='';do{const u='https://www.g
   const j=await(await gdFetch(u)).json();out=out.concat(j.files||[]);pt=j.nextPageToken}while(pt&&out.length<(max||3000));
   return out.filter(f=>!/^application\/vnd\.google-apps\.(?!folder|shortcut)/.test(f.mimeType)).map(f=>{const sc=f.mimeType===GDS&&f.shortcutDetails;const m=sc?sc.targetMimeType:f.mimeType;
     if(sc&&/^application\/vnd\.google-apps\.(?!folder)/.test(m))return null;return{src:'gd',th:sc?'':(f.thumbnailLink||''),id:sc?sc.targetId:f.id,name:f.name,dir:m===GDF,size:f.size!=null?+f.size:-1,mod:Date.parse(f.modifiedTime)||0,created:Date.parse(f.createdTime)||0,starred:!!f.starred,parent:(f.parents||[])[0]||'root'}}).filter(Boolean)}
-async function gdDownload(it){const r=await gdFetch('https://www.googleapis.com/drive/v3/files/'+it.id+'?alt=media&supportsAllDrives=true');const tot=+r.headers.get('content-length')||it.size||0,rd=r.body.getReader(),parts=[];let got=0;
+async function gdDownload(it){
+  if(window.__bgLoad){const pe=V.mode==='pe'&&!($('#pe3da')&&!$('#pe3da').hidden),own=pe||!/^(save|pe|lay|motif|cust)$/.test(V.mode)&&PROJ.test(it.name);
+    const f=await __bgLoad({id:it.id,name:it.name,size:it.size||0,again:own?JSON.stringify({name:it.name,...(pe?{pe:1}:{}),gd:{id:it.id,name:it.name,parent:it.parent||'root'}}):''},gdTokBg);if(f)return new File([f],it.name,{type:mimeOf(it.name)})}
+  const r=await gdFetch('https://www.googleapis.com/drive/v3/files/'+it.id+'?alt=media&supportsAllDrives=true');const tot=+r.headers.get('content-length')||it.size||0,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;busy('Mengunduh '+it.name+'… '+(got/1048576).toFixed(1)+' MB',tot?Math.min(99,got/tot*100):null)}
   return new File(parts,it.name,{type:mimeOf(it.name)})}
 /* gambar kecil tampak depan untuk thumbnail Google Drive */
@@ -4280,7 +4286,7 @@ window.zprjThumb=zprjThumb;
 async function gdUpload(t,blob){const mime=mimeOf(t.name),meta=t.id?{}:{name:t.name,parents:[t.parent||'root']};
   if(/\.zprj$/i.test(t.name)){const th=await zprjThumb();if(th)meta.contentHints={thumbnail:{image:th,mimeType:'image/png'}}}
   const u=t.id?'https://www.googleapis.com/upload/drive/v3/files/'+t.id+'?uploadType=resumable&supportsAllDrives=true&fields=id,name,parents':'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,parents';
-  if(window.__bgSave){const q=await __bgSave.drive({url:u,method:t.id?'PATCH':'POST',meta:JSON.stringify(meta),mime,name:t.name},blob,async again=>{if(again){GD_TOK=null;LS.set('gdTok',null)}if(!gdOk()&&document.hidden)throw new Error('Login Google Drive sudah habis masa berlakunya');return gdTok()});if(q)return{id:t.id,name:t.name,...q}}
+  if(window.__bgSave){const q=await __bgSave.drive({url:u,method:t.id?'PATCH':'POST',meta:JSON.stringify(meta),mime,name:t.name},blob,gdTokBg);if(q)return{id:t.id,name:t.name,...q}}
   const r=await gdFetch(u,{method:t.id?'PATCH':'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)});
   const loc=r.headers.get('Location');if(!loc)throw new Error('Drive tidak memberi alamat unggah');
   return await new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',loc);x.setRequestHeader('Content-Type',mime);
@@ -4388,12 +4394,12 @@ async function openItem(it){
   if(V.mode==='save'){if(!new RegExp('\\.'+V.kind+'$','i').test(it.name))return;const c=cur();fbDone({src:it.src,tree:it.tree,parent:it.parent||(c&&c.id)||'',id:it.id,name:it.name,exist:1});return}
   if(V.mode==='pe'){if(!/\.(zprj|dvapola)$/i.test(it.name)){toast('Pilih file .zprj atau .dvapola');return}
     let f;try{busy('Membuka '+it.name+'…',1);const b=it.src==='gd'?await gdDownload(it):await(it.src==='fs'?fsOpenH(it.id):devOpenH(it.tree,it.id,it.name)).getFile();f=b.name?b:new File([b],it.name)}
-    catch(e){busy(null);toast('Gagal membuka: '+e.message);return}finally{busy(null)}
+    catch(e){busy(null);if(e.quiet)fbClose();else toast('Gagal membuka: '+e.message);return}finally{busy(null)}
     addHist(it);fbDone({file:f,name:it.name});return}
   if(V.mode==='cust'&&!/\.(zprj|zip)$/i.test(it.name)){toast('Pilih file pola .zprj');return}
   if(!PROJ.test(it.name)&&!LIBF.test(it.name)){toast('Jenis file ini tidak bisa dibuka di sini');return}
   let f,h=null;try{busy('Membuka '+it.name+'…',1);if(it.src==='gd'){f=await gdDownload(it)}else{h=it.src==='fs'?fsOpenH(it.id):devOpenH(it.tree,it.id,it.name);f=await h.getFile()}}
-  catch(e){busy(null);toast('Gagal membuka: '+e.message);return}finally{busy(null)}
+  catch(e){busy(null);if(e.quiet)fbClose();else toast('Gagal membuka: '+e.message);return}finally{busy(null)}
   if(V.mode==='lay'){fbClose();addHist(it);layAdd([f]);return}
   if(V.mode==='motif'){fbClose();addHist(it);importMotif(f);return}
   if(V.mode==='cust'){fbClose();addHist(it);szCustomOpen(f);return}
@@ -5730,6 +5736,10 @@ function ppUpdate(){const d=$('#peprop');if(!d)return;const G=PE.gsel,pe=$('#pe'
   if(v){if(top){document.body.classList.add('vertop');const push=()=>{try{top.setVer(v.textContent)}catch(e){}};push();new MutationObserver(push).observe(v,{childList:true,characterData:true,subtree:true})}
     else document.body.classList.add('verfix')}
   const css=document.createElement('style');css.textContent='body.vertop #verb{display:none!important}body.verfix #verb{position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;font-size:10.5px;padding:2px 8px;background:#ffffffb3;box-shadow:none}';document.head.appendChild(css)}
+/* r155: img.decode() menunggu layar digambar, jadi tidak pernah selesai saat aplikasi di latar / layar mati. Di latar cukup sampai gambar termuat */
+if(window.DivaNative&&HTMLImageElement.prototype.decode){const d=HTMLImageElement.prototype.decode;HTMLImageElement.prototype.decode=function(){const im=this;return new Promise((res,rej)=>{
+  const off=()=>{im.removeEventListener('load',c);document.removeEventListener('visibilitychange',c)},c=()=>{if(document.hidden&&im.complete&&im.naturalWidth){off();res()}};
+  im.addEventListener('load',c);document.addEventListener('visibilitychange',c);d.call(im).then(()=>{off();res()},e=>{off();rej(e)});c()})}}
 /* ---------- r148: APK 1.9+: simpan di latar belakang ----------
    Halaman menyiapkan file (Android menjaga aplikasi tetap hidup), lalu file utuh diserahkan ke layanan Android yang mengunggah
    ke Drive / menulis ke perangkat dan menampilkan notifikasi. APK lama: __bgSave tidak ada, cara simpan lama tetap dipakai. */
@@ -5741,7 +5751,8 @@ if(window.DivaNative&&typeof DivaNative.bgHold==='function'){(function(){
   const label=()=>vis('#busy')?tx('#busyt'):lay()?tx('#layst'):($('#opdf')||{}).disabled?tx('#pdfst'):'';
   function hold(name){if(HID){N.bgText(HID,name,label(),-1);return}
     HID=N.bgHold(name)||'';idle=0;fail='';noted='';st0=stat();clearInterval(T);T=setInterval(beat,1000);
-    if(!told){told=true;try{if(!N.notifOk())toast('Notifikasi aplikasi ini dimatikan, jadi status simpan tidak tampil di bar HP. Nyalakan di Setelan HP, bagian Notifikasi.')}catch(e){}}}
+    tell()}
+  function tell(){if(told)return;told=true;try{if(!N.notifOk())toast('Notifikasi aplikasi ini dimatikan, jadi status simpan dan unduh tidak tampil di bar HP. Nyalakan di Setelan HP, bagian Notifikasi.')}catch(e){}}
   function beat(){if(!HID){clearInterval(T);return}
     if(pick||vis('#mfb')||vis('#mname')){end('');return}/* menunggu pilihan pengguna */
     if(!running()){if(++idle>=2)end('');return}idle=0;
@@ -5755,18 +5766,19 @@ if(window.DivaNative&&typeof DivaNative.bgHold==='function'){(function(){
       for(let o=0;o<blob.size;o+=CH){r=N.chunk(tk,await b64(blob.slice(o,o+CH)));if(r!=='ok')throw new Error(r);if(!sil)busy('Menyimpan: menyerahkan file…',o/blob.size*100)}
       r=N.end(tk);if(r!=='ok')throw new Error(r);return tk}catch(e){try{N.end(tk);N.spoolDrop(tk)}catch(_){}throw e}finally{window.__bgQuiet=0}}
   /* OFF = pengguna menutup layar tunggu dan lanjut bekerja selama file ditulis; EDITED = ada perubahan sesudah itu */
-  let OFF=false,EDITED=false,last='';const hide=()=>{if(!jobs||!vis('#busy')||vis('#busyx')===false)return false;OFF=true;EDITED=false;$('#busyx').hidden=true;busy(null);toast('Simpan tetap berjalan. Status ada di bar notifikasi.');return true};
+  let OFF=false,EDITED=false,last='';let DLN=null;const hide=()=>{if(DLN&&vis('#busy')&&vis('#busyx')){DLN.quit();return true}
+    if(!jobs||!vis('#busy')||vis('#busyx')===false)return false;OFF=true;EDITED=false;$('#busyx').hidden=true;busy(null);toast('Simpan tetap berjalan. Status ada di bar notifikasi.');return true};
   $('#busyx').onclick=hide;
   {const _b=window.__divaBack;window.__divaBack=function(){if(hide())return 'handled';return _b?_b.apply(this,arguments):'exit'}}
   {const _s=setDirty;setDirty=function(v){if(v)EDITED=true;return _s.apply(this,arguments)}}
   const again=()=>{if(!(OFF&&jobs))return false;toast('Simpan sebelumnya masih berjalan. Tunggu sebentar lalu simpan lagi.');return true};
   {const _d=doSave;doSave=async function(){if(again())return;return _d.apply(this,arguments)};const _z=saveZprj;saveZprj=async function(){if(again())return;return _z.apply(this,arguments)}}
-  const watch=(j,drv,sil)=>new Promise((res,rej)=>{let t=0,mv='',mt=0;const mb=v=>(v/1048576).toFixed(1);
+  const watch=(j,drv,sil,dl)=>new Promise((res,rej)=>{let t=0,mv='',mt=0;const mb=v=>(v/1048576).toFixed(1);
     const stop=()=>{clearInterval(t);$('#busyx').hidden=true;document.removeEventListener('visibilitychange',chk)};
-    function chk(){let s=null;try{s=JSON.parse(N.saveStatus(j)||'null')}catch(e){}if(!s){stop();rej(new Error('Status simpan tidak ditemukan'));return}
+    function chk(){if(dl&&dl.off){stop();return}let s=null;try{s=JSON.parse(N.saveStatus(j)||'null')}catch(e){}if(!s){stop();rej(new Error('Status simpan tidak ditemukan'));return}
       if(s.s==='run'){
-        if(!drv){const k=s.sent+'';if(k!==mv||document.hidden){mv=k;mt=Date.now()}else if(Date.now()-mt>20000){stop();const e=new Error('macet');e.stall=true;rej(e);return}}/* layanan tidak bergerak 20 detik: pakai cara simpan lama */
-        if(!sil&&!OFF){$('#busyx').hidden=false;busy(s.wait?'Menunggu koneksi internet…':(drv?'Mengunggah ke Drive… ':'Menulis ke perangkat… ')+mb(s.sent)+' / '+mb(s.total)+' MB · boleh pindah aplikasi',s.total?s.sent/s.total*100:null);last=$('#busyt').textContent}return}
+        if(!drv&&!dl){const k=s.sent+'';if(k!==mv||document.hidden){mv=k;mt=Date.now()}else if(Date.now()-mt>20000){stop();const e=new Error('macet');e.stall=true;rej(e);return}}/* layanan tidak bergerak 20 detik: pakai cara simpan lama */
+        if(!sil&&(dl||!OFF)){$('#busyx').textContent=dl&&!dl.again?'Batalkan unduhan':'Lanjut bekerja';$('#busyx').hidden=false;busy(s.wait?'Menunggu koneksi internet…':(dl?'Mengunduh '+dl.name+'… ':drv?'Mengunggah ke Drive… ':'Menulis ke perangkat… ')+mb(s.sent)+(s.total?' / '+mb(s.total):'')+' MB · boleh pindah aplikasi',s.total?s.sent/s.total*100:null);last=$('#busyt').textContent}return}
       stop();if(s.s==='ok')res(s.result);else{noted=s.msg;const e=new Error(s.msg);e.code=s.code;rej(e)}}
     t=setInterval(chk,300);document.addEventListener('visibilitychange',chk);chk()});
   async function run(j,drv,sil){jobs++;clearTimeout(SVT);if(!lay()&&!wrap)end('');if(jobs===1)OFF=false;
@@ -5780,6 +5792,30 @@ if(window.DivaNative&&typeof DivaNative.bgHold==='function'){(function(){
     drive:async(q,blob,tok)=>{for(let n=0;;n++){hold(q.name);const token=await tok(n>0);let tk;try{tk=await spool(q.name,blob)}catch(e){console.warn('spool',e);return null}
       const j=N.saveDrive(tk,JSON.stringify({...q,token}));if(!j){N.spoolDrop(tk);return null}
       try{const r=await run(j,true);try{return JSON.parse(r)}catch(e){return{}}}catch(e){if(e.code===401&&!n&&!document.hidden)continue;throw e}}}};
+  /* r155: APK 1.11+: unduh dari Drive oleh layanan Android. Halaman hanya menunggu, lalu membuka filenya di tab ini.
+     Kalau halaman ini hilang di tengah jalan, unduhan tetap selesai dan dibuka di tab lain lewat __divaIncoming. */
+  if(typeof N.loadDrive==='function'){
+    const LJ=new Set(),grab=async(tk,id)=>{try{const r=await fetch('/__diva/f/'+tk,{cache:'no-store'});if(!r.ok)throw new Error('File unduhan tidak bisa dibaca');return await r.blob()}finally{N.loadTaken(id,tk)}};
+    /* selesai membuka = layar tunggu sudah tertutup beberapa saat */
+    const opened=id=>{let q=0;const t=setInterval(()=>{if(vis('#busy')){q=0;return}if(++q>=6){clearInterval(t);LJ.delete(id);N.loadEnd(id)}},500)};
+    const shown=()=>document.hidden?new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)}):0;
+    window.__bgLoad=async(q,tok)=>{for(let n=0;;n++){const token=await tok(n>0),j=N.loadDrive(JSON.stringify({...q,token}));if(!j)return null;LJ.add(j);tell();
+      const dl={name:q.name,again:!!q.again,off:false};
+      /* "Lanjut bekerja": isi tab ini tidak disentuh, filenya nanti dibuka di tab kosong / tab baru */
+      const later=new Promise((_,rej)=>{dl.quit=()=>{dl.off=true;DLN=null;$('#busyx').hidden=true;busy(null);LJ.delete(j);
+        if(dl.again){N.loadLater(j);toast('Unduhan tetap berjalan. '+dl.name+' '+(/"pe":1/.test(q.again)?'ditawarkan di Edit pola':'dibuka di tab lain')+' setelah selesai.')}else{N.loadCancel(j);toast('Unduhan dibatalkan')}
+        const e=new Error('ditutup');e.quiet=true;rej(e)}});DLN=dl;
+      try{await Promise.race([watch(j,false,false,dl),later]);DLN=null}catch(e){DLN=null;LJ.delete(j);if(e.quiet)throw e;await shown();if(e.code===401&&!n)continue;/* login diperbarui begitu aplikasi tampil lagi */throw e}
+      try{return await grab(N.loadFile(j),j)}finally{opened(j)}}};
+    /* unduhan untuk Edit pola yang selesai setelah halamannya hilang / pengguna lanjut bekerja: ditambahkan, susunan yang ada tidak pernah diganti */
+    const peIn=async f=>{if(window.__TABPE){for(let i=0;i<300&&window.__peGo&&!window.__peGo();i++)await new Promise(r=>setTimeout(r,200))}else if($('#pe').hidden)peOpen();
+      const ada=peLive().length>0;if(ada&&!await dvaAsk('"'+f.name+'" selesai diunduh.\n\nMasukkan ke susunan Edit pola ini?',{ok:'Masukkan',cancel:'Tidak'}))return;
+      await peAdd([f]);if(!ada&&/\.dvapola$/i.test(f.name)){PE.fh=null;PE.fname=f.name;PE.dirty=false}};
+    const _in=window.__divaIncoming;window.__divaIncoming=function(s0){let s=typeof s0==='string'?s0:'',i=null;if(!s)try{s=N.incoming()}catch(e){}if(!s)return;try{i=JSON.parse(s)}catch(e){}if(!i||!i.load)return _in(s);
+      LJ.add(i.load);busy('Membuka '+i.name+'…');grab(i.token,i.load).then(async b=>{busy(null);const f=new File([b],i.name);if(i.pe){await peIn(f);return}const k=/\.(zprj|zip)$/i.test(i.name)?'zprj':'json';
+        FS[k].h=null;FS[k].dev=null;FS[k].drive=/\.(zprj|json)$/i.test(i.name)?i.gd:null;if(k==='json'){FS.zprj.h=null;FS.zprj.drive=null;FS.zprj.dev=null}
+        FS[k].n=i.name.replace(/(\.zprj)?\.(zip|zprj|json)$/i,'');FS[k].named=true;lss('skn_'+k,FS[k].n);fnLabels();f.__fb=1;loadProject(f)}).catch(e=>{busy(null);toast('Gagal membuka: '+e.message)}).finally(()=>opened(i.load))};
+    addEventListener('pagehide',()=>{if(window.__tabClosing)LJ.forEach(id=>N.loadCancel(id))})}
   /* mulai menahan begitu tujuan simpan sudah dipilih */
   {const _g=getTarget;getTarget=async function(kind,forceAs){if(document.hidden&&(forceAs||!(FS[kind].named&&(FS[kind].h||FS[kind].drive||FS[kind].dev))))N.bgAsk(FS[kind].n+'.'+kind);const tg=await _g.apply(this,arguments);if(tg&&(tg.h||tg.drive))hold(tg.h?tg.h.name:tg.drive.name);return tg}}
   {const _p=window.showSaveFilePicker;window.showSaveFilePicker=async function(){pick++;try{return await _p.apply(this,arguments)}finally{pick--}}}
@@ -5874,7 +5910,7 @@ if(window.__TABMODE){(function(){
   else{
     peClose=async function(){PT.back()};const pc=$('#peclose');if(pc){pc.onclick=()=>peClose();pc.innerHTML='&larr; Ke editor';pc.title='Kembali ke tab editor (tab Edit pola tetap terbuka)'}
     peOfferZprj=async function(){};
-    const PEND=[],ASKED={};let GO=false;PEGO=()=>GO;
+    const PEND=[],ASKED={};let GO=false;PEGO=()=>GO;window.__peGo=()=>GO;
     const offer=async(f,dirty)=>{const key=f.name+'|'+f.size+'|'+(f.lastModified||0);if(ASKED[key])return;ASKED[key]=1;
       const ok=await dvaAsk('Masukkan file CLO "'+f.name+'" ke susunan Edit pola?'+(dirty?'\nPerubahan yang belum disimpan di tab file itu tidak ikut masuk. Simpan dulu di tab itu kalau perlu.':''),{ok:'Masukkan',cancel:'Tidak'});
       if(ok)await peAdd([f])};

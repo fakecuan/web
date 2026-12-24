@@ -1,1 +1,1 @@
-Mulai versi ini, versi baru terunduh dan terpasang langsung dari dalam aplikasi.
+Membuka file dari Google Drive, juga di Edit pola, kini berjalan di latar belakang: Anda bisa pindah aplikasi, dan notifikasi memberi tahu saat file selesai diunduh.
