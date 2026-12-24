@@ -1,0 +1,18 @@
+{"hidden":false,"sw":517,"cw":370,"x":6,"r":378,"iw":384,"more":true,"k":[["bnew","Baru",11,83],["bopen","Buka",87,161],["impzip2","Import ZIP",165,198],["split","Simpan\n⋯",202,328],["bsep","",335,336],["bpe","Edit pola",343,422],["bsep","",429,430],["exp","Export",290,373]]}
+OK   Ganti pola & Tanda nomor hilang
+OK   tombol lain tetap ada
+OK   tidak ada garis pemisah ganda / di ujung
+OK   jarak antar tombol rapat dan tidak bertumpuk
+OK   bilah di dalam layar
+OK   Export terbuka
+OK   label versi r158
+OK   Baru terbuka
+OK   Buka: ditanya tab baru / ganti isi
+OK   Buka: penjelajah file
+OK   Simpan sebagai terbuka
+OK   Custom di daftar ukuran masih ada
+OK   Custom membuka penjelajah file
+OK   kode Ganti pola & Tanda nomor tetap utuh
+OK   Edit pola terbuka di tab sendiri
+OK   tanpa error
+== hp LULUS 16 GAGAL 0
