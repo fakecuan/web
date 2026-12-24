@@ -3339,11 +3339,15 @@ function dvNativeFrames(m,ref){
 }
 window.__dvThumb=(id,t,url)=>{
   const j=dvThumbJobs.get(id);if(!j)return;const m=j.m;
-  if(t<0){dvThumbJobs.delete(id);renderLib();if(P.clips.some(c=>c.media===m.id))renderTL();dirty=true;return;}
+  const fin=()=>{renderLib();if(P.clips.some(c=>c.media===m.id))renderTL();dirty=true;};
+  if(t<0){j.ended=true;if(!j.pend){dvThumbJobs.delete(id);fin();}return;}
+  j.pend=(j.pend||0)+1;
   const img=new Image();
-  img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);
-    m.frames.push({t,c});m.frames.sort((a,b)=>a.t-b.t);j.got++;
-    if(j.got===1||j.got%8===0){renderLib();if(P.clips.some(c=>c.media===m.id))renderTL();}dirty=true;};
+  img.onload=img.onerror=()=>{j.pend--;
+    if(img.naturalWidth){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);
+      m.frames.push({t,c});m.frames.sort((a,b)=>a.t-b.t);j.got++;}
+    if(j.ended&&!j.pend){dvThumbJobs.delete(id);fin();}
+    else if(j.got===1||j.got%8===0)fin();else dirty=true;};
   img.src=url;
 };
 {const _qf=queueFrames;queueFrames=function(m){const ref=dvRefOf(m.url);if(ref&&dvNativeFrames(m,ref))return;return _qf(m);};}
@@ -3382,9 +3386,8 @@ const dvFmtMB=b=>b>0?(b>=1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB'):
 const dvFmtDate=s=>{if(!s)return '';const d=new Date(s*1000);return d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});};
 let dvConTarget=null,dvConList=null,dvConKind='';
 function dvConMissing(){return [...MEDIA.values()].filter(m=>!m.sfx&&!m.lib&&(m.missing||m.bad));}
-function dvConDlg(){
-  let d=document.getElementById('dvCon');if(d)return d;
-  const st=document.createElement('style');st.textContent=`
+function dvConCss(){
+  if(document.getElementById('dvConCss'))return;const st=document.createElement('style');st.textContent=`
 #dvCon{width:min(640px,96vw);max-height:92vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}
 #dvCon::backdrop{background:rgba(0,0,0,.6)}
 #dvCon .in{display:flex;flex-direction:column;max-height:92vh}
@@ -3403,11 +3406,12 @@ function dvConDlg(){
 #dvCon .files{display:grid;gap:6px}
 #dvCon .acts{display:flex;gap:8px;flex-wrap:wrap}
 #dvCon .acts button{min-height:38px;padding:0 12px}
-#dvConBar{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--hot);font-size:13px}
-#dvConBar span{flex:1}
-#dvConBar button{min-height:34px;padding:0 12px;background:var(--hot);color:#fff;font-weight:700}
 .mcard .nm{white-space:normal!important;overflow-wrap:anywhere;word-break:break-all;font-size:11px!important;line-height:1.25;max-height:2.6em;overflow:hidden}`;
-  document.head.appendChild(st);
+  st.id='dvConCss';document.head.appendChild(st);
+}
+dvConCss();
+function dvConDlg(){
+  let d=document.getElementById('dvCon');if(d)return d;
   d=document.createElement('dialog');d.id='dvCon';
   d.innerHTML=`<div class="in"><div class="hd"><h3>Sambungkan file</h3><button type="button" id="dvConX">Tutup</button></div>
 <div class="bd"><div class="lbl">File di proyek yang belum tersambung. Ketuk satu, lalu pilih filenya di daftar bawah.</div><div class="miss" id="dvConMiss"></div>
@@ -3482,14 +3486,14 @@ function dvConOpen(m){
 /* the old picker stays as "Pilih lewat aplikasi lain" */
 const dvRelinkSys=relink;
 relink=function(m){dvConOpen(m);};
-/* a bar in Media when files still need connecting */
+/* the "Sambungkan N file" button in Media opens the list of names; files that did not open are counted too */
 function dvConNeed(){
   const g=document.getElementById('mgrid');if(!g)return;
-  let bar=document.getElementById('dvConBar');const n=dvConMissing().length;
-  if(!n){if(bar)bar.remove();return;}
-  if(!bar){bar=document.createElement('div');bar.id='dvConBar';bar.innerHTML='<span></span><button type="button">Sambungkan</button>';bar.querySelector('button').onclick=()=>dvConOpen();}
-  if(bar.nextSibling!==g||bar.parentNode!==g.parentNode)g.parentNode.insertBefore(bar,g);
-  bar.querySelector('span').textContent=`${n} file belum tersambung.`;
+  const n=dvConMissing().length;
+  let b=[...g.children].find(x=>x.tagName==='BUTTON'&&x.classList.contains('go')&&/^Sambungkan/.test(x.textContent));
+  if(!n){if(b)b.remove();return;}
+  if(!b){b=document.createElement('button');b.className='go';b.style.gridColumn='1/-1';g.prepend(b);}
+  b.textContent=`Sambungkan ${n} file`;b.onclick=()=>dvConOpen();
 }
 {const _rl=renderLib;renderLib=function(){const r=_rl.apply(this,arguments);try{dvConNeed();}catch(e){}return r;};}
 
