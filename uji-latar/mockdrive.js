@@ -14,7 +14,7 @@ http.createServer((q,r)=>{const u=new URL(q.url,'http://x');r.setHeader('Access-
    if(!b)return js(404,{});let at=rg?+rg[1]:0,from=at;if(at>=b.length){r.writeHead(416);r.end();return}
    r.writeHead(rg?206:200,{'content-type':'application/octet-stream','content-length':b.length-at,...(rg?{'content-range':'bytes '+at+'-'+(b.length-1)+'/'+b.length}:{})});
    const rate=C.rate;(function step(){if(r.destroyed)return;const n=rate?Math.max(1024,rate*1024*0.05|0):262144,x=b.subarray(at,at+n);at+=x.length;
-     if(C.drop&&at-from>=C.drop){C.drop=0;log.push({ev:'dlputus',at});r.write(x,()=>r.destroy());return}
+     if(C.drop&&at-from>=C.drop){C.drop=0;if(C.lalu404)C.fail='404';log.push({ev:'dlputus',at});r.write(x,()=>r.destroy());return}
      if(at>=b.length){r.end(x);log.push({ev:'dlselesai',id,from,t:Date.now()});return}r.write(x);setTimeout(step,rate?50:0)})();return}
  if(u.pathname.startsWith('/drive/v3/files')){r.setHeader('content-type','application/json');r.end(JSON.stringify({files:/name( |%20|\+)?=|name%3D/.test(q.url)?[]:[{id:'UJIBUDI',name:'UJI BUDI.zprj',mimeType:'application/octet-stream',size:String((FILES.X||'').length),modifiedTime:'2026-12-20T00:00:00Z',parents:['root']}]}));return}
  if(u.pathname.startsWith('/upload/drive/v3/files')){const b=[];q.on('data',d=>b.push(d)).on('end',()=>{const m=q.headers['x-http-method-override']||q.method;
