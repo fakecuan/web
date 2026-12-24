@@ -6,7 +6,6 @@ on:
     branches: [main]
     paths:
       - "android-diva/**"
-      - "android-update-check/**"
       - ".github/workflows/diva-skinsuit-apk.yml"
 
 permissions:
@@ -61,6 +60,10 @@ jobs:
           "$BT/apksigner" verify DivaSkateSkinsuit.apk
           rm -f release.jks
           ls -la DivaSkateSkinsuit.apk
+          # dibaca aplikasi (UpdateCheck) untuk tahu ada versi baru dan memeriksa file yang diunduh
+          jq -n --argjson c "$VC" --arg v "1.$VC" --argjson s "$(stat -c %s DivaSkateSkinsuit.apk)" \
+            --arg h "$(sha256sum DivaSkateSkinsuit.apk | cut -d' ' -f1)" --rawfile n catatan-versi.txt \
+            '{versionCode:$c,versionName:$v,size:$s,sha256:$h,notes:$n}' | tee version.json
 
       - name: Unggah ke Releases
         env:
@@ -69,7 +72,7 @@ jobs:
           TAG="diva-skinsuit-latest"
           gh release delete "$TAG" -y --cleanup-tag || true
           git push origin ":refs/tags/$TAG" || true
-          gh release create "$TAG" DivaSkateSkinsuit.apk \
+          gh release create "$TAG" DivaSkateSkinsuit.apk version.json \
             --target "${{ github.sha }}" \
             --title "Diva Skate Skinsuit APK 1.${{ github.run_number }}" \
             --notes "APK Android Diva Skate Skinsuit. Aplikasi memuat https://fakecuan.github.io/web/sseditor/, jadi fitur ikut ter-update tanpa instal ulang. Pasang di atas versi sebelumnya untuk update. Link tetap: https://github.com/fakecuan/web/releases/download/diva-skinsuit-latest/DivaSkateSkinsuit.apk" \

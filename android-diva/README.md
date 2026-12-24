@@ -7,6 +7,10 @@ jadi isinya selalu versi terbaru tanpa instal ulang. Bagian Android hanya menamb
 - **"Buka dengan" Diva Skate Skinsuit** dari File Manager / WhatsApp.
 - **Simpan di latar belakang** (APK 1.9 ke atas): file diunggah ke Google Drive / ditulis ke perangkat oleh layanan
   Android (`SaveService`), jadi tetap jalan saat pindah aplikasi. Progres, berhasil, dan gagal tampil di bar notifikasi.
+- **Update dari dalam aplikasi** (APK 1.10 ke atas, cara yang sama dengan Divcut): `UpdateCheck` membaca `version.json`
+  di Releases saat aplikasi dibuka dan sekitar tiap 6 jam, lalu `UpdateActivity` mengunduh, memeriksa (utuh, aplikasi dan
+  kunci sama, versi lebih baru), menunggu simpanan selesai, mencadangkan tab, dan membuka layar pasang Android.
+  Isi `catatan-versi.txt` tampil di jendela "Versi baru tersedia"; ganti setiap kali merilis APK.
 - **Bagikan** video 360° langsung ke Instagram.
 - Tombol kembali menutup jendela di aplikasi dulu.
 

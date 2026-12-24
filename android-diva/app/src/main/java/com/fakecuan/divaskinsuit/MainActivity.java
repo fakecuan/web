@@ -48,6 +48,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * Pembungkus Android untuk https://fakecuan.github.io/web/sseditor/
@@ -62,6 +63,9 @@ public class MainActivity extends Activity {
     static final int RC_PICK = 12;
     static final int RC_TREE = 13;
     String authPending;
+    /** dipakai UpdateActivity untuk mencadangkan tab sebelum memasang */
+    static MainActivity self;
+    Consumer<Boolean> flushCb;
 
     WebView web;
     ValueCallback<Uri[]> chooserCb;
@@ -86,7 +90,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        com.fakecuan.updatecheck.UpdateCheck.run(this);
+        self = this;
+        UpdateCheck.run(this);
         SaveService.leftovers(getApplicationContext());
         createWeb();
         handleIntent(getIntent());
@@ -229,11 +234,39 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript(code, null));
     }
 
+    /** cadangkan semua tab; hasil lewat Bridge.updFlushed. Halaman yang belum termuat tidak punya perubahan baru */
+    void flushTabs(Consumer<Boolean> cb) {
+        runOnUiThread(() -> {
+            flushCb = cb;
+            web.evaluateJavascript("(function(){if(!window.__divaFlush)return 'none';__divaFlush().then(function(o){DivaNative.updFlushed(!!o)},"
+                    + "function(){DivaNative.updFlushed(false)});return 'wait'})()", r -> {
+                if (r == null || !r.contains("wait")) flushed(true);
+            });
+        });
+    }
+
+    void flushed(boolean ok) {
+        Consumer<Boolean> cb = flushCb;
+        flushCb = null;
+        if (cb != null) cb.accept(ok);
+    }
+
     // ---------- jembatan untuk halaman web ----------
     class Bridge {
         @JavascriptInterface
         public String version() {
             return versionName();
+        }
+
+        /** APK ini mengunduh dan memasang versi baru sendiri: halaman tidak perlu menampilkan bilah Unduh */
+        @JavascriptInterface
+        public boolean updNative() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void updFlushed(boolean ok) {
+            runOnUiThread(() -> flushed(ok));
         }
 
         /** mode "open" = pilih file untuk dibuka (tetap bisa ditimpa), "save" = buat file baru */
@@ -938,6 +971,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         SaveService.releaseAll(getApplicationContext(), "Aplikasi ditutup sebelum file selesai disiapkan.");
+        if (self == this) self = null;
+        flushed(true);
         if (web != null) web.destroy();
         super.onDestroy();
     }
