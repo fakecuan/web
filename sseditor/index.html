@@ -1234,7 +1234,7 @@ const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.e
 let bb,C,S,DIST;function fitCam(){bb=new THREE.Box3().setFromObject(grp);C=bb.getCenter(new THREE.Vector3());S=bb.getSize(new THREE.Vector3());
 DIST=S.y*.6/Math.tan(35*Math.PI/360);ctl.target.copy(C);cam.position.set(C.x,C.y+S.y*.03,C.z+DIST);ctl.minDistance=DIST*.25;ctl.maxDistance=DIST*2.6;cam.near=DIST/200;cam.far=DIST*20;cam.updateProjectionMatrix()}fitCam();
 function fit(){const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}function fitBox(){const sh=$('#sheet');box.style.bottom=(sel&&innerWidth<760)?Math.min(sh.offsetHeight,innerHeight*.68)-12+'px':'0'}new ResizeObserver(fit).observe(box);addEventListener('resize',fitBox);new ResizeObserver(()=>fitBox()).observe($('#sheet'));fit();
-let tw=null;(function loop(t){requestAnimationFrame(loop);if(window.__tabHidden)return;if(tw){const k=cl((t-tw.t0)/450,0,1),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const v=tw.a.clone().lerp(tw.b,e).normalize().multiplyScalar(tw.r0+(tw.r1-tw.r0)*e);cam.position.copy(ctl.target).add(v);if(k>=1)tw=null}ctl.update();R.render(sc,cam)})(0);
+let tw=null;(function loop(t){requestAnimationFrame(loop);if(window.__tabHidden||window.__bgQuiet)return;if(tw){const k=cl((t-tw.t0)/450,0,1),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const v=tw.a.clone().lerp(tw.b,e).normalize().multiplyScalar(tw.r0+(tw.r1-tw.r0)*e);cam.position.copy(ctl.target).add(v);if(k>=1)tw=null}ctl.update();R.render(sc,cam)})(0);
 
 /* kamera */
 const VIEWS={front:[0,.03,1],back:[0,.03,-1],left:[1,.03,0],right:[-1,.03,0],fq:[.7,.15,.7],bq:[-.7,.15,-.7]};
@@ -5748,9 +5748,9 @@ if(window.DivaNative&&typeof DivaNative.bgHold==='function'){(function(){
     const h=HID;HID='';N.bgEnd(h,String(msg||'').slice(0,300))}
   /* file utuh → penyimpanan sementara aplikasi */
   const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
-  async function spool(name,blob){const tk=N.spoolNew(name);try{let r=N.begin(tk);if(r!=='ok')throw new Error(r);const CH=768*1024;
+  async function spool(name,blob){const tk=N.spoolNew(name);window.__bgQuiet=1;/* 3D berhenti sebentar supaya cepat selesai */try{let r=N.begin(tk);if(r!=='ok')throw new Error(r);const CH=3*1024*1024;
       for(let o=0;o<blob.size;o+=CH){r=N.chunk(tk,await b64(blob.slice(o,o+CH)));if(r!=='ok')throw new Error(r);busy('Menyimpan: menyerahkan file…',o/blob.size*100)}
-      r=N.end(tk);if(r!=='ok')throw new Error(r);return tk}catch(e){try{N.end(tk);N.spoolDrop(tk)}catch(_){}throw e}}
+      r=N.end(tk);if(r!=='ok')throw new Error(r);return tk}catch(e){try{N.end(tk);N.spoolDrop(tk)}catch(_){}throw e}finally{window.__bgQuiet=0}}
   const watch=(j,drv)=>new Promise((res,rej)=>{let t=0;const mb=v=>(v/1048576).toFixed(1);
     const stop=()=>{clearInterval(t);document.removeEventListener('visibilitychange',chk)};
     function chk(){let s=null;try{s=JSON.parse(N.saveStatus(j)||'null')}catch(e){}if(!s){stop();rej(new Error('Status simpan tidak ditemukan'));return}
