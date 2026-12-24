@@ -1,0 +1,64 @@
+name: Uji update APK (tidak merilis)
+on:
+  push:
+    branches: [uji-update-apk]
+permissions:
+  contents: write
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { gr: [a, b] } }
+    env: { GR: "${{ matrix.gr }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Build APK
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          keytool -genkeypair -keystore palsu.jks -alias x -storepass ujiuji -keypass ujiuji -keyalg RSA -validity 999 -dname CN=palsu
+          bikin(){ # versi keluaran [kunci]
+            (cd android-diva && VC=$1 gradle --no-daemon -q assembleRelease)
+            "$BT/zipalign" -f -p 4 android-diva/app/build/outputs/apk/release/app-release-unsigned.apk a.apk
+            "$BT/apksigner" sign --ks android-diva/signing/diva-skinsuit.jks --ks-key-alias divaskinsuit --ks-pass pass:divaskate2026 --key-pass pass:divaskate2026 --out $2 a.apk; }
+          bikin 10 asli.apk
+          mkdir situs && cp -r sseditor situs/
+          sed -i 's#https://www.googleapis.com#http://127.0.0.1:8801#g' situs/sseditor/index.html
+          J=android-diva/app/src/main/java/com/fakecuan/divaskinsuit
+          sed -i 's#static final String HOST = .*#static final String HOST = "127.0.0.1";#; s#static final String BASE = .*#static final String BASE = "http://127.0.0.1:8765/sseditor/";#' $J/MainActivity.java
+          sed -i 's#static final String REL = .*#static final String REL = "http://127.0.0.1:8765/rel/";#' $J/UpdateCheck.java
+          sed -i 's#https://www.googleapis.com#http://127.0.0.1:8801#' $J/DriveUpload.java
+          sed -i 's#android:allowBackup="false"#android:allowBackup="false" android:usesCleartextTraffic="true"#; s#android:name=".UpdateActivity"#android:name=".UpdateActivity" android:permission="android.permission.DUMP"#' android-diva/app/src/main/AndroidManifest.xml
+          bikin 9 lama.apk; bikin 10 dasar.apk; bikin 11 baru.apk
+          "$BT/apksigner" sign --ks palsu.jks --ks-pass pass:ujiuji --out palsu.apk a.apk
+          sed -i "s#applicationId 'com.fakecuan.divaskinsuit'#applicationId 'com.fakecuan.lain'#" android-diva/app/build.gradle
+          bikin 11 lain.apk; ls -la *.apk
+      - name: Coba langkah version.json dari workflow rilis
+        run: |
+          cp asli.apk android-diva/DivaSkateSkinsuit.apk; cd android-diva; export VC=10
+          sed -n '/# dibaca aplikasi/,/tee version.json/p' ../.github/workflows/diva-skinsuit-apk.yml > /tmp/v.sh; bash -e /tmp/v.sh
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash uji/run.sh
+      - name: Simpan tangkapan layar ke cabang uji
+        if: always()
+        run: |
+          [ -d hasil ] || exit 0
+          git checkout -q -- . ; git config user.name uji; git config user.email uji@users.noreply.github.com
+          git add -f hasil && git commit -qm "hasil uji" && git push -q -f origin HEAD:uji-hasil-$GR || true
