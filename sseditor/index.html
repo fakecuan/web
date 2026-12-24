@@ -3108,7 +3108,9 @@ function ieClose(apply){if(IE.peG){const G=IE.peG;IE.peG=null;IE.cap=0;if(apply&
       view=null;ids.forEach(id=>render(id));uiTools();toast(list.length>1?'Gambar diperbarui di '+list.length+' tempat':'Gambar diperbarui')};im.src=src}
   $('#ied').hidden=true;$('#iesheet').hidden=true;document.body.classList.remove('iemode');IE.L=null;IE.c=null;IE.M=null}
 let ieX0=0;$('#iex').onclick=()=>{if(IE.changed&&Date.now()-ieX0>3000){ieX0=Date.now();toast('Ketuk Batal sekali lagi untuk membuang perubahan');return}ieClose(false)};
-$('#ieok').onclick=()=>{if(!$('#iesheet').hidden)$('#iesapply').click();ieClose(true)};
+$('#ieok').onclick=()=>{if(!$('#iesheet').hidden)$('#iesapply').click();
+  /* r157: kotak potong yang belum ditekan "Potong" ikut diterapkan, supaya hasilnya tidak hilang saat Selesai */
+  if(IE.tool=='crop'&&IE.crop){const c=IE.crop,w=Math.round(c[2])-Math.round(c[0]),h=Math.round(c[3])-Math.round(c[1]);if(w>1&&h>1&&(w<IE.w||h<IE.h))cropApply()}ieClose(true)};
 /* undo */
 function ieSnap(){return{d:IE.x.getImageData(0,0,IE.w,IE.h),w:IE.w,h:IE.h,ox:IE.ox,oy:IE.oy}}
 function iePush(){IE.undo.push(ieSnap());while(IE.undo.length>ieUndoMax())IE.undo.shift();IE.redo=[];IE.changed=true;ieUndoUI()}
