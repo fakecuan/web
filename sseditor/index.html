@@ -351,7 +351,7 @@ textarea#ptx[hidden]{display:none}
 #iesheet input[type=color]{width:44px;height:28px;border:0;background:none}.iesb{display:flex;gap:8px;justify-content:flex-end}.iesb button{height:34px;padding:0 14px;border-radius:9px;border:0;background:#ffffff14;color:#eee;font-weight:600;cursor:pointer}
 @media(min-width:900px){#ied{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto}#ied[hidden]{display:none}.ieh{grid-column:1/3}#ietools{grid-row:2/4;flex-direction:column;overflow-y:auto;overflow-x:hidden;width:96px;padding:8px 6px}#ietools button{width:100%}#ietools i{width:auto;height:1px;margin:4px 6px}.iem{grid-column:2}#ieopt{grid-column:2}}
 .iemode #fsw{visibility:hidden}
-#busyp{width:min(280px,70vw);height:6px;border-radius:3px;background:#0001;overflow:hidden}#busyp[hidden]{display:none}#busyp i{display:block;height:100%;width:2%;background:var(--ac);transition:width .25s}#busypc{color:var(--mu);font-size:12px}
+#busyp{width:min(280px,70vw);height:6px;border-radius:3px;background:#0001;overflow:hidden}#busyp[hidden]{display:none}#busyp i{display:block;height:100%;width:2%;background:var(--ac);transition:width .25s}#busypc{color:var(--mu);font-size:12px}#busyx{margin-top:6px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:var(--ac);color:#fff;font:600 14px system-ui,sans-serif}#busyx[hidden]{display:none}#busyt{max-width:100%;box-sizing:border-box;padding:0 24px;text-align:center;overflow-wrap:anywhere}
 .svr{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 4px);transform:translateX(-50%);z-index:70;max-width:min(520px,calc(100vw - 24px));padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px #0003;display:flex;flex-direction:column;gap:2px;font:13px system-ui,sans-serif;color:#fff;cursor:pointer}.svr[hidden]{display:none}
 .svr b{font-size:14px}.svra{display:flex;gap:6px;margin-top:6px}.svra button{height:30px;padding:0 12px;border-radius:8px;border:0;background:#fff;color:#222;font:600 13px system-ui,sans-serif;cursor:pointer}.svr.ok{background:#1f8a4c}.svr.err{background:#c62828}.svr.warn{background:#7a6a1a}
 #bsave{position:relative}#bsave.dirty::after{content:"";position:absolute;top:6px;left:22px;width:8px;height:8px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 2px #fff}
@@ -614,7 +614,7 @@ body.pemode.iemode #toast,body.pemode.iemode #busy{z-index:740}
 
 <div id="trmenu" role="menu" hidden><a class="chip rb" id="pin" href="https://id.pinterest.com/search/pins/?q=skinsuit%20design" target="_blank" rel="noopener" title="Cari inspirasi di Pinterest"><svg viewBox="0 0 24 24"><path d="M12 22s-6-6.2-6-11a6 6 0 1 1 12 0c0 4.8-6 11-6 11z" fill="#fff" stroke="none"/><circle cx="12" cy="11" r="2.3" fill="#e60023" stroke="none"/></svg><span class="tml">Inspirasi Pinterest</span></a><button class="chip rb" id="avb" title="Tampilkan / sembunyikan avatar" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><span class="tml">Avatar</span></button><button class="chip rb" id="propb" title="Properti: ukuran skinsuit & info file" aria-label="Properti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.6v.1" stroke-width="2.6"/></svg><span class="tml">Properti file</span></button><button class="chip rb" id="optb" title="Optimalkan ukuran file" aria-label="Optimalkan"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path d="M9 9l-4-4M15 9l4-4M9 15l-4 4M15 15l4 4"/></svg><span class="tml">Optimalkan ukuran file</span></button></div>
 <div id="tip">Ketuk bagian skinsuit untuk menambah gambar</div>
-<div id="busy" hidden><div class="spin"></div><span id="busyt">Membuka…</span><div id="busyp" hidden><i></i></div><small id="busypc"></small></div>
+<div id="busy" hidden><div class="spin"></div><span id="busyt">Membuka…</span><div id="busyp" hidden><i></i></div><small id="busypc"></small><button id="busyx" class="pri" hidden>Lanjut bekerja</button></div>
 
 <div id="libp" hidden><div class="lh"><b>Library</b><button class="x" id="libx" aria-label="Tutup">✕</button></div>
     <button id="libmpdf" class="lpaste">Unduh semua motif di pola (PDF)</button><button id="libpaste" class="lpaste">Tempel dari papan klip</button><button id="libup" class="lpaste">Tambah gambar / PDF dari file</button>
@@ -685,7 +685,7 @@ body.pemode.iemode #toast,body.pemode.iemode #busy{z-index:740}
   <button class="opt" id="opdf"><b>Pola PDF (clipping mask)</b><small>Tiap pola berisi desain yang dipotong (clipping mask) sesuai garis pola. Bisa dibuka di Illustrator, CorelDRAW, dll.</small><small class="fnm" id="pdfnm"></small></button>
   <button class="lnk" id="opdfas">Simpan PDF sebagai… (ganti nama / lokasi)</button>
   <button class="opt" id="ozprj"><b>File CLO 3D (.zprj)</b><small>Desain tiap bagian dipasang sebagai grafik di satu kain CLO. Bisa dibuka lagi di sini untuk diedit.</small></button>
-  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-24 r152</small>
+  <small id="appver" style="display:block;text-align:center;color:var(--mu);font-size:11px;margin-top:6px">Versi 2026-12-24 r153</small>
   <button class="opt" id="ojson"><b>Proyek aplikasi (.json)</b><small>Hanya desain (gambar, teks, warna), tanpa model CLO</small></button>
   <small id="pdfst"></small><div class="mact"><button data-x>Tutup</button></div></div></div>
 <div class="modal" id="mexp" hidden><div class="mbox"><b>Preview desain</b><img id="pimg" alt="Preview skinsuit dari depan, belakang, kiri, dan kanan"><div class="mact"><button data-x>Tutup</button><button class="pri" id="pdl">Unduh PNG</button></div></div></div>
@@ -3580,7 +3580,7 @@ if(window.DivaNative){(function(){
   function handle(info){return{kind:'file',name:info.name,__tok:info.token,
     getFile:async()=>{const r=await fetch('/__diva/f/'+info.token,{cache:'no-store'});if(!r.ok)throw new Error('File tidak bisa dibaca');const b=await r.blob();return new File([b],info.name)},
     queryPermission:async()=>'granted',requestPermission:async()=>'granted',
-    createWritable:async()=>{const parts=[];return{write:async d=>{parts.push(d&&d.data!==undefined?d.data:d)},close:async()=>{const b=new Blob(parts);if(!(window.__bgSave&&await __bgSave.device(info,b)))await writeAll(info.token,b)}}}}}
+    createWritable:async()=>{const parts=[];return{write:async d=>{parts.push(d&&d.data!==undefined?d.data:d)},close:async()=>{const b=new Blob(parts);if(!(window.__bgSave&&await __bgSave.device(info,b,true)))await writeAll(info.token,b)}}}}}
   const mimeOf=n=>/\.zprj$/i.test(n)?'application/octet-stream':/\.json$/i.test(n)?'application/json':/\.pdf$/i.test(n)?'application/pdf':/\.png$/i.test(n)?'image/png':/\.mp4$/i.test(n)?'video/mp4':/\.webm$/i.test(n)?'video/webm':'application/octet-stream';
   window.showOpenFilePicker=async()=>{const i=await pick('open');if(!i)throw abort();return[handle(i)]};
   window.showSaveFilePicker=async(o)=>{const n=(o&&o.suggestedName)||'file';const i=await pick('save',n,mimeOf(n));if(!i)throw abort();return handle(i)};
@@ -4450,7 +4450,7 @@ async function folderTarget(kind,r,f){let name;
 /* login Drive diperbarui sebelum file disiapkan, selagi aplikasi masih tampil */
 {const _gt=getTarget;getTarget=async function(){const tg=await _gt.apply(this,arguments);if(tg&&tg.drive&&window.__bgSave&&!document.hidden&&!(gdOk()&&GD_TOK.exp>Date.now()+6e5)){try{await gdLogin()}catch(e){toast('Belum masuk Google Drive');return null}}return tg}}
 {const _wt=writeTarget;writeTarget=async function(kind,tg,blob){if(!tg||!tg.drive)return _wt.apply(this,arguments);
-  try{const r=await gdUpload(tg.drive,blob);busy(null);FS[kind].drive={id:r.id||tg.drive.id,name:r.name||tg.drive.name,parent:tg.drive.parent};FS[kind].h=null;FS[kind].dev=null;
+  const f0=FS[kind].drive,n0=FS[kind].n;try{const r=await gdUpload(tg.drive,blob);busy(null);if(FS[kind].drive!==f0||FS[kind].n!==n0){toast('Tersimpan di Google Drive: '+(r.name||tg.drive.name));return true}FS[kind].drive={id:r.id||tg.drive.id,name:r.name||tg.drive.name,parent:tg.drive.parent};FS[kind].h=null;FS[kind].dev=null;
     addHist({src:'gd',id:FS[kind].drive.id,name:FS[kind].drive.name,parent:tg.drive.parent,size:blob.size});toast('Tersimpan di Google Drive: '+FS[kind].drive.name);window.FBMETA={name:FS[kind].drive.name,created:(window.FBMETA&&window.FBMETA.name===FS[kind].drive.name&&window.FBMETA.created)||Date.now(),mod:Date.now(),size:blob.size};return true}
   catch(e){busy(null);console.error(e);return'Gagal menyimpan ke Drive: '+e.message}}}
 {const _fl=fnLabels;fnLabels=function(){_fl.apply(this,arguments);try{const sk=ZP?'zprj':'json',f=FS[sk];if(f.drive)$('#bsave').title='Simpan ke Google Drive ('+f.drive.name+')'}catch(e){}}}
@@ -5750,19 +5750,32 @@ if(window.DivaNative&&typeof DivaNative.bgHold==='function'){(function(){
     const h=HID;HID='';N.bgEnd(h,String(msg||'').slice(0,300))}
   /* file utuh → penyimpanan sementara aplikasi */
   const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
-  async function spool(name,blob){const tk=N.spoolNew(name);window.__bgQuiet=1;/* 3D berhenti sebentar supaya cepat selesai */try{let r=N.begin(tk);if(r!=='ok')throw new Error(r);const CH=3*1024*1024;
-      for(let o=0;o<blob.size;o+=CH){r=N.chunk(tk,await b64(blob.slice(o,o+CH)));if(r!=='ok')throw new Error(r);busy('Menyimpan: menyerahkan file…',o/blob.size*100)}
+  async function spool(name,blob,sil){const tk=N.spoolNew(name);window.__bgQuiet=1;/* 3D berhenti sebentar supaya cepat selesai */try{let r=N.begin(tk);if(r!=='ok')throw new Error(r);const CH=3*1024*1024;
+      for(let o=0;o<blob.size;o+=CH){r=N.chunk(tk,await b64(blob.slice(o,o+CH)));if(r!=='ok')throw new Error(r);if(!sil)busy('Menyimpan: menyerahkan file…',o/blob.size*100)}
       r=N.end(tk);if(r!=='ok')throw new Error(r);return tk}catch(e){try{N.end(tk);N.spoolDrop(tk)}catch(_){}throw e}finally{window.__bgQuiet=0}}
-  const watch=(j,drv)=>new Promise((res,rej)=>{let t=0;const mb=v=>(v/1048576).toFixed(1);
-    const stop=()=>{clearInterval(t);document.removeEventListener('visibilitychange',chk)};
+  /* OFF = pengguna menutup layar tunggu dan lanjut bekerja selama file ditulis; EDITED = ada perubahan sesudah itu */
+  let OFF=false,EDITED=false,last='';const hide=()=>{if(!jobs||!vis('#busy')||vis('#busyx')===false)return false;OFF=true;EDITED=false;$('#busyx').hidden=true;busy(null);toast('Simpan tetap berjalan. Status ada di bar notifikasi.');return true};
+  $('#busyx').onclick=hide;
+  {const _b=window.__divaBack;window.__divaBack=function(){if(hide())return 'handled';return _b?_b.apply(this,arguments):'exit'}}
+  {const _s=setDirty;setDirty=function(v){if(v)EDITED=true;return _s.apply(this,arguments)}}
+  const again=()=>{if(!(OFF&&jobs))return false;toast('Simpan sebelumnya masih berjalan. Tunggu sebentar lalu simpan lagi.');return true};
+  {const _d=doSave;doSave=async function(){if(again())return;return _d.apply(this,arguments)};const _z=saveZprj;saveZprj=async function(){if(again())return;return _z.apply(this,arguments)}}
+  const watch=(j,drv,sil)=>new Promise((res,rej)=>{let t=0,mv='',mt=0;const mb=v=>(v/1048576).toFixed(1);
+    const stop=()=>{clearInterval(t);$('#busyx').hidden=true;document.removeEventListener('visibilitychange',chk)};
     function chk(){let s=null;try{s=JSON.parse(N.saveStatus(j)||'null')}catch(e){}if(!s){stop();rej(new Error('Status simpan tidak ditemukan'));return}
-      if(s.s==='run'){busy(s.wait?'Menunggu koneksi internet…':(drv?'Mengunggah ke Drive… ':'Menulis ke perangkat… ')+mb(s.sent)+' / '+mb(s.total)+' MB · boleh pindah aplikasi',s.total?s.sent/s.total*100:null);return}
+      if(s.s==='run'){
+        if(!drv){const k=s.sent+'';if(k!==mv||document.hidden){mv=k;mt=Date.now()}else if(Date.now()-mt>20000){stop();const e=new Error('macet');e.stall=true;rej(e);return}}/* layanan tidak bergerak 20 detik: pakai cara simpan lama */
+        if(!sil&&!OFF){$('#busyx').hidden=false;busy(s.wait?'Menunggu koneksi internet…':(drv?'Mengunggah ke Drive… ':'Menulis ke perangkat… ')+mb(s.sent)+' / '+mb(s.total)+' MB · boleh pindah aplikasi',s.total?s.sent/s.total*100:null);last=$('#busyt').textContent}return}
       stop();if(s.s==='ok')res(s.result);else{noted=s.msg;const e=new Error(s.msg);e.code=s.code;rej(e)}}
     t=setInterval(chk,300);document.addEventListener('visibilitychange',chk);chk()});
-  async function run(j,drv){jobs++;clearTimeout(SVT);if(!lay()&&!wrap)end('');try{return await watch(j,drv)}finally{jobs--}}
+  async function run(j,drv,sil){jobs++;clearTimeout(SVT);if(!lay()&&!wrap)end('');if(jobs===1)OFF=false;
+    try{const v=await watch(j,drv,sil);if(OFF&&EDITED)setTimeout(()=>setDirty(true),50);return v}finally{jobs--;
+      /* pengaman: layar tunggu ini tidak boleh tertinggal setelah file selesai ditulis */
+      setTimeout(()=>{if(!jobs&&vis('#busy')&&$('#busyt').textContent===last)busy(null)},1200)}}
   window.__bgSave={
-    device:async(info,blob)=>{hold(info.name);let tk;try{tk=await spool(info.name,blob)}catch(e){console.warn('spool',e);return false}
-      const j=N.saveDevice(tk,info.token,info.name);if(!j){N.spoolDrop(tk);return false}await run(j,false);return true},
+    /* plain = unduhan biasa (PNG preview, video): tanpa layar tunggu kecuali pemanggilnya sendiri sudah menampilkannya. File kecil ditulis langsung seperti sebelum r148 */
+    device:async(info,blob,plain)=>{const sil=!!plain&&!vis('#busy');if(sil&&blob.size<=1e7&&!HID&&!running())return false;hold(info.name);let tk;try{tk=await spool(info.name,blob,sil)}catch(e){console.warn('spool',e);return false}
+      const j=N.saveDevice(tk,info.token,info.name);if(!j){N.spoolDrop(tk);return false}try{await run(j,false,sil)}catch(e){if(e.stall)return false;throw e}return true},
     drive:async(q,blob,tok)=>{for(let n=0;;n++){hold(q.name);const token=await tok(n>0);let tk;try{tk=await spool(q.name,blob)}catch(e){console.warn('spool',e);return null}
       const j=N.saveDrive(tk,JSON.stringify({...q,token}));if(!j){N.spoolDrop(tk);return null}
       try{const r=await run(j,true);try{return JSON.parse(r)}catch(e){return{}}}catch(e){if(e.code===401&&!n&&!document.hidden)continue;throw e}}}};
