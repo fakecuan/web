@@ -136,7 +136,7 @@ public class UpdateCheck extends JobService {
                     .setTitle("Versi baru tersedia")
                     .setMessage("Aplikasi versi " + i.name + " sudah ada (terpasang " + name(a) + ")."
                             + (i.notes.isEmpty() ? "" : "\n\n" + i.notes)
-                            + "\n\nTekan Perbarui, lalu tekan Perbarui atau Instal di layar Android. Tab dan data tetap ada.")
+                            + "\n\nTekan Perbarui, lalu setujui pemasangannya di layar Android. Tab dan data tetap ada.")
                     .setPositiveButton("Perbarui", (d, w) -> {
                         try {
                             a.startActivity(new Intent(a, UpdateActivity.class));
