@@ -1,0 +1,18 @@
+const L=require('./lib.js');const fs=require('fs');
+exports.sl=ms=>new Promise(r=>setTimeout(r,ms));
+exports.U='http://127.0.0.1:8765/sseditor/index.html';
+exports.launch=dir=>L.start(dir);
+exports.page=async(b,o)=>{const pg=await L.page(b,o);if(o.dpr)await pg.setViewport({width:o.w,height:o.h,isMobile:!!o.mobile,hasTouch:!!o.mobile,deviceScaleFactor:o.dpr});
+ if(o.apk)await pg.evaluateOnNewDocument(()=>{window.__exit=0;window.DivaNative=new Proxy({},{get:(t,k)=>k==='incoming'?()=>window.__inc||'':k==='version'?()=>'1.8':k==='treeList'?()=>'[]':k==='exitApp'?()=>{window.__exit++}:()=>''})});
+ pg.on('dialog',d=>d.accept());return pg};
+exports.kill=async b=>{const p=b.process();p.kill('SIGKILL');await exports.sl(1200)};
+exports.fr=pg=>async id=>{for(let i=0;i<60;i++){const f=pg.frames().find(f=>f.url().includes('tab='+id));if(f)try{if(await f.evaluate(()=>typeof openZprj==='function'&&!!window.__tabInfo))return f}catch(e){}await exports.sl(200)}throw new Error('frame '+id)};
+exports.tabs=pg=>pg.evaluate(()=>__TABS.info().map(t=>({...t,act:__TABS.isActive(t.id)})));
+exports.wait=async(fn,ms=20000)=>{const t=Date.now();for(;;){let v;try{v=await fn()}catch(e){}if(v)return v;if(Date.now()-t>ms)return null;await exports.sl(200)}};
+let p=0,f=0;exports.ok=(n,c,x)=>{if(c){p++;console.log('OK  ',n)}else{f++;console.log('GAGAL',n,x===undefined?'':JSON.stringify(x).slice(0,700))}};exports.sum=n=>console.log('==',n,'LULUS',p,'GAGAL',f);
+exports.errs=pg=>pg.__errs.filter(e=>!/Failed to load resource|net::ERR|multiple .beforeunload./.test(e));
+exports.open=async(fr,url,name,imgs)=>fr.evaluate(async(url,name,imgs)=>{const r=await fetch(url);const f=new File([await r.blob()],name);FS.zprj.n=name.replace(/\.zprj$/,'');FS.zprj.named=true;loadProject(f);const t=Date.now();while(!ZP&&Date.now()-t<15000)await new Promise(r=>setTimeout(r,100));await new Promise(r=>setTimeout(r,1500));
+  if(!imgs)return;const c=document.createElement('canvas');c.width=imgs[0];c.height=imgs[1];const x=c.getContext('2d');const g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,imgs[2]);g.addColorStop(1,'#fff');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);const d=c.toDataURL('image/png');
+  select('torsoF');setImage(d,null,true);await new Promise(r=>setTimeout(r,900));select(null);return d.length},url,name,imgs);
+exports.state=fr=>fr.evaluate(()=>({zp:!!ZP,dirty:DIRTY,name:FS.zprj.n,named:FS.zprj.named,drive:FS.zprj.drive,dev:FS.zprj.dev,h:FS.zprj.h&&FS.zprj.h.name,cur:CURSIZE,cust:SZCUST&&SZCUST.name,jk:JK,slv:$('#slv').value,szt:$('#szsel').selectedOptions[0]&&$('#szsel').selectedOptions[0].textContent,ids:Object.keys(P).length,F:P.torsoF.layers.map(l=>[l.src&&l.src.length,l.img&&l.img.naturalWidth,l.img&&l.img.naturalHeight,l.s]),base:P.torsoF.base,avg:!!avg,undo:HI,toast:$('#toast').textContent}));
+exports.dbkeys=pg=>pg.evaluate(()=>new Promise(r=>{const q=indexedDB.open('sknTabs',1);q.onsuccess=()=>{const k=q.result.transaction('d').objectStore('d').getAllKeys();k.onsuccess=()=>{q.result.close();r(k.result)}}}));
