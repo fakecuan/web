@@ -104,16 +104,20 @@ function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidd
 const PRICES={pendek:300000,panjang:320000,rok:350000};
 const MODEL_LABEL={pendek:'lengan pendek',panjang:'lengan panjang',rok:'lengan panjang + rok'};
 const SIZE_RE=/(^|[^a-z0-9])(\d{1,2}\s?s|[2-5]\s?xl|xxx?l|xxs|xs|xl|s|m|l)(?![a-z0-9])/i;
+// LS = lengan panjang (long sleeve), ditulis terpisah ("8S LS", "LS 8S", "8S (LS)") atau menempel ("8SLS").
+const LS_RE=/(^|[^a-z])ls(?![a-z])/;
+const LS_GLUED=/(^|[^a-z0-9])(\d{1,2}\s?s|[2-5]\s?xl|xxx?l|xxs|xs|xl|s|m|l)ls(?![a-z0-9])/g;
 function parseLine(line){
-  let t=' '+line.toLowerCase().replace(/^\s*(\d{1,2}\s*[.)\-:]|[-•*])\s+/,'')+' ';
+  let t=' '+line.toLowerCase().replace(/^\s*(\d{1,2}\s*[.)\-:]|[-•*])\s+/,'').replace(LS_GLUED,'$1$2 ls')+' ';
   const hasSize=SIZE_RE.test(t);
-  const model=/\brok\b/.test(t)?'rok':/(panjang|pjg|pnjg|long)/.test(t)?'panjang':/(pendek|pdk|pndk|short)/.test(t)?'pendek':null;
+  const long=/(panjang|pjg|pnjg|long)/.test(t),ls=!long&&LS_RE.test(t);
+  const model=/\brok\b/.test(t)?'rok':long||ls?'panjang':/(pendek|pdk|pndk|short)/.test(t)?'pendek':null;
   let qty=null,m;
   if((m=t.match(/(\d{1,2})\s*(pcs|pc|psc|pcs\.|buah|bh|potong|pasang|set|stel)\b/))||(m=t.match(/\bx\s*(\d{1,2})\b/))||(m=t.match(/\b(\d{1,2})\s*x\b/)))qty=+m[1];
   else{const n=t.match(new RegExp(SIZE_RE.source+'\\s*[:x-]?\\s*(\\d{1,2})(?![\\d.,]|\\s*(cm|kg|th|thn|tahun|bulan|bln)\\b)','i'));if(n)qty=+n[3]}
   if(qty!=null&&(qty<1||qty>50))qty=null;
   const sm=t.match(SIZE_RE);const size=sm?sm[2].replace(/\s/g,'').toUpperCase():(/custom/.test(t)?'Custom':null);
-  return {hasSize,model,qty,size};
+  return {hasSize,model,qty,size,ls};
 }
 // prices: harga khusus pesanan ini, mis. {pendek:280000}. Jenis yang tidak diisi memakai harga katalog.
 function calcOrder(text,prices){
@@ -122,11 +126,14 @@ function calcOrder(text,prices){
     const line=raw.trim();if(!line)continue;
     const p=parseLine(line);
     // Baris tanpa ukuran yang hanya berisi keterangan lengan/jumlah dianggap melengkapi item sebelumnya.
-    if(!p.hasSize&&items.length&&(p.model||p.qty)&&!(p.model&&p.qty)&&!/[a-z]{4,}/i.test(line.replace(/(lengan|panjang|pendek|rok|pcs|buah|pasang|dan|pakai)/gi,''))){const last=items[items.length-1];if(p.model)last.model=p.model;if(p.qty)last.qty=p.qty;continue}
-    items.push({model:p.model||'pendek',qty:p.qty||1,size:p.size||'Lainnya',raw:line});
+    if(!p.hasSize&&items.length&&(p.model||p.qty)&&!(p.model&&p.qty)&&!/[a-z]{4,}/i.test(line.replace(/(lengan|panjang|pendek|rok|pcs|buah|pasang|dan|pakai)/gi,''))){const last=items[items.length-1];if(p.model){last.model=p.model;last.ls=p.ls}if(p.qty)last.qty=p.qty;continue}
+    items.push({model:p.model||'pendek',qty:p.qty||1,size:p.size||'Lainnya',raw:line,ls:p.ls});
   }
   const count={pendek:0,panjang:0,rok:0};let total=0,pcs=0;
-  for(const it of items){count[it.model]+=it.qty;pcs+=it.qty;total+=it.qty*P[it.model]}
+  for(const it of items)count[it.model]+=it.qty;
+  // Dulu LS terbaca lengan pendek, jadi harga khususnya tersimpan sebagai harga pendek. Tetap pakai harga itu.
+  if(prices&&prices.pendek!=null&&prices.panjang==null&&!count.pendek&&count.panjang&&items.every(it=>it.model!=='panjang'||it.ls))P.panjang=P.pendek;
+  for(const it of items){pcs+=it.qty;total+=it.qty*P[it.model]}
   const parts=Object.keys(count).filter(k=>count[k]).map(k=>count[k]+' '+MODEL_LABEL[k]);
   return {total,pcs,items,count,prices:P,summary:pcs?pcs+' pcs: '+parts.join(', '):'Belum ada item'};
 }
@@ -370,8 +377,8 @@ function openPrice(id){const o=orders.find(x=>x.id===id);if(!o)return;priceOrder
   showBankLine();updatePriceSum();$('priceModal').classList.remove('hidden')}
 function closePrice(){$('priceModal').classList.add('hidden');priceOrder=null}
 // Isi form menjadi field pesanan. Total manual hanya dihapus bila harga per pcs memang diubah.
-function priceDraft(){const o=priceOrder,d={...payload(o)};const prices={...(o.prices||{})};let changed=false;
-  document.querySelectorAll('#priceFields [data-kind]').forEach(el=>{const k=el.dataset.kind,v=readRp(el)??PRICES[k];if(v!==priceStart[k])changed=true;if(v===PRICES[k])delete prices[k];else prices[k]=v});
+function priceDraft(){const o=priceOrder,d={...payload(o)};const prices={};let changed=false;
+  document.querySelectorAll('#priceFields [data-kind]').forEach(el=>{const k=el.dataset.kind,v=readRp(el)??PRICES[k];if(v!==priceStart[k])changed=true;if(v!==PRICES[k])prices[k]=v});
   if(changed){d.total_amount=null;d.prices=prices}
   d.dp=readRp($('priceDp'));d.ongkir=readRp($('priceOngkir'));
   if(!d.dp)delete d.dp;if(!d.ongkir)delete d.ongkir;if(!Object.keys(d.prices||{}).length)delete d.prices;
