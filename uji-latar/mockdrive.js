@@ -6,6 +6,7 @@ http.createServer((q,r)=>{const u=new URL(q.url,'http://x');r.setHeader('Access-
  if(u.pathname==='/sha'){r.end(crypto.createHash('sha256').update(FILES[u.searchParams.get('id')]||FILES.X).digest('hex'));return}
  if(u.pathname==='/log'){r.setHeader('content-type','application/json');r.end(JSON.stringify(log));if(u.searchParams.get('clear'))log.length=0;return}
  if(/^\/drive\/v3\/files\/[\w-]+$/.test(u.pathname)&&u.searchParams.get('alt')==='media'){const id=u.pathname.split('/')[4],b=FILES[id]||FILES.X,rg=/bytes=(\d+)-/.exec(q.headers.range||'');
+   const part=/bytes=(\d+)-(\d+)/.exec(q.headers.range||'');if(part&&b){const x=b.subarray(+part[1],+part[2]+1);r.writeHead(206,{'content-length':x.length});r.end(x);return}
    log.push({ev:'get',id,range:q.headers.range||'',auth:q.headers.authorization,t:Date.now()});
    const js=(c,o)=>{r.writeHead(c,{'content-type':'application/json'});r.end(JSON.stringify(o))};
    if(C.fail==='401'){C.fail='';return js(401,{error:{code:401,message:'Invalid Credentials',errors:[{reason:'authError'}]}})}
