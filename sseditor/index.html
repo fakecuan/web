@@ -5736,6 +5736,10 @@ function ppUpdate(){const d=$('#peprop');if(!d)return;const G=PE.gsel,pe=$('#pe'
   if(v){if(top){document.body.classList.add('vertop');const push=()=>{try{top.setVer(v.textContent)}catch(e){}};push();new MutationObserver(push).observe(v,{childList:true,characterData:true,subtree:true})}
     else document.body.classList.add('verfix')}
   const css=document.createElement('style');css.textContent='body.vertop #verb{display:none!important}body.verfix #verb{position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;font-size:10.5px;padding:2px 8px;background:#ffffffb3;box-shadow:none}';document.head.appendChild(css)}
+/* r155: img.decode() menunggu layar digambar, jadi tidak pernah selesai saat aplikasi di latar / layar mati. Di latar cukup sampai gambar termuat */
+if(window.DivaNative&&HTMLImageElement.prototype.decode){const d=HTMLImageElement.prototype.decode;HTMLImageElement.prototype.decode=function(){const im=this;return new Promise((res,rej)=>{
+  const off=()=>{im.removeEventListener('load',c);document.removeEventListener('visibilitychange',c)},c=()=>{if(document.hidden&&im.complete&&im.naturalWidth){off();res()}};
+  im.addEventListener('load',c);document.addEventListener('visibilitychange',c);d.call(im).then(()=>{off();res()},e=>{off();rej(e)});c()})}}
 /* ---------- r148: APK 1.9+: simpan di latar belakang ----------
    Halaman menyiapkan file (Android menjaga aplikasi tetap hidup), lalu file utuh diserahkan ke layanan Android yang mengunggah
    ke Drive / menulis ke perangkat dan menampilkan notifikasi. APK lama: __bgSave tidak ada, cara simpan lama tetap dipakai. */

@@ -1,1 +1,1 @@
-Membuka file dari Google Drive kini berjalan di latar belakang: Anda bisa pindah aplikasi, dan notifikasi memberi tahu saat file selesai diunduh.
+Membuka file dari Google Drive, juga di Edit pola, kini berjalan di latar belakang: Anda bisa pindah aplikasi, dan notifikasi memberi tahu saat file selesai diunduh.
