@@ -1,0 +1,31 @@
+name: Uji copy invoice (tidak merilis)
+on: { push: { branches: [uji-copy-invoice] } }
+permissions: { contents: read }
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy: { fail-fast: false, matrix: { gr: [hp, pc] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "admin\nform\nuji-invoice" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          cp -r uji-invoice /tmp/uji && cd /tmp/uji && mkdir hasil && npm init -y >/dev/null && npm i --no-audit --no-fund --ignore-scripts puppeteer-core@24 >/dev/null
+          (node srv.js "$GITHUB_WORKSPACE" & ) ; sleep 2
+          timeout 240 node uji.js ${{ matrix.gr }} 2>&1 | tee hasil/${{ matrix.gr }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "hasil-${{ matrix.gr }}", path: /tmp/uji/hasil }
+  kumpul:
+    needs: uji
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: semua }
+      - run: |
+          cd semua && git init -q && git config user.name uji && git config user.email uji@users.noreply.github.com && git add -A && git commit -qm "hasil uji"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/uji-hasil-invoice
