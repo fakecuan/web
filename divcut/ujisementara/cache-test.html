@@ -1076,7 +1076,7 @@ function loop(now){
     if(!exp)followPlayhead();
   }else syncMedia(T,false);
   if(exp&&exp.running){const x=exp.x;[LW,LH]=[exp.W,exp.H];x.setTransform(1,0,0,1,0,0);compose(x,Math.min(T,exp.end-1e-3));exp.prog(T);}
-  if(dirty&&(!exp||!exp.running||((exp._pv=(exp._pv||0)+1)%12===0))){drawPreview();dirty=false;}
+  if(dirty&&(!exp||!exp.running||((exp._pv=(exp._pv||0)+1)%12===0))){dirty=false;drawPreview();}
   placePH();
   requestAnimationFrame(loop);
 }
