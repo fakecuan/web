@@ -1,0 +1,21 @@
+/* Simpan di tab yang dibuka lagi: selalu "Simpan ke…" (Drive), bukan pemilih Android */
+const fs=require('fs');const T=require('./lib2.js'),{sl,ok,wait}=T;const D='/tmp/pf-smp-'+process.pid;
+const src=fs.readFileSync(__dirname+'/t1.js','utf8');const FAKE=eval('('+src.slice(src.indexOf('const FAKE=')+11,src.indexOf('const open=async')).trim().replace(/;$/,'')+')');
+const buka=async b=>{const pg=await T.page(b,{w:384,h:780,mobile:true,dpr:1});await pg.evaluateOnNewDocument(FAKE,true);await pg.evaluateOnNewDocument(()=>{const _f=window.fetch;window.fetch=function(u,o){u=String(u&&u.url||u);if(u.startsWith('https://www.googleapis.com/drive/v3/files?'))return Promise.resolve(new Response(JSON.stringify({files:/name%3D|name=/.test(u)?[]:[{id:'FOL',name:'PESANAN',mimeType:'application/vnd.google-apps.folder',modifiedTime:'2026-12-20T00:00:00Z'}]}),{status:200}));return _f.apply(this,arguments)}});await pg.goto(T.U+'?apk=1',{waitUntil:'domcontentloaded'});return pg};
+const lg=f=>f.evaluate(()=>{const l=__LOG.slice();__LOG.length=0;return l});
+(async()=>{let b=await T.launch(D),pg=await buka(b);let t=await wait(async()=>{const x=await T.tabs(pg);return x.length&&x});const A=t[0].id;let f=await T.fr(pg)(A);await sl(800);
+ await T.open(f,'pola/Jersey-Dewasa-lengan-pendek.zprj','KENZIE.zprj',[600,400,'#ff0066']);
+ /* tujuan dari pemilih Android (token) hilang setelah aplikasi ditutup */
+ await f.evaluate(async()=>{FS.zprj.drive=null;FS.zprj.dev=null;FS.zprj.n='KENZIE 7S';FS.zprj.named=true;FS.zprj.h=await showSaveFilePicker({suggestedName:'KENZIE 7S.zprj'});if(typeof szTag=='function')szTag=()=>'';setDirty(true);__F.ms=300});await lg(f);
+ await f.evaluate(()=>doSave(false));let l=await lg(f);ok('masih di sesi yang sama: langsung menulis ke file itu',!l.some(x=>x[0]==='pick')&&l.some(x=>x[0]==='device'),l.map(x=>x[0]));
+ await f.evaluate(()=>setDirty(true));await sl(4500);await T.kill(b);
+ const lagi=async()=>{b=await T.launch(D);pg=await buka(b);await wait(async()=>{const x=await T.tabs(pg);return x.length&&x});f=await T.fr(pg)(A);await wait(()=>f.evaluate(()=>!!window.__tabRestored));await sl(1200);await f.evaluate(()=>{if(typeof szTag=='function')szTag=()=>'';__F.ms=300});await lg(f)};
+ await lagi();let s=await f.evaluate(()=>({n:FS.zprj.n,named:FS.zprj.named,h:!!FS.zprj.h}));console.log('setelah dibuka lagi',JSON.stringify(s));
+ await f.evaluate(()=>{$('#bsave').click();1});await sl(1200);l=await lg(f);s=await f.evaluate(()=>({mfb:!$('#mfb').hidden,t:$('#fbt').textContent,tabs:[...document.querySelectorAll('#fbtabs .chip')].map(x=>x.textContent)}));ok('tab dibuka lagi: muncul "Simpan ke…" dengan Google Drive, bukan pemilih Android',s.mfb&&/Simpan ke/.test(s.t)&&/Drive/.test(s.tabs.join())&&!l.some(x=>x[0]==='pick'),[s,l.map(x=>x[0])]);
+ await pg.screenshot({path:'/tmp/x.png'});
+ await f.evaluate(()=>document.querySelector('#fbtabs [data-t=gd]').click());await sl(800);await f.evaluate(()=>document.querySelector('#fblist [data-i]').click());await sl(800);await f.evaluate(()=>{$('#fbhere').click()});await sl(500);await f.evaluate(()=>{if(!$('#mname').hidden)$('#nok').click()});
+ await wait(()=>f.evaluate(()=>!!FS.zprj.drive&&!DIRTY&&$('#busy').hidden),60000);l=await lg(f);const dr=l.find(x=>x[0]==='drive');ok('tersimpan ke folder Drive yang dipilih',dr&&JSON.parse(dr[1].meta).name==='KENZIE 7S.zprj'&&/FOL/.test(dr[1].meta),dr&&dr[1]);
+ await sl(3500);await T.kill(b);await lagi();await f.evaluate(async()=>{setDirty(true);await doSave(false)});l=await lg(f);const d2=l.find(x=>x[0]==='drive');ok('dibuka lagi setelah simpan ke Drive: Simpan menimpa file Drive yang sama tanpa bertanya',d2&&d2[1].method==='PATCH'&&/NEWID/.test(d2[1].url)&&!l.some(x=>x[0]==='pick'),l.map(x=>x[0]));
+ /* unggahan pertama gagal → simpan lagi */
+ await f.evaluate(()=>{FS.zprj.drive=null;FS.zprj.h=null;FS.zprj.dev=null;FS.zprj.named=true;doSave(false);1});await sl(1000);ok('tujuan hilang (unggah pertama gagal): "Simpan ke…" lagi',await f.evaluate(()=>!$('#mfb').hidden)&&!(await lg(f)).some(x=>x[0]==='pick'));
+ ok('tanpa error',!T.errs(pg).filter(e=>/pageerror/.test(e)).length,T.errs(pg));await T.kill(b);process.exit(0)})().catch(e=>{console.log('ERR',e.stack);process.exit(1)});
