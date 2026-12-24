@@ -23,6 +23,7 @@
 @media(max-width:480px){.top{padding:14px}.wrap{padding:15px 10px 35px}.stats{grid-template-columns:repeat(2,1fr)}.stat strong{font-size:21px}.panel{padding:13px}.grid{grid-template-columns:1fr}.dialog{padding:15px}.heading{flex-direction:column}.heading .btn{width:100%}}
 .link-btn{color:#c2185b;cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;font:inherit;font-weight:700}.merge-opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer}.merge-opt small{display:block;color:#77778a;margin-top:2px}.cust-head{padding:4px 0 12px}.cust-name{font-size:22px;font-weight:800}.po-group{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}.po-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}.cust-order{border-top:1px solid #f0f0f4;padding:8px 0}.po-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .day-table{width:100%;border-collapse:collapse;font-size:13px}.day-table th,.day-table td{padding:8px 6px;border-bottom:1px solid #ececf1;text-align:left;white-space:nowrap}.day-table th{font-size:11px;color:#707080;text-transform:uppercase}.day-table thead{display:table-header-group}.day-table tr{display:table-row}.day-table td{display:table-cell}.day-table td:before{content:none}
+.bill-line{margin-top:5px;font-size:12px;color:#3a3a46}.bill-line b{display:inline;color:#17171c}.bill-warn{margin-top:5px;font-size:11px;color:#946200}.bill-btns{display:grid;gap:6px;margin-top:8px;max-width:190px}.bill-btns .btn{padding:9px 12px;font-size:12px;white-space:nowrap;min-height:38px}.btn.ok{background:#e7f8ef;color:#087e55}.bill-sum{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafafc;font-size:13px;margin-top:4px}.bill-sum div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}.bill-sum .big{font-weight:900;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}.bill-sum .minus{color:#b42345}
 </style>
 </head>
 <body>
@@ -56,6 +57,17 @@
 <div class="field" style="grid-column:1/-1"><label>Alamat pengiriman</label><textarea id="editAddress"></textarea></div>
 <div class="field" style="grid-column:1/-1"><label>Catatan admin</label><textarea id="editNote" placeholder="Catatan produksi, pembayaran, dll."></textarea></div>
 </div><div class="dialog-actions"><button id="deleteOrder" class="btn danger" type="button" style="margin-right:auto">Hapus</button><button id="cancelEdit" class="btn light" type="button">Batal</button><button id="saveEdit" class="btn pink" type="submit">Simpan perubahan</button></div></form></div></div>
+<div id="priceModal" class="modal hidden"><div class="dialog" style="width:min(460px,100%)"><div class="dialog-head"><h2>Edit harga</h2><button id="closePrice" class="btn light" type="button" aria-label="Tutup">✕</button></div><div id="priceFor" class="muted" style="margin-top:4px"></div>
+<form id="priceForm" autocomplete="off"><div id="priceFields"></div>
+<div class="field"><label for="priceDp">DP sudah dibayar (Rp)</label><input id="priceDp" data-rp type="text" inputmode="numeric" placeholder="Kosongkan kalau tidak ada DP"></div>
+<div class="field"><label for="priceOngkir">Ongkir (Rp)</label><input id="priceOngkir" data-rp type="text" inputmode="numeric" placeholder="Kosongkan kalau tidak ada ongkir"></div>
+<div id="priceNote" class="notice hidden"></div><div id="priceSum" class="bill-sum"></div>
+<div class="sub" style="margin-top:10px">Rekening di invoice: <span id="priceBank"></span> <button id="priceBankEdit" class="link-btn" type="button">Ubah</button></div>
+<div class="dialog-actions"><button id="cancelPrice" class="btn light" type="button">Batal</button><button id="savePrice" class="btn pink" type="submit">Simpan harga</button></div></form></div></div>
+<div id="bankModal" class="modal hidden"><div class="dialog" style="width:min(420px,100%)"><div class="dialog-head"><h2>Rekening pembayaran</h2><button id="closeBank" class="btn light" type="button" aria-label="Tutup">✕</button></div>
+<p class="muted">Cukup diisi sekali. Rekening ini tampil di semua invoice dan disimpan terkunci bersama data admin.</p>
+<form id="bankForm" autocomplete="off"><div class="field"><label for="bankName">Bank</label><input id="bankName" required placeholder="Nama bank"></div><div class="field"><label for="bankNo">No. Rekening</label><input id="bankNo" required inputmode="numeric" placeholder="Nomor rekening"></div><div class="field"><label for="bankOwner">Atas Nama</label><input id="bankOwner" required placeholder="Nama pemilik rekening"></div>
+<div class="dialog-actions"><button id="cancelBank" class="btn light" type="button">Batal</button><button id="saveBank" class="btn pink" type="submit">Simpan</button></div></form></div></div>
 <div id="poModal" class="modal hidden"><div class="dialog" style="width:min(720px,100%)"><div class="dialog-head"><h2 id="poTitle">No. PO</h2><button id="closePo" class="btn light" type="button">✕</button></div><div id="poBody"></div></div></div>
 <div id="mergeModal" class="modal hidden"><div class="dialog" style="width:min(640px,100%)"><div class="dialog-head"><h2 id="mergeTitle">Gabung pelanggan</h2><button id="closeMerge" class="btn light" type="button">✕</button></div>
 <div id="mergeList"></div>
@@ -78,7 +90,7 @@
 <input id="imgFile" type="file" accept="image/*" multiple class="hidden"></div></div>
 <div id="toast" class="toast hidden"></div>
 <script type="module">
-import { unlock } from "../form/orders-db.js?v=23";
+import { unlock } from "../form/orders-db.js?v=24";
 import { renderReport, PROFIT_RATE } from "./report.js?v=5";
 let store=null;
 const statuses=['Pending','Produksi','Selesai'];
@@ -103,21 +115,22 @@ function parseLine(line){
   const sm=t.match(SIZE_RE);const size=sm?sm[2].replace(/\s/g,'').toUpperCase():(/custom/.test(t)?'Custom':null);
   return {hasSize,model,qty,size};
 }
-function calcOrder(text){
-  const items=[];
+// prices: harga khusus pesanan ini, mis. {pendek:280000}. Jenis yang tidak diisi memakai harga katalog.
+function calcOrder(text,prices){
+  const items=[],P={...PRICES};for(const k in PRICES){const v=prices&&prices[k];if(v!=null&&v!==''&&Number(v)>=0)P[k]=Number(v)}
   for(const raw of String(text||'').split(/\r?\n/)){
     const line=raw.trim();if(!line)continue;
     const p=parseLine(line);
     // Baris tanpa ukuran yang hanya berisi keterangan lengan/jumlah dianggap melengkapi item sebelumnya.
     if(!p.hasSize&&items.length&&(p.model||p.qty)&&!(p.model&&p.qty)&&!/[a-z]{4,}/i.test(line.replace(/(lengan|panjang|pendek|rok|pcs|buah|pasang|dan|pakai)/gi,''))){const last=items[items.length-1];if(p.model)last.model=p.model;if(p.qty)last.qty=p.qty;continue}
-    items.push({model:p.model||'pendek',qty:p.qty||1,size:p.size||'Lainnya'});
+    items.push({model:p.model||'pendek',qty:p.qty||1,size:p.size||'Lainnya',raw:line});
   }
   const count={pendek:0,panjang:0,rok:0};let total=0,pcs=0;
-  for(const it of items){count[it.model]+=it.qty;pcs+=it.qty;total+=it.qty*PRICES[it.model]}
+  for(const it of items){count[it.model]+=it.qty;pcs+=it.qty;total+=it.qty*P[it.model]}
   const parts=Object.keys(count).filter(k=>count[k]).map(k=>count[k]+' '+MODEL_LABEL[k]);
-  return {total,pcs,items,count,summary:pcs?pcs+' pcs: '+parts.join(', '):'Belum ada item'};
+  return {total,pcs,items,count,prices:P,summary:pcs?pcs+' pcs: '+parts.join(', '):'Belum ada item'};
 }
-function totalOf(o){return o.total_amount!=null?Number(o.total_amount):calcOrder(o.size_details).total}
+function totalOf(o){return o.total_amount!=null?Number(o.total_amount):calcOrder(o.size_details,o.prices).total}
 function money(n){return n==null||n===''?'—':'Rp'+Number(n).toLocaleString('id-ID')}
 function date(v){return new Date(v).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})}
 function slug(s){return s.toLowerCase().replaceAll(' ','-')}
@@ -151,7 +164,7 @@ function render(){reportDirty=true;if(!$('galleryView').classList.contains('hidd
 function waLink(p){let n=String(p||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);else if(n.startsWith('8'))n='62'+n;return n.length>=9?'https://wa.me/'+n:null}
 function contactCell(p,name,addr){let t=String(p||'').trim();if(/^dm/i.test(t)&&/^@[A-Za-z0-9_.]+$/.test(String(name||'').trim()))t='IG '+String(name).trim();const findNum=x=>String(x||'').replace(/[\s.\-()]/g,'').match(/(?:\+?62|0)8\d{7,12}/);const m=findNum(t)||findNum(addr);if(!t&&!m)return '<span class="sub">—</span>';if(m){const n=m[0].replace(/^\+?62/,'0');return '<a class="phone" href="https://wa.me/62'+n.slice(1)+'" target="_blank" rel="noopener" title="Chat WhatsApp">'+n+'</a>'}
 const ig=t.match(/@([A-Za-z0-9_.]+)/);if(ig)return '<a class="phone ig" href="https://instagram.com/'+ig[1]+'" target="_blank" rel="noopener">@'+esc(ig[1])+'</a>';return '<div class="sub" style="max-width:150px">'+esc(t)+'</div>'}
-function row(o){const opts=statuses.map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join('');const calc=calcOrder(o.size_details);
+function row(o){const opts=statuses.map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join('');const calc=calcOrder(o.size_details,o.prices);
 return '<tr>'+
 '<td data-label="No. Order"><b>#'+esc(o.order_number)+'</b>'+replaceTags(o,RM)+'<button type="button" class="btn edit-order order-edit-mobile" data-edit="'+o.id+'" aria-label="Edit order '+esc(o.order_number)+'">✏️ Edit</button></td>'+
 '<td data-label="No. PO"><input class="po-input" data-po="'+o.id+'" value="'+esc(o.po_number)+'" placeholder="Isi No. PO"> '+(poOf(o)?'<button type="button" class="link-btn" data-pofind="'+esc(o.id)+'" title="Lihat semua pesanan dengan No. PO ini">Lihat</button>':'')+'</td>'+
@@ -161,7 +174,7 @@ return '<tr>'+
 '<td data-label="No. HP">'+contactCell(o.customer_phone,o.customer_name,o.shipping_address)+'</td>'+
 '<td data-label="Ukuran"><div class="sz" data-sz title="Klik untuk lihat semua ukuran">'+esc(o.size_details||'').replaceAll('\n','<br>')+'</div></td>'+
 '<td data-label="Alamat">'+(String(o.shipping_address||'').trim()?'<div class="addr-box"><div class="addr" data-addr title="Klik untuk lihat lengkap">'+esc(o.shipping_address)+'</div><button type="button" class="copy-btn" data-copy="'+o.id+'" title="Salin nama, No. HP, dan alamat untuk ekspedisi">⧉ Salin</button></div>':'<span class="sub">—</span>')+'</td>'+
-'<td data-label="Total tagihan"><div>'+(billed(o)?'<b class="total">'+money(totalOf(o))+'</b>':'<span class="sub" style="font-size:12px">Belum ditagih</span>')+'<div class="sub">'+esc(calc.summary)+(billed(o)&&o.total_amount!=null&&Number(o.total_amount)!==calc.total?' · total manual':'')+'</div>'+(o.admin_note?'<div class="sub">📝 '+esc(o.admin_note)+'</div>':'')+'</div></td>'+
+'<td data-label="Total tagihan"><div>'+(billed(o)?'<b class="total">'+money(totalOf(o))+'</b>':'<span class="sub" style="font-size:12px">Belum ditagih</span>')+'<div class="sub">'+esc(calc.summary)+(billed(o)&&o.total_amount!=null&&Number(o.total_amount)!==calc.total?' · total manual':'')+'</div>'+billCell(o)+(o.admin_note?'<div class="sub">📝 '+esc(o.admin_note)+'</div>':'')+'</div></td>'+
 '<td data-label="Status"><select class="status-select status s-'+slug(o.status)+'" data-status="'+o.id+'">'+opts+'</select></td>'+
 '<td data-label="Aksi"><div class="row-actions"><button type="button" class="btn edit-order" data-edit="'+o.id+'" aria-label="Edit order '+esc(o.order_number)+'">✏️ Edit order</button></div></td>'+
 '</tr>'}
@@ -261,11 +274,14 @@ $('phoneSuggest').addEventListener('click',e=>{const b=e.target.closest('[data-s
 $('editPhone').addEventListener('blur',()=>setTimeout(hideSuggest,150));
 function closeEdit(){$('editModal').classList.add('hidden')}
 async function syncInbox(){try{const r=await fetch('inbox.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=await store.syncInbox(await r.json());if(n){toast(n+' pesanan baru dari kotak masuk ditambahkan');await loadOrders()}}catch(err){console.warn('Kotak masuk:',err)}}
-async function doLogin(pw){store=await unlock(pw);try{sessionStorage.setItem('dvaAdminPw',pw)}catch{}showDashboard();await loadOrders();syncInbox()}
+async function doLogin(pw){store=await unlock(pw);try{sessionStorage.setItem('dvaAdminPw',pw)}catch{}showDashboard();loadBank();await loadOrders();syncInbox()}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginBtn').disabled=true;const pw=$('password').value;try{await doLogin(pw);$('loginError').classList.add('hidden');$('password').value='';bioAfterPwLogin(pw)}catch(err){$('loginError').textContent=err.message;$('loginError').classList.remove('hidden')}$('loginBtn').disabled=false});
-$('logoutBtn').addEventListener('click',()=>{store=null;orders=[];try{sessionStorage.removeItem('dvaAdminPw')}catch{}showLogin()});
-$('refreshBtn').addEventListener('click',async()=>{await loadOrders();syncInbox()});$('showReplaced').addEventListener('change',render);['search','statusFilter','sortFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
-const DATA_KEYS=['po_number','customer_name','customer_phone','size_details','shipping_address','total_amount','admin_note','replaces'];
+$('logoutBtn').addEventListener('click',()=>{store=null;orders=[];bank=null;bankP=null;try{sessionStorage.removeItem('dvaAdminPw')}catch{}showLogin()});
+$('refreshBtn').addEventListener('click',async()=>{loadBank();await loadOrders();syncInbox()});$('showReplaced').addEventListener('change',render);['search','statusFilter','sortFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+const DATA_KEYS=['po_number','customer_name','customer_phone','size_details','shipping_address','total_amount','admin_note','prices','dp','ongkir','replaces'];
+// Tidak ada di form Edit Pesanan / sheet, jadi harus dibawa dari data lama saat pesanan ditulis ulang.
+const KEEP_KEYS=['prices','dp','ongkir','replaces'];
+const keepOf=o=>{const d={};if(o)KEEP_KEYS.forEach(k=>{if(o[k])d[k]=o[k]});return d};
 // Teks untuk ekspedisi: nama, No. HP, alamat (tanpa dobel kalau alamat sudah memuatnya).
 function shippingText(o){const addr=String(o.shipping_address||'').trim();const name=String(o.customer_name||'').trim();const flat=x=>String(x||'').replace(/[\s.\-()]/g,'');
 const m=flat(o.customer_phone).match(/(?:\+?62|0)8\d{7,12}/)||flat(addr).match(/(?:\+?62|0)8\d{7,12}/);const phone=m?m[0].replace(/^\+?62/,'0'):'';
@@ -280,10 +296,97 @@ try{await navigator.clipboard.writeText(txt)}catch{const ta=document.createEleme
 cb.classList.add('ok');cb.textContent='✓ Tersalin';setTimeout(()=>{cb.classList.remove('ok');cb.textContent='⧉ Salin'},1500)});
 $('ordersBody').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)openEdit(b.dataset.edit)});
 ['closeModal','cancelEdit'].forEach(id=>$(id).addEventListener('click',closeEdit));
-function updateEditCalc(){const on=$('editStatus').value==='Selesai';$('editTotal').disabled=!on;$('editTotal').closest('.field').style.opacity=on?1:.55;if(!on){const c=calcOrder($('editSizes').value);$('editTotal').placeholder='Belum ditagih';$('editCalc').textContent=c.summary+'. Tagihan muncul setelah status Selesai.';return}const c=calcOrder($('editSizes').value);$('editTotal').placeholder='Otomatis: '+money(c.total);$('editCalc').textContent=c.summary+'. Kosongkan untuk hitung otomatis.'}
+const editPrices=()=>orders.find(x=>x.id===$('editId').value)?.prices;
+function updateEditCalc(){const on=$('editStatus').value==='Selesai';$('editTotal').disabled=!on;$('editTotal').closest('.field').style.opacity=on?1:.55;if(!on){const c=calcOrder($('editSizes').value,editPrices());$('editTotal').placeholder='Belum ditagih';$('editCalc').textContent=c.summary+'. Tagihan muncul setelah status Selesai.';return}const c=calcOrder($('editSizes').value,editPrices());$('editTotal').placeholder='Otomatis: '+money(c.total);$('editCalc').textContent=c.summary+'. Kosongkan untuk hitung otomatis. Belum termasuk ongkir; ongkir dan DP diatur di tombol Edit harga.'}
 $('editSizes').addEventListener('input',updateEditCalc);$('editStatus').addEventListener('change',updateEditCalc);
-$('editForm').addEventListener('submit',async e=>{e.preventDefault();const id=$('editId').value;const num=v=>v===''?null:Number(v);const data={po_number:$('editPO').value.trim(),customer_name:$('editName').value.trim(),customer_phone:$('editPhone').value.trim(),total_amount:num($('editTotal').value),size_details:$('editSizes').value.trim(),shipping_address:$('editAddress').value.trim(),admin_note:$('editNote').value.trim()};$('saveEdit').disabled=true;try{if(id){const original=orders.find(o=>o.id===id);if(!original)throw new Error('Order tidak ditemukan, muat ulang daftar');const dv=$('editDate').value;const cd=dv?new Date(dv+'T12:00:00'):original.created_at;await store.updateOrder(id,$('editStatus').value,cd,original.replaces?{...data,replaces:original.replaces}:data)}else{const dv=$('editDate').value;const cd=dv?new Date(dv+'T12:00:00'):new Date();const nid=await store.create($('editStatus').value,cd,data);if(pendingDesigns){const pd=pendingDesigns;pendingDesigns=null;await pasteDesigns(nid,pd)}}}catch(err){$('saveEdit').disabled=false;toast('Gagal menyimpan: '+err.message);return}$('saveEdit').disabled=false;closeEdit();toast(id?'Pesanan berhasil diperbarui':'Pesanan baru ditambahkan');await loadOrders()});
+$('editForm').addEventListener('submit',async e=>{e.preventDefault();const id=$('editId').value;const num=v=>v===''?null:Number(v);const data={po_number:$('editPO').value.trim(),customer_name:$('editName').value.trim(),customer_phone:$('editPhone').value.trim(),total_amount:num($('editTotal').value),size_details:$('editSizes').value.trim(),shipping_address:$('editAddress').value.trim(),admin_note:$('editNote').value.trim()};$('saveEdit').disabled=true;try{if(id){const original=orders.find(o=>o.id===id);if(!original)throw new Error('Order tidak ditemukan, muat ulang daftar');const dv=$('editDate').value;const cd=dv?new Date(dv+'T12:00:00'):original.created_at;await store.updateOrder(id,$('editStatus').value,cd,{...data,...keepOf(original)})}else{const dv=$('editDate').value;const cd=dv?new Date(dv+'T12:00:00'):new Date();const nid=await store.create($('editStatus').value,cd,data);if(pendingDesigns){const pd=pendingDesigns;pendingDesigns=null;await pasteDesigns(nid,pd)}}}catch(err){$('saveEdit').disabled=false;toast('Gagal menyimpan: '+err.message);return}$('saveEdit').disabled=false;closeEdit();toast(id?'Pesanan berhasil diperbarui':'Pesanan baru ditambahkan');await loadOrders()});
 $('deleteOrder').addEventListener('click',async()=>{const id=$('editId').value;const o=orders.find(x=>x.id===id);if(!confirm('Hapus pesanan #'+(o?.order_number??'')+' atas nama '+(o?.customer_name??'')+'? Data tidak bisa dikembalikan.'))return;try{await store.remove(id,o?.images||[],(o?.images||[]).filter(im=>!im.src&&usedElsewhere(o,im)).map(im=>im.k))}catch(err){toast('Gagal menghapus: '+err.message);return}closeEdit();toast('Pesanan dihapus');await loadOrders()});
+// ---------- Edit harga (harga skinsuit, DP, ongkir) dan Copy invoice ----------
+// prices, dp, dan ongkir disimpan terenkripsi di dalam pesanan. Kosong = harga katalog / tidak ada.
+// Omzet tetap dari harga skinsuit saja (totalOf); ongkir dan DP hanya dipakai untuk tagihan ke pelanggan.
+const MODEL_TITLE={pendek:'Lengan Pendek',panjang:'Lengan Panjang',rok:'Lengan Panjang + Rok'};
+const rpNum=v=>{const n=Math.round(Number(v));return n>0?n:0};
+const hasBill=o=>!!(rpNum(o.dp)||rpNum(o.ongkir)||Object.keys(o.prices||{}).length);
+function sumBill(barang,ongkir,dp){const total=barang+ongkir;return {barang,ongkir,dp,total,sisa:total-dp}}
+function billOf(o){const calc=calcOrder(o.size_details,o.prices);
+  return {calc,manual:o.total_amount!=null&&Number(o.total_amount)!==calc.total,...sumBill(totalOf(o),rpNum(o.ongkir),rpNum(o.dp))}}
+function billCell(o){const b=billOf(o);let h='';
+  if(hasBill(o))h+='<div class="bill-line">Invoice <b>'+money(b.total)+'</b>'+(b.ongkir?'<br>Termasuk ongkir '+money(b.ongkir):'')+(b.dp?'<br>DP '+money(b.dp):'')+'<br>'+(b.sisa<0?'<b style="color:#b42345">DP lebih besar dari total</b>':'Sisa <b>'+money(b.sisa)+'</b>')+'</div>';
+  else{const old=o.replaces&&orders.find(x=>x.id===o.replaces);if(old&&hasBill(old))h+='<div class="bill-warn">Pesanan lama #'+esc(old.order_number)+' punya '+(rpNum(old.dp)?'DP '+money(rpNum(old.dp)):'harga khusus atau ongkir')+'. Isi lagi di Edit harga kalau masih berlaku.</div>'}
+  return h+'<div class="bill-btns"><button type="button" class="btn light" data-price="'+esc(o.id)+'">✏️ Edit harga</button><button type="button" class="btn light" data-invoice="'+esc(o.id)+'">🧾 Copy invoice</button></div>'}
+
+function invoiceItems(calc){const map=new Map();
+  for(const it of calc.items){let name;
+    if(it.size!=='Lainnya')name='Ukuran '+it.size+' – '+MODEL_TITLE[it.model];
+    else{name=it.raw.replace(/^\s*(\d{1,2}\s*[.)\-:]|[-•*])\s+/,'').replace(/[\s:x\-–]*\b\d{1,2}\s*(pcs|pc|psc|buah|bh|potong|pasang|set|stel)\b\.?/i,'').trim();if(!/panjang|pendek|\brok\b/i.test(name))name+=(name?' – ':'')+MODEL_TITLE[it.model]}
+    map.set(name,(map.get(name)||0)+it.qty)}
+  return [...map].map(([name,qty],i)=>(i+1)+'. '+name+': '+qty+' pcs')}
+function invoiceText(o,bk){const b=billOf(o),kinds=Object.keys(b.calc.count).filter(k=>b.calc.count[k]);
+  const phone=phoneOf(o);
+  const cost=b.manual?['- Skinsuit: '+money(b.barang)]:kinds.map(k=>{const n=b.calc.count[k],p=b.calc.prices[k];return '- Skinsuit'+(kinds.length>1?' '+MODEL_TITLE[k]:'')+(n>1?' ('+n+' pcs x '+money(p)+')':'')+': '+money(n*p)});
+  return ['TAGIHAN D.VA SKATE','','Nama: '+(String(o.customer_name||'').trim()||'-'),...(/^0\d{8,}$/.test(phone)?['No. HP: '+phone]:[]),
+    '','DETAIL PESANAN','',...invoiceItems(b.calc),
+    '','RINCIAN BIAYA','',...cost,...(b.ongkir?['- Ongkir: '+money(b.ongkir)]:[]),
+    '','Total keseluruhan: '+money(b.total),...(b.dp?['DP sudah dibayar: '+money(b.dp)]:[]),
+    '','SISA TAGIHAN: '+money(b.sisa),
+    '','REKENING PEMBAYARAN','Bank: '+bk.bank,'No. Rekening: '+bk.no,'Atas Nama: '+bk.nama,
+    '','Terima kasih telah memesan di D.VA SKATE 🙏'].join('\n')}
+async function copyText(txt){try{await navigator.clipboard.writeText(txt);return true}catch{}
+  const ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok}
+
+// Rekening: diisi sekali oleh admin, disimpan terkunci di database (tidak ada di kode situs yang publik).
+let bank=null,bankP=null,bankFor=null;
+function loadBank(){const st=store;return bankP=(async()=>{const b=await st.invoiceBank();if(st===store)bank=b;return b})().catch(e=>{bankP=null;return {error:e}})}
+async function copyInvoice(id){const o=orders.find(x=>x.id===id);if(!o)return;const b=billOf(o);
+  if(!b.calc.pcs){toast('Ukuran pesanan masih kosong, isi dulu lewat Edit order');return}
+  if(b.sisa<0){toast('DP lebih besar dari total. Cek lagi di Edit harga.');return}
+  if(!bank){const r=await(bankP||loadBank());if(r?.error){toast('Rekening gagal dimuat: '+r.error.message);return}if(!bank){openBank(id);return}}
+  if(!await copyText(invoiceText(o,bank))){toast('Gagal menyalin. Coba tekan Copy invoice sekali lagi.');return}
+  toast('Invoice '+(o.customer_name||'')+' tersalin, tinggal tempel di WhatsApp');
+  const btn=[...document.querySelectorAll('[data-invoice]')].find(x=>x.dataset.invoice===id);
+  if(btn){btn.classList.add('ok');btn.textContent='✓ Tersalin';setTimeout(()=>{btn.classList.remove('ok');btn.textContent='🧾 Copy invoice'},1800)}}
+function openBank(forId=null){bankFor=forId;$('bankName').value=bank?.bank||'';$('bankNo').value=bank?.no||'';$('bankOwner').value=bank?.nama||'';
+  $('saveBank').textContent=forId?'Simpan dan copy invoice':'Simpan';$('bankModal').classList.remove('hidden');$('bankName').focus()}
+function closeBank(){$('bankModal').classList.add('hidden');bankFor=null}
+function showBankLine(){$('priceBank').textContent=bank?bank.bank+' ••••'+bank.no.replace(/\D/g,'').slice(-4)+' a.n. '+bank.nama:'belum diisi';$('priceBankEdit').textContent=bank?'Ubah':'Isi'}
+$('closeBank').addEventListener('click',closeBank);$('cancelBank').addEventListener('click',closeBank);
+$('bankForm').addEventListener('submit',async e=>{e.preventDefault();const d={bank:$('bankName').value.trim(),no:$('bankNo').value.trim(),nama:$('bankOwner').value.trim()};
+  if(!d.bank||!d.nama||d.no.replace(/\D/g,'').length<5){toast('Isi nama bank, nomor rekening, dan nama pemilik');return}
+  let r;$('saveBank').disabled=true;try{r=await store.saveInvoiceBank(d)}catch(err){toast('Gagal menyimpan rekening: '+err.message);return}finally{$('saveBank').disabled=false}
+  bank=d;const id=bankFor;closeBank();showBankLine();if(id)await copyInvoice(id);else toast(r?.lokal?'Rekening disimpan di perangkat ini saja':'Rekening disimpan')});
+
+// Kotak angka rupiah: titik ribuan otomatis, kursor tetap di tempatnya.
+const readRp=el=>{const d=el.value.replace(/\D/g,'');return d?Number(d):null};
+const fmtRp=n=>n==null?'':Number(n).toLocaleString('id-ID');
+let priceOrder=null,priceStart={};
+function openPrice(id){const o=orders.find(x=>x.id===id);if(!o)return;priceOrder=o;const b=billOf(o),kinds=Object.keys(b.calc.count).filter(k=>b.calc.count[k]);
+  $('priceFor').textContent='#'+o.order_number+' · '+(o.customer_name||'Tanpa nama')+' · '+b.calc.summary;
+  const each=b.manual&&kinds.length===1?b.barang/b.calc.pcs:null,exact=Number.isInteger(each);priceStart={};
+  $('priceFields').innerHTML=kinds.map(k=>{const v=priceStart[k]=exact?each:b.calc.prices[k];
+    return '<div class="field"><label for="price-'+k+'">Harga skinsuit '+MODEL_LABEL[k]+' per pcs (Rp)</label><input id="price-'+k+'" data-rp data-kind="'+k+'" type="text" inputmode="numeric" value="'+fmtRp(v)+'" placeholder="Harga biasa '+fmtRp(PRICES[k])+'"></div>'}).join('');
+  $('priceDp').value=fmtRp(rpNum(o.dp)||null);$('priceOngkir').value=fmtRp(rpNum(o.ongkir)||null);
+  $('priceNote').classList.toggle('hidden',!(b.manual&&!exact));
+  $('priceNote').textContent='Total skinsuit pesanan ini diisi manual '+money(b.barang)+' di Edit order. Kalau harga per pcs di atas diubah, total manual diganti dengan hitungan baru.';
+  showBankLine();updatePriceSum();$('priceModal').classList.remove('hidden')}
+function closePrice(){$('priceModal').classList.add('hidden');priceOrder=null}
+// Isi form menjadi field pesanan. Total manual hanya dihapus bila harga per pcs memang diubah.
+function priceDraft(){const o=priceOrder,d={...payload(o)};const prices={...(o.prices||{})};let changed=false;
+  document.querySelectorAll('#priceFields [data-kind]').forEach(el=>{const k=el.dataset.kind,v=readRp(el)??PRICES[k];if(v!==priceStart[k])changed=true;if(v===PRICES[k])delete prices[k];else prices[k]=v});
+  if(changed){d.total_amount=null;d.prices=prices}
+  d.dp=readRp($('priceDp'));d.ongkir=readRp($('priceOngkir'));
+  if(!d.dp)delete d.dp;if(!d.ongkir)delete d.ongkir;if(!Object.keys(d.prices||{}).length)delete d.prices;
+  return d}
+function updatePriceSum(){if(!priceOrder)return;const b=billOf(priceDraft());
+  $('priceSum').innerHTML='<div><span>Skinsuit</span><span>'+money(b.barang)+'</span></div>'+(b.ongkir?'<div><span>Ongkir</span><span>'+money(b.ongkir)+'</span></div>':'')+'<div><span>Total keseluruhan</span><span>'+money(b.total)+'</span></div>'+(b.dp?'<div><span>DP sudah dibayar</span><span class="minus">- '+money(b.dp)+'</span></div>':'')+
+    '<div class="big"><span>'+(b.sisa<0?'DP lebih besar dari total':'Sisa tagihan')+'</span><span'+(b.sisa<0?' class="minus"':'')+'>'+money(Math.abs(b.sisa))+'</span></div>'}
+$('priceForm').addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-rp]'))return;const end=el.value.length-(el.selectionEnd??el.value.length);const n=readRp(el);el.value=n==null?'':fmtRp(Math.min(n,999999999));const at=Math.max(0,el.value.length-end);el.setSelectionRange(at,at);updatePriceSum()});
+$('closePrice').addEventListener('click',closePrice);$('cancelPrice').addEventListener('click',closePrice);
+$('priceBankEdit').addEventListener('click',()=>openBank());
+$('priceForm').addEventListener('submit',async e=>{e.preventDefault();const o=priceOrder;if(!o)return;const d=priceDraft();
+  if(billOf(d).sisa<0){toast('DP lebih besar dari total, cek angkanya lagi');return}
+  $('savePrice').disabled=true;try{await store.save(o.id,o.status,d)}catch(err){toast('Gagal menyimpan harga: '+err.message);return}finally{$('savePrice').disabled=false}
+  ['prices','dp','ongkir'].forEach(k=>delete o[k]);Object.assign(o,d);closePrice();render();toast('Harga pesanan #'+o.order_number+' disimpan')});
+$('ordersBody').addEventListener('click',e=>{const p=e.target.closest('[data-price]');if(p){openPrice(p.dataset.price);return}const c=e.target.closest('[data-invoice]');if(c)copyInvoice(c.dataset.invoice)});
 // ---------- Import Google Sheet (format sheet "Pesanan" lama) ----------
 let importRows=[];
 function parseCSV(s){const rows=[];let row=[],f='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c=='"'){if(s[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'){row.push(f);rows.push(row);row=[];f=''}else if(c!='\r')f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows}
@@ -309,7 +412,7 @@ try{const res=await fetch('https://docs.google.com/spreadsheets/d/'+m[1]+'/gviz/
 importRows=mapSheet(parseCSV(await res.text()),$('importStatus').value);const years={};importRows.forEach(o=>{const y=o.created_at.getFullYear();years[y]=(years[y]||0)+1});const exist=importRows.filter(o=>orders.some(x=>x.id===o.id)).length;
 $('importPreview').innerHTML='<div class="notice" style="background:#eef6ff;color:#1d4b8f"><b>'+importRows.length+' pesanan</b> siap dimasukkan · '+Object.entries(years).map(([y,c])=>y+': '+c).join(' · ')+(exist?'<br>'+exist+' pesanan sudah pernah diimpor dan akan ditimpa dengan data dari sheet.':'')+'</div><div class="table-wrap"><table style="min-width:640px"><thead><tr><th>No. PO</th><th>Nama</th><th>Ukuran</th><th>Total</th></tr></thead><tbody>'+importRows.slice(-6).map(o=>'<tr><td>'+esc(o.data.po_number)+'</td><td>'+esc(o.data.customer_name)+'<div class="sub">'+esc(o.data.customer_phone)+'</div></td><td>'+esc(o.data.size_details)+'</td><td>'+money(o.data.total_amount??calcOrder(o.data.size_details).total)+'</td></tr>').join('')+'</tbody></table></div><div class="sub">Contoh 6 baris terakhir.</div>';
 $('importGo').textContent='Masukkan '+importRows.length+' pesanan';$('importGo').classList.remove('hidden')}catch(err){$('importPreview').innerHTML='<div class="notice">'+esc(err.message)+'</div>'}$('importRead').disabled=false});
-$('importGo').addEventListener('click',async()=>{if(!importRows.length)return;$('importGo').disabled=true;try{await store.importMany(importRows,(d,n)=>{$('importGo').textContent='Menyimpan… '+d+'/'+n})}catch(err){$('importGo').disabled=false;$('importGo').textContent='Coba lagi';toast('Gagal impor: '+err.message);return}$('importGo').disabled=false;$('importGo').classList.add('hidden');$('importModal').classList.add('hidden');toast(importRows.length+' pesanan berhasil diimpor');importRows=[];await loadOrders()});
+$('importGo').addEventListener('click',async()=>{if(!importRows.length)return;$('importGo').disabled=true;try{await store.importMany(importRows.map(it=>({...it,data:{...it.data,...keepOf(orders.find(x=>x.id===it.id))}})),(d,n)=>{$('importGo').textContent='Menyimpan… '+d+'/'+n})}catch(err){$('importGo').disabled=false;$('importGo').textContent='Coba lagi';toast('Gagal impor: '+err.message);return}$('importGo').disabled=false;$('importGo').classList.add('hidden');$('importModal').classList.add('hidden');toast(importRows.length+' pesanan berhasil diimpor');importRows=[];await loadOrders()});
 // ---------- Gambar desain ----------
 let imgOrder=null,imgSel=0,pickFrom='';const fullCache={};
 // Gambar bisa berupa file sendiri atau tautan (src) ke file milik pesanan lain.

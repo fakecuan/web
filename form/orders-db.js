@@ -135,6 +135,10 @@ export async function prepareImage(blob){
 // Pengguna tambahan disimpan di dvaMeta/users: kunci privat yang sama, dikunci dengan password masing-masing.
 const USERS_REF=()=>doc(db,'dvaMeta','users');
 const pwKey=async(password,salt,it,usage)=>{const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,[usage])};
+const INVOICE_LS='dvaInvoiceBank';
+const INVOICE_REF=()=>doc(db,'dvaMeta','invoice');
+const metaKey=async(pkcs8,usage)=>{const tag=enc.encode('dva-invoice-v1:'),k=new Uint8Array(pkcs8),all=new Uint8Array(tag.length+k.length);all.set(tag);all.set(k,tag.length);
+  return crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',all),'AES-GCM',false,[usage])};
 const cleanUser=u=>String(u||'').trim().toLowerCase();
 export async function unlock(password,username='admin'){
   let uname=cleanUser(username)||'admin',role='admin',pkcs8=null;
@@ -183,6 +187,20 @@ export async function unlock(password,username='admin'){
     async removeUser(name){
       if(role!=='admin')throw new Error('Hanya admin yang bisa menghapus pengguna');
       await ready();const s=await getDoc(USERS_REF());const list=s.exists()?{...(s.data().list||{})}:{};const n=cleanUser(name);if(n==='admin')throw new Error('Admin utama tidak bisa dihapus');delete list[n];await setDoc(USERS_REF(),{list})},
+    // Rekening pembayaran untuk invoice (dvaMeta/invoice). Dikunci dengan kunci turunan kunci privat admin,
+    // bukan kunci publik di atas: selain admin tidak ada yang bisa membaca maupun membuat isi penggantinya.
+    // Mengembalikan null bila belum diisi atau isinya bukan buatan admin.
+    // Bila aturan database menolak dokumen ini, salinan terkunci disimpan di perangkat ini saja (lokal:true).
+    async invoiceBank(){await ready();let r=null;
+      try{const s=await getDoc(INVOICE_REF());if(s.exists())r=s.data()}catch(e){if(!deniedErr(e))throw e}
+      if(!r){try{r=JSON.parse(localStorage.getItem(INVOICE_LS))}catch{}}
+      if(!r)return null;
+      try{return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(r.iv)},await metaKey(pkcs8,'decrypt'),unb64(r.ct))))}catch{return null}},
+    async saveInvoiceBank(data){await ready();const iv=crypto.getRandomValues(new Uint8Array(12));
+      const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await metaKey(pkcs8,'encrypt'),enc.encode(JSON.stringify(data)));
+      const rec={v:1,iv:b64(iv),ct:b64(ct)};
+      try{await setDoc(INVOICE_REF(),rec);return {lokal:false}}
+      catch(e){if(!deniedErr(e))throw e;localStorage.setItem(INVOICE_LS,JSON.stringify(rec));return {lokal:true}}},
     async list(){return numbered((await loadAll()).filter(o=>o.app!=='ds'))},
     async dsList(){return numbered((await loadAll()).filter(o=>o.app==='ds'))},
     // Menyusun ulang file 3MF dari potongan-potongannya.
