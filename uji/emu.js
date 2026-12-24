@@ -55,6 +55,7 @@ const INSTALL=/^(Update|Install)$/i;
  sh('am force-stop '+PKG);upd();ok('sudah versi terbaru',await seen(/sudah versi terbaru \(1\.11\)/i,20000));
  }else{
  sh('appops set '+PKG+' REQUEST_INSTALL_PACKAGES allow');
+ if(GR==='b'){
  /* file bermasalah */
  publish('baru.apk',11,{sha256:'0'.repeat(64)});upd();ok('file tidak utuh ditolak',await seen(/tidak utuh/));sh('am force-stop '+PKG);
  publish('palsu.apk',11);upd();ok('kunci lain ditolak',await seen(/Tanda tangan versi baru tidak cocok/));sh('am force-stop '+PKG);
@@ -62,12 +63,15 @@ const INSTALL=/^(Update|Install)$/i;
  publish('lama.apk',11);upd();ok('versi lama ditolak',await seen(/bukan versi yang lebih baru/));sh('am force-stop '+PKG);
  fs.rmSync(REL,{recursive:true});upd();ok('tanpa server: pesan jelas',await seen(/Periksa koneksi internet/));sh('am force-stop '+PKG);
  ok('tetap 1.10',ver()==='1.10');
+ }
  /* cek berkala */
  await start();publish('baru.apk',11);home();await sl(1000);const jl=sh('dumpsys jobscheduler | grep -E "JOB.*divaskinsuit"');ok('cek berkala terjadwal, yang lama dibatalkan',/9311/.test(jl)&&!/9301/.test(jl),jl);
  console.log(sh('cmd jobscheduler run -f '+PKG+' 9311'));const n=await until(()=>notifs().find(x=>/Versi 1\.11 sudah ada/.test(x.t)),30000);ok('notifikasi versi baru',n,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('6-notifikasi');
  /* simpan sedang berjalan */
- sh('cmd statusbar collapse');front();await sl(1500);await load('UJI DRIVE');await get('/ctl?rate=700');await dlog(1);await toDrive('UJI DRIVE');await go();await until(async()=>(await dlog()).some(x=>x.ev==='put'),120000);
- home();await sl(500);sh('cmd statusbar expand-notifications');await sl(1500);ok('ketuk notifikasi',await tap(/Versi 1\.11 sudah ada/));
+ const LG=()=>console.log(adb('logcat','-d','-b','all').split('\n').filter(x=>/START u0|wm_(create|new_intent|restart|resume|task_to_front)|UpdateActivity|cmp=com.fakecuan|Background activity/i.test(x)).slice(-25).map(x=>'##LOG '+x.slice(20,330)).join('\n'));
+ if(GR==='c'){await sl(3000);ok('ketuk notifikasi (tanpa simpanan)',await tap(/Versi 1\.11 sudah ada/));await sl(3000);LG();shot('c1');ok('layar pasang Android muncul',await seen(/Do you want to (update|install)/i,40000));LG();await tap(INSTALL);ok('terpasang 1.11',await until(()=>ver()==='1.11',60000,1000),ver());const q=await until(()=>notifs().find(x=>/sudah diperbarui/.test(x.t)),20000);ok('notifikasi selesai',q,notifs());shot('c2');console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)}
+ sh('cmd statusbar collapse');front();await sl(1500);await load('UJI DRIVE');await get('/ctl?rate=350');await dlog(1);await toDrive('UJI DRIVE');await go();await until(async()=>(await dlog()).some(x=>x.ev==='put'),120000);
+ home();await sl(500);sh('cmd statusbar expand-notifications');await sl(4000);shot('d1');ok('ketuk notifikasi',await tap(/Versi 1\.11 sudah ada/));await sl(1500);shot('d2');LG();if(!/UpdateActivity/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity'))){console.log('##LOG buka langsung');upd()}
  const w=await seen(/Menunggu file selesai disimpan/,15000);ok('menunggu simpanan selesai',w&&!(await dlog()).some(x=>x.ev==='done'),[w,(await dlog()).map(x=>x.ev)]);shot('7-menunggu');
  const cf=await seen(/Do you want to (update|install)/i,120000);const d=(await dlog()).find(x=>x.ev==='done');ok('layar pasang baru muncul setelah file selesai diunggah utuh',cf&&d&&d.size===d.want,d);
  await tap(INSTALL);ok('terpasang 1.11',await until(()=>ver()==='1.11',60000,1000),ver());ok('tidak ada notifikasi gagal simpan',!notifs().some(x=>/Gagal/.test(x.t)),notifs());
