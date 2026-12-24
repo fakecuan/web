@@ -22,7 +22,7 @@ const diag=async t=>{console.log('##DIAG',t);let v=null;try{v=await Promise.race
 const crypto2=crypto,REL='situs/rel/';
 const publish=(apk,code,extra={})=>{fs.mkdirSync(REL,{recursive:true});const b=fs.readFileSync(apk);fs.writeFileSync(REL+'DivaSkateSkinsuit.apk',b);fs.writeFileSync(REL+'version.json',JSON.stringify(Object.assign({versionCode:code,versionName:'1.'+code,size:b.length,sha256:crypto2.createHash('sha256').update(b).digest('hex'),notes:'Catatan uji versi baru.'},extra)))};
 const dump=()=>{sh('uiautomator dump /sdcard/u.xml');return sh('cat /sdcard/u.xml')};
-const texts=x=>[...x.matchAll(/ text="([^"]+)"/g)].map(m=>m[1]).join(' | ');
+const texts=x=>[...x.matchAll(/ text=(?:"([^"]+)"|'([^']+)')/g)].map(m=>m[1]||m[2]).join(' | ');
 const seen=async(re,ms=30000)=>{let x='';const r=await until(()=>{x=dump();return re.test(texts(x))?texts(x):null},ms,700);if(!r)console.log('##LAYAR',texts(x).slice(0,800));return r};
 const tap=async(re,ms=30000)=>{let x='';return until(()=>{x=dump();for(const m of x.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g))if(re.test(m[1])){sh('input tap '+((+m[2]+ +m[4])>>1)+' '+((+m[3]+ +m[5])>>1));return m[1]||1}return null},ms,700)};
 const tapSwitch=()=>until(()=>{const x=dump(),m=/<node [^>]*?class="android.widget.Switch"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x);if(!m)return null;sh('input tap '+((+m[1]+ +m[3])>>1)+' '+((+m[2]+ +m[4])>>1));return 1},20000);
@@ -43,7 +43,7 @@ const INSTALL=/^(Update|Install)$/i;
  /* ubah sesuatu tepat sebelum memperbarui */
  await ev(`FS.zprj.n='UBAH TERAKHIR';FS.zprj.named=true;setDirty(true);1`);
  ok('tekan Perbarui',await tap(/^Perbarui$/i));const pm=await seen(/tak dikenal/);ok('pertama kali: menjelaskan izin',pm,pm);shot('2-izin');
- await tap(/Buka pengaturan/i);await sl(2500);shot('3-pengaturan');ok('saklar izin Android',await tapSwitch());await sl(1200);sh('input keyevent BACK');
+ await tap(/Buka pengaturan/i);await sl(2500);shot('3-pengaturan');ok('saklar izin Android',await tap(/^Allow from this source$/i));await sl(1200);sh('input keyevent BACK');
  let c=await seen(/Do you want to (update|install)/i,60000);ok('terunduh sendiri lalu layar pasang Android muncul',c,c);shot('4-pasang');
  await tap(/^Cancel$/i);ok('dibatalkan: versi lama tetap, bisa coba lagi',await seen(/dibatalkan.*Coba lagi/i)&&ver()==='1.10',ver());
  await tap(/^Coba lagi$/i);await seen(/Do you want to (update|install)/i,60000);await tap(INSTALL);
