@@ -1,5 +1,5 @@
 {
- "versionCode": 52,
- "versionName": "6.1",
- "notes": "Video yang tidak bisa diputar langsung (misalnya video drone) sekarang otomatis dibuatkan salinan 1080p, dengan keterangan di pratinjau. Ekspor menunggu salinan itu dan tidak pernah merekam gambar kecil."
+ "versionCode": 53,
+ "versionName": "6.2",
+ "notes": "Perbaikan cara Divcut mengirim file video ke pemutar, penyebab video DJI dan salinan 1080p tidak bisa diputar. Klip dicoba lagi dari file asli."
 }
