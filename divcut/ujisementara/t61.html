@@ -3929,6 +3929,8 @@ function dvNeedCopy(m,why){
 setInterval(()=>{
   for(const s of pool){const el=s.el;if(!s.mid||!el||!el.error)continue;const m=MEDIA.get(s.mid);if(!m||m.px)continue;
     if(m.url&&s.url===m.url)dvNeedCopy(m,{code:el.error.code,state:el.readyState});}
+  for(const s of pool){const el=s.el;if(!s.mid||!el||!el.error)continue;const m=MEDIA.get(s.mid);if(!m||!m.px||m._pxErr)continue;
+    if(m.url&&s.url===m.url)m._pxErr='salinan 1080p-nya juga tidak bisa diputar ('+(dvPlayErrName[el.error.code]||'kode '+el.error.code)+')';}
 },800);
 /* check each video once in the background, before it is played: a short look with a hidden player */
 const dvPcQ=[];let dvPcBusy=false;
@@ -3964,7 +3966,7 @@ setInterval(dvPvLine,400);
 /* the export never records small pictures: it waits until each used video can really be played */
 {const go=document.getElementById('exGo');if(go)go.addEventListener('click',e=>{
   const used=new Set(P.clips.filter(c=>c.kind==='video').map(c=>c.media));const wait=[];
-  for(const id of used){const m=MEDIA.get(id);if(!m||m.missing)continue;if((m.webErr||m._autoPx)&&!m.px)wait.push(m);}
+  for(const id of used){const m=MEDIA.get(id);if(!m||m.missing)continue;if(((m.webErr||m._autoPx)&&!m.px)||m._pxErr)wait.push(m);}
   if(!wait.length)return;
   e.stopImmediatePropagation();e.preventDefault();
   const busy=wait.filter(m=>!m._pxErr),bad=wait.filter(m=>m._pxErr);
