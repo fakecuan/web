@@ -1,5 +1,5 @@
 {
- "versionCode": 49,
- "versionName": "5.8",
- "notes": "Ganti klip dan daftar file di HP sekarang pakai gambar video. Klip tanpa file punya tombol Ganti video, dari Media atau dari HP."
+ "versionCode": 50,
+ "versionName": "5.9",
+ "notes": "Galeri Divcut sendiri untuk memilih video dari HP: gambar besar, durasi, album dan cari. Dipakai di Impor media, Ganti klip, Ganti video dan Sambungkan."
 }
