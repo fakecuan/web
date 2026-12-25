@@ -1,5 +1,5 @@
 {
- "versionCode": 51,
- "versionName": "6.0",
- "notes": "Galeri Divcut sekarang menampilkan video walau jumlahnya ratusan, dan ada pilihan urutan: terbaru, terlama, nama, terpanjang, terbesar."
+ "versionCode": 52,
+ "versionName": "6.1",
+ "notes": "Video yang tidak bisa diputar langsung (misalnya video drone) sekarang otomatis dibuatkan salinan 1080p, dengan keterangan di pratinjau. Ekspor menunggu salinan itu dan tidak pernah merekam gambar kecil."
 }
