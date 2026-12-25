@@ -1,5 +1,5 @@
 {
- "versionCode": 50,
- "versionName": "5.9",
- "notes": "Galeri Divcut sendiri untuk memilih video dari HP: gambar besar, durasi, album dan cari. Dipakai di Impor media, Ganti klip, Ganti video dan Sambungkan."
+ "versionCode": 51,
+ "versionName": "6.0",
+ "notes": "Galeri Divcut sekarang menampilkan video walau jumlahnya ratusan, dan ada pilihan urutan: terbaru, terlama, nama, terpanjang, terbesar."
 }
