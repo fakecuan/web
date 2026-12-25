@@ -3929,6 +3929,8 @@ function dvNeedCopy(m,why){
 setInterval(()=>{
   for(const s of pool){const el=s.el;if(!s.mid||!el||!el.error)continue;const m=MEDIA.get(s.mid);if(!m||m.px)continue;
     if(m.url&&s.url===m.url)dvNeedCopy(m,{code:el.error.code,state:el.readyState});}
+  for(const s of pool){const el=s.el;if(!s.cid||!s.mid||!el)continue;const m=MEDIA.get(s.mid);if(!m||!m.px||!m.url||s.url===m.url)continue;
+    try{el.src=m.url;s.url=m.url;el.load();}catch(e){}}
   for(const s of pool){const el=s.el;if(!s.mid||!el||!el.error)continue;const m=MEDIA.get(s.mid);if(!m||!m.px||m._pxErr)continue;
     if(m.url&&s.url===m.url)m._pxErr='salinan 1080p-nya juga tidak bisa diputar ('+(dvPlayErrName[el.error.code]||'kode '+el.error.code)+')';}
 },800);
@@ -3957,6 +3959,7 @@ function dvPvLine(){
     const fmt=m.codec&&!/^video\/mp4$/i.test(m.codec)?m.codec:'';
     if(m._autoPx&&!m.px&&!m._pxErr){msg=`Menyiapkan video${fmt?' ('+fmt+')':''}: salinan 1080p ${Math.round((m._pxProg||0)*100)}%. Sementara ini yang tampil gambar kecil.`;break;}
     if(m._pxErr){msg=`Video ini belum bisa diputar${fmt?' ('+fmt+')':''}: ${m._pxErr}.`;break;}
+    if(s&&s.el&&s.el.error&&m.px&&s.url!==m.url){msg='Menyiapkan video: memuat salinan 1080p…';break;}
     if(s&&s.el&&s.el.error){const e=s.el.error;msg=`Pemutar gagal: ${dvPlayErrName[e.code]||'kode '+e.code}${fmt?', '+fmt:''}. Menyiapkan salinan 1080p…`;break;}
     if(s&&s.el){msg=`Menyiapkan video… (pemutar tahap ${s.el.readyState})`;break;}
   }
