@@ -3787,7 +3787,7 @@ function dvBrRender(){
     if(score(x)===3){const tg=document.createElement('span');tg.className='tag';tg.textContent='Cocok';nm.appendChild(tg);}
     nm.appendChild(document.createTextNode(x.name));tx.appendChild(nm);
     const mt=document.createElement('div');mt.className='mt';
-    mt.textContent=[x.w&&x.h?(Math.max(x.w,x.h)>=3800?'4K':Math.min(x.w,x.h)>=2000?'2.7K':Math.min(x.w,x.h)>=1000?'1080p':Math.min(x.w,x.h)+'p'):'',dvFmtMB(x.size),x.date?new Date(x.date*1000).toLocaleDateString('id-ID',{day:'numeric',month:'short'}):''].filter(Boolean).join(' · ');
+    mt.textContent=[x.kind==='image'&&x.w&&x.h?Math.max(1,Math.round(x.w*x.h/1e6))+' MP':x.w&&x.h?(Math.max(x.w,x.h)>=3800?'4K':Math.min(x.w,x.h)>=2000?'2.7K':Math.min(x.w,x.h)>=1000?'1080p':Math.min(x.w,x.h)+'p'):'',dvFmtMB(x.size),x.date?new Date(x.date*1000).toLocaleDateString('id-ID',{day:'numeric',month:'short'}):''].filter(Boolean).join(' · ');
     tx.appendChild(mt);c.appendChild(tx);
     if(have==='')dvBrWhy(c,dvMWhy.get(x.ref));
     c.onclick=()=>dvBrTap(x,c);
