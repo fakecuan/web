@@ -6,7 +6,7 @@
 <title>Divcut PC · editor video</title>
 <meta name="description" content="Editor video Divcut untuk PC: timeline manual dengan trek video, audio dan teks, potong, pisah, geser, transisi, plus auto highlight. Ekspor MP4 langsung dari browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;600;700;800&family=Anton&family=Bebas+Neue&family=Poppins:ital,wght@0,800;0,900;1,800&family=Montserrat:wght@900&family=Bangers&family=Permanent+Marker&family=Pacifico&family=Lilita+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;600;700;800&family=Anton&family=Bebas+Neue&family=Poppins:ital,wght@0,800;0,900;1,800&family=Montserrat:wght@900&family=Bangers&family=Permanent+Marker&family=Pacifico&family=Lilita+One&family=Archivo+Black&family=Righteous&family=Bungee&family=Rubik:ital,wght@0,800;1,800&family=Caveat:wght@700&family=Abril+Fatface&family=Oswald:wght@700&family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#121014;--panel:#1b1820;--panel2:#25212b;--panel3:#2f2a36;--line:#36313d;--ink:#f5f2f7;--mute:#a79fb0;--hot:#ff4f3a;--teal:#2fd4c2;--bar:#ffd23f;--vid:#3a6fd8;--img:#7b5bd6;--aud:#1f9e7a;--txt:#d9862b;--fxc:#b0458f;--headw:150px}
 *{box-sizing:border-box;min-width:0}
@@ -524,7 +524,7 @@ const MIX=['zoomin','whip','glitch','flash','slide','spin','circle','zoomout','s
 const RATIOS={'9:16':[1080,1920],'16:9':[1920,1080],'1:1':[1080,1080],'4:5':[1080,1350]};
 const KCOL={video:'var(--vid)',image:'var(--img)',audio:'var(--aud)',text:'var(--txt)',fx:'var(--fxc)'};
 const KNAME={video:'Video',image:'Gambar',audio:'Audio',text:'Teks',fx:'Efek video'};
-const FONTS=[['Figtree, sans-serif','Figtree'],['Unbounded, sans-serif','Unbounded'],['Poppins, sans-serif','Poppins'],['Montserrat, sans-serif','Montserrat'],['Anton, sans-serif','Anton'],['"Bebas Neue", sans-serif','Bebas Neue'],['Bangers, cursive','Bangers'],['"Lilita One", sans-serif','Lilita One'],['"Permanent Marker", cursive','Permanent Marker'],['Pacifico, cursive','Pacifico'],['Arial, sans-serif','Arial'],['"Arial Black", sans-serif','Arial Black'],['Impact, sans-serif','Impact'],['Georgia, serif','Georgia'],['"Times New Roman", serif','Times'],['"Comic Sans MS", cursive','Comic Sans'],['"Courier New", monospace','Courier'],['"Segoe UI", sans-serif','Segoe UI']];
+const FONTS=[['Figtree, sans-serif','Figtree'],['Unbounded, sans-serif','Unbounded'],['Poppins, sans-serif','Poppins'],['Montserrat, sans-serif','Montserrat'],['Anton, sans-serif','Anton'],['"Bebas Neue", sans-serif','Bebas Neue'],['Bangers, cursive','Bangers'],['"Lilita One", sans-serif','Lilita One'],['"Permanent Marker", cursive','Permanent Marker'],['Pacifico, cursive','Pacifico'],['"Archivo Black", sans-serif','Archivo Black'],['Righteous, sans-serif','Righteous'],['Bungee, sans-serif','Bungee'],['Rubik, sans-serif','Rubik'],['Oswald, sans-serif','Oswald'],['"Abril Fatface", serif','Abril Fatface'],['Caveat, cursive','Caveat'],['"Press Start 2P", monospace','Press Start 2P'],['Arial, sans-serif','Arial'],['"Arial Black", sans-serif','Arial Black'],['Impact, sans-serif','Impact'],['Georgia, serif','Georgia'],['"Times New Roman", serif','Times'],['"Comic Sans MS", cursive','Comic Sans'],['"Courier New", monospace','Courier'],['"Segoe UI", sans-serif','Segoe UI']];
 
 /* ---------- state ---------- */
 const P={name:'Proyek baru',ratio:'9:16',bg:'#000000',tracks:[],clips:[],total:0};
@@ -1436,7 +1436,7 @@ cv.addEventListener('dblclick',()=>{const c=prim();if(c&&c.kind==='text'){const 
 /* ---------- text templates (CapCut style) ---------- */
 // keys that make up a text "look"; copied by templates and "apply to all captions"
 const STYLE_KEYS=['font','size','bold','italic','color','shadow','stroke','strokeColor','stroke2','stroke2Color','box','boxColor','boxAlpha','boxLines','boxRound','upper','ls','wrap','grad','color2','glow','glowColor','hi','hiMode','hiColor','animIn','animOut','loop'];
-const TPL_CATS=[['all','Semua'],['judul','Judul'],['caption','Caption'],['sosmed','Sosmed'],['efek','Efek']];
+const TPL_CATS=[['all','Semua'],['judul','Judul'],['caption','Caption'],['sosmed','Sosmed'],['olahraga','Olahraga'],['vlog','Vlog'],['efek','Efek']];
 const TPL=[
   {cat:'judul',name:'Poster tebal',p:{text:'JUDUL BESAR',font:'Anton, sans-serif',size:150,bold:false,color:'#ffffff',stroke:5,strokeColor:'#000000',upper:true,ls:2,animIn:'zoom',animOut:'fade',y:-.22,wrap:.86}},
   {cat:'judul',name:'Gradasi senja',p:{text:'Liburan Seru',font:'Poppins, sans-serif',size:120,bold:true,color:'#ffd23f',grad:true,color2:'#ff4f3a',stroke:4,strokeColor:'#2a0f00',animIn:'pop',animOut:'fade',y:-.2,wrap:.86}},
@@ -1458,7 +1458,34 @@ const TPL=[
   {cat:'efek',name:'Ketik',p:{text:'Halo semua!',font:'"Courier New", monospace',size:72,bold:true,color:'#2fd4c2',stroke:3,strokeColor:'#000000',animIn:'type',animOut:'fade',y:0}},
   {cat:'efek',name:'Bergetar',p:{text:'WADUH!',font:'Bangers, cursive',size:160,bold:false,color:'#ff4f3a',stroke:6,strokeColor:'#ffffff',loop:'shake',animIn:'zoom',animOut:'pop',y:0}},
   {cat:'efek',name:'Melayang',p:{text:'santai dulu',font:'Pacifico, cursive',size:96,bold:false,color:'#ffffff',glow:true,glowColor:'#ff4f3a',loop:'float',animIn:'fade',animOut:'fade',y:-.1}},
-  {cat:'efek',name:'Emas',p:{text:'JUARA 1',font:'Anton, sans-serif',size:150,bold:false,color:'#fff2a8',grad:true,color2:'#c9871a',stroke:3,strokeColor:'#3a2400',stroke2:4,stroke2Color:'#ffffff',shadow:true,animIn:'zoom',animOut:'fade',ls:3,y:-.1}}
+  {cat:'efek',name:'Emas',p:{text:'JUARA 1',font:'Anton, sans-serif',size:150,bold:false,color:'#fff2a8',grad:true,color2:'#c9871a',stroke:3,strokeColor:'#3a2400',stroke2:4,stroke2Color:'#ffffff',shadow:true,animIn:'zoom',animOut:'fade',ls:3,y:-.1}},
+  /* Divcut 6.3 templates */
+  {cat:'judul',name:'Blok hitam',p:{text:'HARI PERTAMA',font:'"Archivo Black", sans-serif',size:104,bold:false,color:'#ffffff',box:true,boxColor:'#121014',boxAlpha:1,boxRound:0,upper:true,ls:1,animIn:'zoom',animOut:'fade',y:-.22,wrap:.86}},
+  {cat:'judul',name:'Retro ungu',p:{text:'Akhir Pekan',font:'Righteous, sans-serif',size:124,bold:false,color:'#ff6ad5',grad:true,color2:'#8a5cff',stroke:3,strokeColor:'#1b0b33',glow:true,glowColor:'#ff6ad5',animIn:'pop',animOut:'fade',y:-.2,wrap:.86}},
+  {cat:'judul',name:'Papan jalan',p:{text:'PERJALANAN',font:'Bungee, sans-serif',size:100,bold:false,color:'#121014',box:true,boxColor:'#ff9f1c',boxAlpha:1,boxRound:.06,upper:true,animIn:'drop',animOut:'fade',y:-.22,wrap:.86}},
+  {cat:'judul',name:'Sampul majalah',p:{text:'Edisi Spesial',font:'"Abril Fatface", serif',size:128,bold:false,color:'#ffffff',shadow:true,ls:1,animIn:'fade',animOut:'fade',y:-.3,wrap:.86}},
+  {cat:'judul',name:'Tulisan tangan',p:{text:'hari yang indah',font:'Caveat, cursive',size:120,bold:true,color:'#ffffff',shadow:true,rot:-4,animIn:'drop',animOut:'fade',loop:'float',y:-.18,wrap:.84}},
+  {cat:'judul',name:'Garis ganda',p:{text:'SIAP BERANGKAT',font:'Oswald, sans-serif',size:136,bold:true,color:'#ffffff',stroke:3,strokeColor:'#121014',stroke2:5,stroke2Color:'#2fd4c2',upper:true,ls:2,animIn:'slide',animOut:'fade',y:-.2,wrap:.86}},
+  {cat:'olahraga',name:'Papan skor',p:{text:'3 : 1',font:'Oswald, sans-serif',size:140,bold:true,color:'#ffd23f',box:true,boxColor:'#121014',boxAlpha:.88,boxRound:.15,ls:4,animIn:'pop',animOut:'fade',y:-.28}},
+  {cat:'olahraga',name:'Garis finis',p:{text:'FINIS!',font:'"Archivo Black", sans-serif',size:150,bold:false,italic:true,color:'#ffffff',box:true,boxColor:'#ff4f3a',boxAlpha:1,boxRound:.08,rot:-4,animIn:'zoom',animOut:'pop',loop:'shake',y:-.05}},
+  {cat:'olahraga',name:'Rekor baru',p:{text:'REKOR BARU',font:'Bungee, sans-serif',size:118,bold:false,color:'#2fd4c2',grad:true,color2:'#2f6bff',stroke:4,strokeColor:'#001433',animIn:'pop',animOut:'fade',loop:'pulse',y:-.15,wrap:.88}},
+  {cat:'olahraga',name:'Kecepatan',p:{text:'42 km/jam',font:'Rubik, sans-serif',size:120,bold:true,italic:true,color:'#ffffff',stroke:5,strokeColor:'#000000',stroke2:4,stroke2Color:'#ffd23f',animIn:'slide',animOut:'fade',y:.05}},
+  {cat:'olahraga',name:'Nama atlet',p:{text:'NAMA ATLET · KLUB',font:'Oswald, sans-serif',size:62,bold:true,color:'#ffffff',box:true,boxColor:'#2f6bff',boxAlpha:1,boxRound:.1,upper:true,ls:2,animIn:'slide',animOut:'slide',y:.3,wrap:.9}},
+  {cat:'olahraga',name:'Hitung mundur',p:{text:'3 2 1 GO!',font:'"Press Start 2P", monospace',size:72,bold:false,color:'#5cf08e',stroke:3,strokeColor:'#000000',animIn:'type',animOut:'pop',y:-.05,wrap:.9}},
+  {cat:'vlog',name:'Pin lokasi',p:{text:'📍 Nama tempat',font:'Rubik, sans-serif',size:58,bold:true,color:'#121014',box:true,boxColor:'#ffffff',boxAlpha:1,boxRound:.5,animIn:'drop',animOut:'fade',y:-.34}},
+  {cat:'vlog',name:'Tanggal tulis',p:{text:'27 Desember 2026',font:'Caveat, cursive',size:90,bold:true,color:'#ffd23f',shadow:true,animIn:'fade',animOut:'fade',y:-.32}},
+  {cat:'vlog',name:'Kertas catatan',p:{text:'jangan lupa bawa bekal',font:'Figtree, sans-serif',size:58,bold:true,color:'#3a2a00',box:true,boxLines:true,boxColor:'#fff8d6',boxAlpha:1,boxRound:.1,rot:2,animIn:'pop',animOut:'fade',y:.22,wrap:.78}},
+  {cat:'vlog',name:'Bab cerita',p:{text:'Bab 1 · Berangkat',font:'"Abril Fatface", serif',size:96,bold:false,color:'#fff2e0',glow:true,glowColor:'#c9871a',ls:1,animIn:'fade',animOut:'fade',y:0,wrap:.86}},
+  {cat:'vlog',name:'Pagi cerah',p:{text:'Selamat pagi!',font:'Righteous, sans-serif',size:110,bold:false,color:'#ffe066',grad:true,color2:'#ff9f1c',shadow:true,animIn:'pop',animOut:'fade',loop:'float',y:-.2,wrap:.86}},
+  {cat:'vlog',name:'Malam kota',p:{text:'MALAM INI',font:'Bungee, sans-serif',size:116,bold:false,color:'#f1edff',glow:true,glowColor:'#8a5cff',ls:3,animIn:'fade',animOut:'fade',loop:'pulse',y:-.2,wrap:.88}},
+  {cat:'caption',name:'Pita ungu per baris',cap:true,p:{text:'caption dengan pita ungu',font:'Rubik, sans-serif',size:56,bold:true,color:'#ffffff',box:true,boxLines:true,boxColor:'#7b5bd6',boxAlpha:.9,boxRound:.3,hi:true,hiMode:'color',hiColor:'#ffd23f',animIn:'fade',animOut:'none',y:.3,wrap:.8}},
+  {cat:'caption',name:'Retro merah muda',cap:true,p:{text:'kata terisi merah muda',font:'Righteous, sans-serif',size:66,bold:false,color:'#fff2e0',stroke:5,strokeColor:'#3a1d5c',hi:true,hiMode:'fill',hiColor:'#ff6ad5',animIn:'none',animOut:'none',y:.26,wrap:.8}},
+  {cat:'caption',name:'Komik hijau',cap:true,p:{text:'kata membesar hijau',font:'Bangers, cursive',size:76,bold:false,color:'#ffffff',stroke:6,strokeColor:'#000000',hi:true,hiMode:'pop',hiColor:'#5cf08e',upper:true,animIn:'none',animOut:'none',y:.24,wrap:.8}},
+  {cat:'caption',name:'Tulisan tangan per kata',cap:true,p:{text:'kata muncul satu satu',font:'Caveat, cursive',size:82,bold:true,color:'#ffffff',shadow:true,hi:true,hiMode:'color',hiColor:'#ffd23f',animIn:'word',animOut:'none',y:.26,wrap:.8}},
+  {cat:'sosmed',name:'Langganan merah',p:{text:'LANGGANAN',font:'"Archivo Black", sans-serif',size:72,bold:false,color:'#ffffff',box:true,boxColor:'#ff2d2d',boxAlpha:1,boxRound:.2,animIn:'pop',animOut:'pop',loop:'pulse',y:.32}},
+  {cat:'sosmed',name:'Geser untuk lihat',p:{text:'Geser untuk lihat ➜',font:'Rubik, sans-serif',size:54,bold:true,color:'#121014',box:true,boxColor:'#ffffff',boxAlpha:.92,boxRound:.5,animIn:'slide',animOut:'fade',loop:'float',y:.34,wrap:.9}},
+  {cat:'efek',name:'Pixel game',p:{text:'LEVEL UP!',font:'"Press Start 2P", monospace',size:80,bold:false,color:'#ffd23f',stroke:4,strokeColor:'#3a1d5c',stroke2:3,stroke2Color:'#ffffff',animIn:'pop',animOut:'pop',loop:'pulse',y:-.1,wrap:.9}},
+  {cat:'efek',name:'Stiker miring',p:{text:'MANTAP!',font:'"Archivo Black", sans-serif',size:140,bold:false,color:'#ffd23f',stroke:6,strokeColor:'#121014',stroke2:5,stroke2Color:'#ffffff',shadow:true,rot:-6,animIn:'zoom',animOut:'pop',y:-.05}}
 ];
 const fontPx=(p,px)=>`${p.bold?800:500} ${p.italic?'italic ':''}${px}px ${p.font||'Figtree, sans-serif'}`;
 function loadFont(p){try{document.fonts.load(fontPx(p,40),p.text||'Aa').then(()=>{dirty=true;}).catch(()=>{});}catch(e){}}
