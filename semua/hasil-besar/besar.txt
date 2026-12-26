@@ -1,0 +1,7 @@
+legR,legL,cuffR,cuffL,sleeveR,sleeveL,collar,torsoB,torsoF
+OK   4096 × 4096: ukuran asli tetap, 11.6 detik
+31055730 {"w":4096,"h":4096,"len":28727570}
+OK   8000 × 5000: ukuran asli tetap, 16.0 detik
+64178094 {"w":8000,"h":5000,"len":59016122}
+OK   tanpa error
+== besar LULUS 3 GAGAL 0

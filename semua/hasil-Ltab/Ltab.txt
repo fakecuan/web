@@ -1,0 +1,7 @@
+OK   tab dibuka lagi: pemberitahuan tetap muncul
+OK   diberi tahu 7S masih terbuka di tab lain
+OK   7S ke Sampah
+OK   Simpan di tab lain tidak menulis ke file di Sampah, tapi membuat file baru
+OK   lalu diberi tahu ada 5S
+OK   tanpa error
+== tab LULUS 6 GAGAL 0

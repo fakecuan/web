@@ -1,0 +1,17 @@
+legR,legL,cuffR,cuffL,sleeveR,sleeveL,collar,torsoB,torsoF
+[[0,"Leg_Outside_1_R","",1,{"w":1200,"h":900,"or":0.429,"ma":0.509}],[0,"Leg_Outside_1_L","",1,{"w":1200,"h":900,"or":0.429,"ma":0.509}],[0,"Arm_Outside_1_R","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[0,"Arm_Outside_1_L","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[0,"Body_Back_Center_5","",1,{"w":1500,"h":1300,"or":0.583,"ma":0.316}],[0,"Body_Front_5_L","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[1,"Leg_Outside_1_R","",1,{"w":1200,"h":900,"or":0.429,"ma":0.509}],[1,"Leg_Outside_1_L","",1,{"w":1200,"h":900,"or":0.429,"ma":0.509}],[1,"Arm_Outside_1_R","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[1,"Arm_Outside_1_L","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[1,"Body_Back_Center_5","",1,{"w":1500,"h":1300,"or":0.583,"ma":0.316}],[1,"Body_Front_5_L","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[0,"Body_Back_Center_5","T#ee6c18",1,{"w":1814,"h":577,"or":0.502,"ma":0}],[0,"Body_Front_5_L","",1,{"w":500,"h":240,"or":0.584,"ma":0}],[1,"Body_Back_Center_5","T#ee6c18",1,{"w":1814,"h":577,"or":0.502,"ma":0}],[1,"Body_Front_5_L","",1,{"w":500,"h":240,"or":0.584,"ma":0}]]
+OK   tombol Ganti warna di Edit pola
+bola [["#dc6216",1,0.31],["#73330e",0,0.4],["#f4a75e",0,0.118],["#000000",1,0.172]]
+OK   panel terlihat di Edit pola, pilihan skinsuit ada
+OK   pratinjau tidak mengubah data
+OK   semua pola skinsuit 1 marun, skinsuit 2 tetap
+OK   gambar hasil punya data asli untuk disimpan, ukuran sama
+OK   Undo kembali
+[ 'Body_Front_5_L' ] [[0,"Leg_Outside_1_R","",1,{"w":1200,"h":900,"or":0.429,"ma":0.509}],[0,"Leg_Outside_1_L","",1,{"w":1200,"h":900,"or":0.429,"ma":0.509}],[0,"Arm_Outside_1_R","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[0,"Arm_Outside_1_L","",1,{"w":1600,"h":1300,"or":0.559,"ma":0.343}],[0,"Body_Back_Center_5","",1,{"w":1500,"h":1300,"or":0.583,"ma":0.316}],[0,"Body_Front_5_L","",1,{"w":1600,"h":1300,"or":0,"ma":0.59}],[0,"Body_Back_Center_5","T#ee6c18",1,{"w":1814,"h":577,"or":0.502,"ma":0}],[0,"Body_Front_5_L","",1,{"w":500,"h":240,"or":0,"ma":0.584}]]
+OK   hanya badan depan yang berubah
+OK   panel tertutup
+OK   susunan sebelum siap print ikut (oranye hilang)
+OK   simpan .dvapola lalu buka lagi: sama
+OK   Ekspor PDF Edit pola jalan
+OK   tanpa error
+== polahp LULUS 12 GAGAL 0

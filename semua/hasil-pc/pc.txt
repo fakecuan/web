@@ -1,0 +1,41 @@
+legR,legL,cuffR,cuffL,sleeveR,sleeveL,collar,torsoB,torsoF
+["legR:g","legL:g","cuffR:","cuffL:","sleeveR:g","sleeveL:g","collar:","torsoB:gtxt","torsoF:gg"]
+awal {"legR":[{"w":1200,"h":900,"or":0.429,"ma":0.509,"hi":0.093,"pu":0.013,"t":"image/jpe","len":416695,"lk":"416695:mi","ln":""}],"legL":[{"w":1200,"h":900,"or":0.429,"ma":0.509,"hi":0.093,"pu":0.013,"t":"image/jpe","len":416695,"lk":"416695:mi","ln":""}],"cuffR":[],"cuffL":[],"sleeveR":[{"w":1600,"h":1300,"or":0.559,"ma":0.343,"hi":0.099,"pu":0.015,"t":"image/jpe","len":842191,"lk":"842191:4H","ln":""}],"sleeveL":[{"w":1600,"h":1300,"or":0.559,"ma":0.343,"hi":0.099,"pu":0.015,"t":"image/jpe","len":842191,"lk":"842191:4H","ln":""}],"collar":[],"torsoB":[{"w":1500,"h":1300,"or":0.583,"ma":0.316,"hi":0.087,"pu":0.013,"t":"image/jpe","len":752127,"lk":"752127:k1","ln":""},{"c":"#ee6c18","sc":"#ffffff"}],"torsoF":[{"w":1600,"h":1300,"or":0.559,"ma":0.343,"hi":0.099,"pu":0.015,"t":"image/jpe","len":842191,"lk":"842191:4H","ln":""},{"w":500,"h":240,"or":0.584,"ma":0,"hi":0,"pu":0.416,"t":"image/png","len":10494,"lk":"10494:AAA","ln":""}]}
+OK   versi r161
+OK   tombol bola warna terlihat & bisa ditekan
+bola [["#e26617",1,0.316],["#73320e",0,0.331],["#f7aa61",0,0.094],["#000000",1,0.233],["#fdf9f4",1,0.026]]
+OK   ada bola oranye, hitam, putih
+OK   pratinjau berubah, gambar asli belum disentuh
+OK   Lihat lama: warna lama tampil selama ditahan, lalu kembali ke warna baru
+OK   Batal: tampilan kembali
+ikut [
+  'Gambar legR+legL',
+  'Gambar sleeveR+sleeveL+torsoF',
+  'Gambar torsoB',
+  'Teks "RIFKI" torsoB',
+  'Gambar torsoF'
+]
+sesudah 3594 ms {"legR":[{"w":1200,"h":900,"or":0,"ma":0.539,"hi":0.121,"pu":0.013,"t":"image/png","len":2724546,"lk":"2724546:f","ln":""}],"legL":[{"w":1200,"h":900,"or":0,"ma":0.539,"hi":0.121,"pu":0.013,"t":"image/png","len":2724546,"lk":"2724546:f","ln":""}],"cuffR":[],"cuffL":[],"sleeveR":[{"w":1600,"h":1300,"or":0,"ma":0.573,"hi":0.128,"pu":0.016,"t":"image/png","len":5293806,"lk":"5293806:8","ln":""}],"sleeveL":[{"w":1600,"h":1300,"or":0,"ma":0.573,"hi":0.128,"pu":0.016,"t":"image/png","len":5293806,"lk":"5293806:8","ln":""}],"collar":[],"torsoB":[{"w":1500,"h":1300,"or":0,"ma":0.575,"hi":0.112,"pu":0.014,"t":"image/png","len":4814262,"lk":"4814262:L","ln":""},{"c":"#741020","sc":"#ffffff"}],"torsoF":[{"w":1600,"h":1300,"or":0,"ma":0.573,"hi":0.128,"pu":0.016,"t":"image/png","len":5293806,"lk":"5293806:8","ln":""},{"w":500,"h":240,"or":0.584,"ma":0,"hi":0,"pu":0.416,"t":"image/png","len":10494,"lk":"10494:AAA","ln":""}]}
+OK   semua pola: motif depan, belakang, lengan, kaki jadi marun
+OK   ukuran piksel asli tetap, PNG
+OK   hitam dan putih tidak berubah
+OK   logo yang dikecualikan tidak disentuh
+OK   teks oranye ikut, tetap teks; stroke putih tetap
+OK   satu langkah Undo
+OK   bola dibaca ulang: ada marun
+OK   tombol Undo di panel
+OK   Undo: semua gambar kembali
+OK   Redo: marun lagi
+OK   belum ada ceklis: Terapkan mati
+OK   pratinjau hanya di pola yang diceklis
+OK   hanya badan depan & kaki kiri yang berubah (lengan memakai gambar yang sama, tetap oranye)
+OK   Mirror copy kaki dimatikan, lengan tidak
+OK   panel tertutup, bilah kembali
+OK   Edit gambar sesudahnya di badan depan tidak merambat ke lengan / kaki kanan
+OK   simpan .zprj lalu buka lagi: warna tetap per pola
+zprj 50765504
+OK   proyek .json bolak-balik
+OK   Export PDF pola jalan
+OK   Esc dua kali menutup panel
+OK   tanpa error
+== pc LULUS 27 GAGAL 0
