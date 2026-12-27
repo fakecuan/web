@@ -24,7 +24,7 @@ const klik=id=>top(`(function(){var b=document.getElementById('${id}');if(!b)ret
 const siap=()=>until(async()=>{const s=await st();return /UTAMA/.test(s||'')?s:null},120000,1500);
 const mulai=async()=>{front();await attach();const s=await siap();await sl(4000);return s};
 const LS=()=>top(`JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))`);
-const buka=()=>top(`setTimeout(()=>{const a=document.createElement('a');a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';document.body.append(a);a.click()},50);1`);
+const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='ujiA';a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';a.rel='noopener';a.textContent='TAUTAN UJI';a.style.cssText='position:fixed;left:20px;top:45%;z-index:99999;background:#fff;color:#000;font-size:30px;padding:20px';document.body.append(a);return 1})()`);await sl(800);const r=await tap(/TAUTAN UJI/);await sl(500);return r};
 (async()=>{const GR=process.env.GR,API=+process.env.API;sh('logcat -G 16M');sh('settings put global package_verifier_enable 0');sh('settings put secure immersive_mode_confirmations confirmed');sh('settings put global stay_on_while_plugged_in 3');
  ok('terpasang 1.16',ver()==='1.16',ver());
  if(GR==='a'){
@@ -35,7 +35,7 @@ const buka=()=>top(`setTimeout(()=>{const a=document.createElement('a');a.href='
  /* tombol kembali di menu utama */
  sh('input keyevent BACK');await sl(1200);const tp=sh('dumpsys activity activities | grep -m1 topResumedActivity').trim();ok('INFO tombol kembali sekali di menu tidak menutup aplikasi',/divaskate/.test(tp),tp);
  stop();await sl(500);await mulai();
- await top(`localStorage.setItem('uji_lama','A1');1`);
+ await top(`localStorage.setItem('uji_lama','A1');1`);await sl(9000);
  publish('baru.apk',17);stop();front();
  const dl=await seen(/Versi baru tersedia/,90000);ok('jendela versi baru: nomor, catatan, tombol',dl&&/versi 1\.17/.test(dl)&&/memakai 1\.16/.test(dl)&&/Catatan uji/.test(dl)&&/Perbarui/i.test(dl)&&/Nanti/i.test(dl),dl);await sl(3000);shot('1-jendela');
  await tap(/^Nanti$/i);await sl(1000);stop();await mulai();await sl(6000);ok('setelah Nanti: tidak muncul lagi',!/Versi baru tersedia/.test(texts(dump())));
