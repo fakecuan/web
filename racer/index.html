@@ -6203,7 +6203,7 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.03';
+const GAME_VER='2.04';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[ 
  {d:'2026-12-27',i:'🏙️',t:'v2.03: Kota Bebas',b:'Mode baru di menu utama: keliling kota dengan bebas. Lompat, dash, dan grind di rel, dinding pendek, dan skatepark. Kumpulkan koin serta huruf D-I-V-A. Dekati skater lain untuk menantang mereka di Balap, Kumpul Poin, atau Cari Bendera. Skater di kota dikendalikan komputer, bukan pemain online. Untuk kembali, tekan tombol MENU di kanan layar.'}, 
@@ -7237,18 +7237,18 @@ kxSky.renderOrder=-90;kxSky.frustumCulled=false;
 /* ---- pasca-proses ---- */
 const KX={L:3,rt:null,w:0,h:0,bad:false,dash:0,flash:0,hurt:0};
 function kxPP(){if(KX.sc)return;const vs='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',mk=(u,f)=>new T.ShaderMaterial({uniforms:u,vertexShader:vs,fragmentShader:'varying vec2 v;\n'+f,depthTest:false,depthWrite:false,toneMapped:false}),V2=()=>({value:new T.Vector2()}),N=()=>({value:null});
- const dep='uniform sampler2D d;uniform vec4 pj;float lz(vec2 u){float z=texture2D(d,u).r;return pj.z*pj.w/(pj.w-z*(pj.w-pj.z));}\n';
+ const dep='uniform highp sampler2D d;uniform vec4 pj;float lz(vec2 u){float z=texture2D(d,u).r;return pj.z*pj.w/(pj.w-z*(pj.w-pj.z));}\n';
  KX.pj={value:new T.Vector4()};
- KX.ao=mk({d:N(),pj:KX.pj,px:V2()},dep+`uniform vec2 px;vec3 vp(vec2 u){float z=lz(u);return vec3((u*2.-1.)*pj.xy*z,z);}
- void main(){vec3 P=vp(v);if(P.z>75.){gl_FragColor=vec4(1.,1.,0.,1.);return;}
- vec3 a=vp(v+vec2(px.x,0.))-P,b=P-vp(v-vec2(px.x,0.)),c=vp(v+vec2(0.,px.y))-P,e=P-vp(v-vec2(0.,px.y));vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));if(N.z>0.)N=-N;
+ KX.ao=mk({d:N(),pj:KX.pj,px:V2()},dep+`uniform vec2 px;vec3 vp(vec2 u){u=(floor(u/px)+.5)*px;float z=lz(u);return vec3((u*2.-1.)*pj.xy*z,z);}
+ void main(){vec2 o=v+px*.25;vec3 P=vp(o);if(P.z>75.){gl_FragColor=vec4(1.,1.,0.,1.);return;}
+ vec3 a=vp(o+vec2(px.x,0.))-P,b=P-vp(o-vec2(px.x,0.)),c=vp(o+vec2(0.,px.y))-P,e=P-vp(o-vec2(0.,px.y));vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));if(N.z>0.)N=-N;
  float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,s=0.;float R=.7+P.z*.012;vec2 ru=R/(P.z*pj.xy*2.);
- for(int i=0;i<9;i++){float k=(float(i)+.6)/9.,g=n+float(i)*2.4;vec3 D=vp(v+vec2(cos(g),sin(g))*ru*k)-P;float l=length(D)+1e-4;s+=max(0.,dot(D,N)/l-.14)*(1.-smoothstep(R*.6,R*1.5,l));}
+ for(int i=0;i<9;i++){float k=(float(i)+.6)/9.,g=n+float(i)*2.4;vec3 D=vp(o+vec2(cos(g),sin(g))*ru*k)-P;float l=length(D)+1e-4;s+=max(0.,dot(D,N)/l-.14)*(1.-smoothstep(R*.6,R*1.5,l));}
  gl_FragColor=vec4(clamp(1.-s*.27,0.,1.),1.,clamp(P.z/90.,0.,1.),1.);}`);
  KX.ab=mk({t:N(),px:V2()},`uniform sampler2D t;uniform vec2 px;void main(){vec4 c=texture2D(t,v);float s=0.,w=0.;for(int i=-2;i<2;i++)for(int j=-2;j<2;j++){vec4 q=texture2D(t,v+(vec2(float(i),float(j))+.5)*px);float k=max(.001,1.-abs(q.b-c.b)*60.);s+=q.r*k;w+=k;}gl_FragColor=vec4(s/w,1.,c.b,1.);}`);
  KX.dn=mk({t:N(),px:V2(),th:{value:0}},`uniform sampler2D t;uniform vec2 px;uniform float th;void main(){vec3 c=texture2D(t,v).rgb*4.;c+=texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb;c*=.125;c=min(c,vec3(6.));if(th>0.){float l=max(c.r,max(c.g,c.b));c*=max(0.,l-th)/max(l,1e-3);}gl_FragColor=vec4(c,1.);}`);
  KX.up=mk({t:N(),b:N(),px:V2()},`uniform sampler2D t,b;uniform vec2 px;void main(){vec3 c=texture2D(t,v+px*vec2(-1.,-1.)).rgb+texture2D(t,v+px*vec2(1.,-1.)).rgb+texture2D(t,v+px*vec2(-1.,1.)).rgb+texture2D(t,v+px).rgb+texture2D(t,v).rgb*4.;gl_FragColor=vec4(texture2D(b,v).rgb+c*.125*.85,1.);}`);
- KX.ry=mk({d:N(),s:V2(),asp:{value:1}},`uniform sampler2D d;uniform vec2 s;uniform float asp;void main(){vec2 D=(s-v)/16.;float a=0.,w=1.,n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec2 p=v+D*n;for(int i=0;i<16;i++){float k=step(.99999,texture2D(d,clamp(p,.001,.999)).r);a+=k*w*smoothstep(.6,.0,length((p-s)*vec2(asp,1.)));w*=.94;p+=D;}gl_FragColor=vec4(vec3(a/11.),1.);}`);
+ KX.ry=mk({d:N(),s:V2(),asp:{value:1}},`uniform highp sampler2D d;uniform vec2 s;uniform float asp;void main(){vec2 D=(s-v)/16.;float a=0.,w=1.,n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec2 p=v+D*n;for(int i=0;i<16;i++){float k=step(.99999,texture2D(d,clamp(p,.001,.999)).r);a+=k*w*smoothstep(.6,.0,length((p-s)*vec2(asp,1.)));w*=.94;p+=D;}gl_FragColor=vec4(vec3(a/11.),1.);}`);
  KX.co=mk({t:N(),b:N(),a:N(),r:N(),d:N(),pj:KX.pj,q:{value:new T.Vector4()},tint:{value:new T.Vector3(1,1,1)},g:{value:new T.Vector4()},bk:{value:.4},rk:{value:0},rc:{value:new T.Vector3()},sd:{value:new T.Vector3()},fc:{value:new T.Vector3()},spd:{value:0},line:{value:0},tm:{value:0},hurt:{value:0},asp:{value:1},hq:{value:1},aoc:{value:new T.Vector3()}},dep+`uniform sampler2D t,b,a,r;uniform vec3 tint,rc,sd,fc,aoc;uniform vec4 g;uniform float bk,rk,spd,line,tm,hurt,asp,hq;
  vec3 sh(vec3 x){vec3 k=max(x-.68,0.);return min(x,.68)+.32*(1.-exp(-k*2.6));}
  void main(){vec2 D=v-vec2(.5,.47);vec2 sc=vec2(min(asp,1.),min(1./asp,1.));float R=length(D*sc);vec3 c=texture2D(t,v).rgb;
