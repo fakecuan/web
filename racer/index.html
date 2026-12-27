@@ -6246,7 +6246,7 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.13';
+const GAME_VER='2.14';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
  {d:'2026-12-27',i:'🔒',t:'v2.13: Rekor Lebih Aman',b:'Waktu Terbaik di 200, 500, dan 1.000 m sekarang dikirim memakai login akunmu, supaya setiap rekor tercatat pada pemiliknya. Kalau login sudah berakhir, waktumu tersimpan di HP dan dikirim setelah kamu masuk lagi.'}, 
@@ -8257,7 +8257,7 @@ function updPlay(dt){const t=GL.t;let any=false,gcN=0;COINS.forEach((c,i)=>{if(c
   if(GW&&(c.x-P.x)**2+(c.z-P.z)**2>7225)return;const ci_=GW?gcN++:i;const s=c.t>0?0:c.p;_cq.setFromAxisAngle(_ca,t*3+i*.35);_v1.set(c.x,c.y+Math.sin(t*2.4+i*.5)*.06,c.z);_cs.setScalar(Math.max(.0001,s));_m4.compose(_v1,_cq,_cs);coinM.setMatrixAt(ci_,_m4)});if(GW)coinM.count=gcN;coinM.instanceMatrix.needsUpdate=true;
  LET.forEach((l,i)=>{if(l.got)return;l.b.rotation.y=t*1.6+i;l.b.position.y=Math.sin(t*2+i)*.12;if(mode==='play'&&P.fall<=0&&Math.abs(l.y-P.y-.8)<1.35&&Math.hypot(l.x-P.x,l.z-P.z)<1.25){l.got=true;l.g.visible=false;score+=100;drawLet();SFX.letter(i);twinkle(l.x,l.y,l.z,16,LC[i]);confetti(l.x,l.y,l.z,14);const n=LET.filter(q=>q.got).length;if(n===4){sets++;svN('diva_ow_sets',sets);score+=1000;turbo=12;SFX.win();confetti(P.x,P.y+2,P.z,60);toast(TX('D-I-V-A LENGKAP! +1000 • TURBO 12 dtk','D-I-V-A COMPLETE! +1000 • TURBO 12 s'),'#ffd23f',2.6);setTimeout(()=>{if(!dead)placeLetters()},2500)}else toast(TX('Huruf ','Letter ')+'DIVA'[i]+'!  '+n+'/4','#ffd23f',1.3)}});
  if(turbo>0){turbo-=dt;P.stam=STAM_MAX;if(Math.random()<.35)twinkle(P.x,P.y+.3,P.z,1,LC[(Math.random()*4)|0])}
- if(CB.n){if(P.fall>0)comboEnd(true);else if(P.grounded&&!P.grind){CB.t-=dt;if(CB.t<=0)comboEnd()}$('cbT').style.transform=`scaleX(${clamp(CB.t/2.8,0,1)})`}}
+ if(CB.n){if(P.fall>0)comboEnd(true);else if(!P.grind){CB.t-=dt;if(CB.t<=0&&P.grounded)comboEnd()}$('cbT').style.transform=`scaleX(${clamp(CB.t/2.8,0,1)})`}}
 
 /* ---------- balapan ---------- */
 let race=null,chalBot=null,mode='menu';
