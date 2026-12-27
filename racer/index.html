@@ -4726,13 +4726,37 @@ bestPlayerTap=async function(name){
 };
 
 /* ===== tombol KEMBALI HP (aplikasi Android): tutup pop up / kembali ke menu sebelumnya ===== */
+/* Tutup jendela melayang yang paling atas. Jangan pakai offsetParent di sini: nilainya selalu null untuk position:fixed. */
+function backModal(){
+ const seen=m=>!!m&&getComputedStyle(m).display!=='none',z=m=>+getComputedStyle(m).zIndex||0;
+ const m=['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal'].map(id=>document.getElementById(id)).filter(seen)
+  .sort((a,b)=>z(b)-z(a)||((a.compareDocumentPosition(b)&4)?1:-1))[0];
+ if(!m)return false;
+ const no=$({exitConfirm:'exNo',inviteModal:'invNo',readyPrompt:'rpWait'}[m.id]||'');
+ if(no)no.click();else if(m.id==='directChatModal')closeDirectChat();else m.remove();
+ return true}
+/* tombol kembali di dalam #dialog; urutannya dari yang paling pasti */
+function backDialogBtn(d){
+ for(const id of ['bTopBack','bBack','hBack','chQuit','chBack','lLeave','avCancel']){const b=$(id);if(b&&d.contains(b))return b}
+ const L=[...d.querySelectorAll('button')].filter(b=>b.offsetParent);
+ return L.find(b=>/Back$/.test(b.id))||L.find(b=>/^\s*(⬅|←|◀)|KEMBALI/.test(b.textContent))||L.find(b=>/^\s*(✕\s*)?(BATAL|CANCEL)\s*$/.test(b.textContent))||null}
 window.__divaBack=function(){try{
- for(const id of ['exitConfirm','friendActionModal','directChatModal']){const m=document.getElementById(id);if(m&&m.style.display!=='none'&&m.offsetParent!==null){if(id==='exitConfirm'){const n=$('exNo');if(n){n.click();return true}}else{if(id==='directChatModal'&&typeof closeDirectChat==='function')closeDirectChat();else m.remove();return true}}}
- if(typeof TAGX!=='undefined'&&TAGX.on){const h=document.getElementById('tagHost');const x=h&&h.shadowRoot&&h.shadowRoot.getElementById('exitB');if(x){x.click();return true}}
- if(['race','count','runup'].includes(state)){const x=$('offlineExit');if(x){x.click();return true}}
- const o=$('overlay');if(o&&o.style.display!=='none'){const d=$('dialog');if(d){const b=$('bTopBack')||$('bBack')||[...d.querySelectorAll('button')].find(b=>b.offsetParent&&/^\s*(⬅|←|◀)|KEMBALI/.test(b.textContent));if(b){b.click();return true}}
-  if(typeof menuMain!=='undefined'&&!menuMain&&typeof menu==='function'){menu();return true}}
- return false}catch(e){return false}};
+ if(backModal())return true;
+ if(typeof TAGX!=='undefined'&&TAGX.on){const h=document.getElementById('tagHost'),q=id=>h&&h.shadowRoot&&h.shadowRoot.getElementById(id),res=q('result');
+  const x=(res&&getComputedStyle(res).display!=='none'&&q('toMenu'))||q('exitB');if(x){x.click();return true}}
+ if(gamePaused&&$('pResume')){resumeGame();return true}
+ if(['race','count','runup'].includes(state)||(state==='soloWait'&&!isFin())){const x=$('offlineExit');if(x){x.click();return true}}
+ if(state==='menu'&&menuMain){
+  if(MF.open&&acct){MF.open=false;mfApply();return true}
+  const k=$('audioDock');if(k&&k.classList.contains('expanded')){$('audioExpand').click();return true}}
+ const o=$('overlay'),d=$('dialog');if(o&&d&&o.style.display!=='none'){
+  if(online&&isFin()&&$('change')){$('change').click();return true}
+  if($('rkMsgJ'))return true;/* RANKED: lawan sudah ketemu, sedang masuk lintasan */
+  const b=backDialogBtn(d);
+  if(b){if(GP.on&&b.id==='hBack'&&/KELUAR|QUIT/.test(b.textContent))confirmExit(homeEn()?'This RANKED series is not finished.':'Seri RANKED ini belum selesai.',()=>b.click());else b.click();return true}
+  if(online&&olRoom){confirmExit('Kamu akan keluar dari room ini.',()=>roomListScreen());return true}
+  if(!menuMain||state!=='menu'){menu();return true}}/* menuMain tetap true di layar online, jadi state ikut dicek */
+ return false}catch(e){console.warn('tombol kembali',e);return false}};
 
 /* ================= MODE BARU: TIME TRIAL (hantu) & BATTLE ARENA ================= */
 raceSpecs.mtt={label:'TIME TRIAL 2 KM',count:1,meters:MARA_LEN,laps:1,elim:false,marathon:true,tt:true};
@@ -6205,9 +6229,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.07';
+const GAME_VER='2.08';
 /* catatan versi / mode baru (terbaru di atas) */
-const NEWS_BUILTIN=[ 
+const NEWS_BUILTIN=[
+ {d:'2026-12-27',i:'↩️',t:'v2.08: Tombol kembali HP',b:'Di aplikasi Android, tombol kembali sekarang menutup jendela yang paling atas dulu, seperti pemberitahuan, pesan, dan pertanyaan keluar. Saat balapan atau di room online, game selalu bertanya sebelum keluar.'}, 
  {d:'2026-12-27',i:'🗺️',t:'v2.07: Denah Grand Wisata',b:'Kota Bebas punya denah kedua: Grand Wisata, dengan bundaran, taman tengah, sungai, ruko, dan perumahan. Jalannya penuh rintangan untuk atraksi, seperti pagar, rel, loncatan, tangga, dan mobil untuk dilompati. Pilih denahnya setelah menekan tombol KOTA BEBAS. Sentuh peta kecil untuk membuka peta besar. Rumput di Kota Diva juga diganti paving. Jalan dan letak bangunan Grand Wisata dari OpenStreetMap contributors, bentuk gedungnya karangan.'}, 
  {d:'2026-12-27',i:'🏙️',t:'v2.03: Kota Bebas',b:'Mode baru di menu utama: keliling kota dengan bebas. Lompat, dash, dan grind di rel, dinding pendek, dan skatepark. Kumpulkan koin serta huruf D-I-V-A. Dekati skater lain untuk menantang mereka di Balap, Kumpul Poin, atau Cari Bendera. Skater di kota dikendalikan komputer, bukan pemain online. Untuk kembali, tekan tombol MENU di kanan layar.'}, 
  {d:'2026-12-27',i:'👕',t:'v2.02: 10 Motif Skinsuit, Helm & Kacamata Baru',b:'Skinsuit punya 10 motif baru: Miring, Ombak, Api, Titik, Sayap, Kristal, Cipratan, Loreng, Bintang, dan Mega Mendung. Motif menyambung dari baju sampai celana dan mengikuti warna pilihanmu. Empat helm dan semua kacamata dibuat ulang dengan model 3D baru, dan lensa kacamata kini tembus pandang. Buka EDIT AVATAR lalu tab Peralatan. Tombol ACAK di sana juga sudah berfungsi.'}, 
@@ -6883,7 +6908,7 @@ function hubAutoStart(){const a=HUB.autoStart;if(!a)return;const age=Date.now()-
  if(state==='hub'&&HUB.on&&acct){const tn=performance.now();let dtc=(tn-lastDrawT)/1000;lastDrawT=tn;if(!(dtc>0)||dtc>.25)dtc=.016;GL.t+=dtc;
   glSyncRacers(dtc,false);hubTick(dtc);if(state==='hub'&&HUB.on)hubDraw(dtc);return}
  if(HUB.g)HUB.g.visible=false;if(GL.bigBoard)GL.bigBoard.visible=true;hubAutoStart();try{hubPublishRace();hubSpectators(Math.min(.05,Math.max(.001,(performance.now()-lastDrawT)/1000)))}catch(e){}return _d.apply(this,arguments)}}
-{const _b=window.__divaBack;if(typeof _b==='function')window.__divaBack=function(){if(state==='hub'){hubExit(true);menu();return true}return _b.apply(this,arguments)}}
+{const _b=window.__divaBack;if(typeof _b==='function')window.__divaBack=function(){if(state==='hub'){if(backModal())return true;hubExit(true);menu();return true}return _b.apply(this,arguments)}}
 
 /* ===== SEPATU ROLLIE CHARM: bentuk dari model 3D Rollie Charm, sepatu dengan paduan warna ===== */
 function rollieGeos(G){const T=THREE;
@@ -8412,7 +8437,7 @@ function kotaFree(sc){if(!sc)return;const seen=new Set(),keep=new Set([...Object
  sc.clear();GL.rnd.renderLists.dispose()}
 {const _t=tagClose;tagClose=function(){if(KOTA.on){kotaClose(true);return}return _t.apply(this,arguments)}}
 {const _r=resize;resize=function(){if(KOTA.on)return;return _r.apply(this,arguments)}}
-{const _b=window.__divaBack;window.__divaBack=function(){if(KOTA.busy)return true;if(KOTA.pick){KOTA.pick();return true}if(KOTA.on&&KOTA.api){let m;if(m=$('exNo')||$('invNo')){m.click();return true}if($('friendActionModal')){closeModalById('friendActionModal');return true}if($('directChatModal')){closeDirectChat();return true}KOTA.api.back();return true}return _b()}}
+{const _b=window.__divaBack;window.__divaBack=function(){if(KOTA.busy)return true;if(backModal())return true;if(KOTA.pick){KOTA.pick();return true}if(KOTA.on&&KOTA.api){KOTA.api.back();return true}return _b()}}
 {const _o=window.__divaOpenNotif;if(_o)window.__divaOpenNotif=function(){if(KOTA.on)kotaClose();return _o.apply(this,arguments)}}
 {const _h=homeBind;homeBind=function(){_h();homeOn('hKota',()=>kotaOpen())}}
 homeRefresh();
