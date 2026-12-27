@@ -5,6 +5,8 @@
 --      (salinan lama di jaringan GitHub bertahan sampai 10 menit).
 --   2. Jalankan:  select skate_priv.online_set_min('2.xx');   -- isi dengan GAME_VER yang baru tayang
 --   Jangan isi dengan versi yang belum tayang: semua pemain akan tertolak.
+-- Kalau versi baru mengubah aturan balapan online (lintasan, hitung mundur, isi pesan antar pemain), naikkan juga NET_MIN di racer/index.html
+--   ke nomor versi itu. Dengan begitu versi lama dan baru tidak pernah bertemu, juga selama batas di server belum dinaikkan.
 -- MEMATIKAN BATAS:  select skate_priv.online_set_min('0');
 -- MELIHAT BATAS:    select * from skate_priv.online_ver;
 -- Jangan hapus skate_online_check dan skate_rank_queue_ver selama game dengan layar WAJIB UPDATE masih tayang.
