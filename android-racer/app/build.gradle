@@ -15,7 +15,6 @@ android {
         targetSdk 36
         versionCode vc
         versionName "1." + vc
-        resValue "bool", "play_build", play.toString()
     }
 
     buildTypes {
@@ -25,7 +24,9 @@ android {
     }
 
     sourceSets {
-        main.java.srcDirs += '../../android-update-check/java'
+        // update dari dalam aplikasi hanya ada di APK; versi Google Play memakai pengganti kosong
+        main.java.srcDirs += play ? 'src/play/java' : 'src/apk/java'
+        if (!play) release.manifest.srcFile 'src/apk/AndroidManifest.xml'
     }
 
     compileOptions {
