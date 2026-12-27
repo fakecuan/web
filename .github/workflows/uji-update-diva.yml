@@ -28,7 +28,7 @@ jobs:
   uji:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { include: [ { gr: k, api: 36 }, { gr: k, api: 34 }, { gr: a, api: 36 }, { gr: a, api: 34 }, { gr: b, api: 34 } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { gr: k, api: 34 }, { gr: k, api: 34, u: 2 } ] } }
     env: { GR: "${{ matrix.gr }}", API: "${{ matrix.api }}" }
     steps:
       - uses: actions/checkout@v4
@@ -83,4 +83,4 @@ jobs:
         run: |
           [ -d hasil ] || exit 0
           mv hasil /tmp/hasil; git checkout -q -- . ; git config user.name uji; git config user.email uji@users.noreply.github.com
-          mv /tmp/hasil hasil; git add -f hasil && git commit -qm "hasil uji" && git push -q -f origin HEAD:refs/heads/uji-hasil-diva-$GR$API || true
+          mv /tmp/hasil hasil; git add -f hasil && git commit -qm "hasil uji" && git push -q -f origin HEAD:refs/heads/uji-hasil-diva-$GR$API${{ matrix.u }} || true

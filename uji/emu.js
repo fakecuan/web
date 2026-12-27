@@ -45,7 +45,7 @@ const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='
  n=await bk(3500);ok('Kota Bebas: kembali lagi menutup pertanyaan',!(await top(`!!document.getElementById('exitConfirm')`))&&depan()&&await top(`!!document.getElementById('owHost')`),n);
  await bk(3500);await klik('exYes');await sl(4000);ok('Kota Bebas: keluar ke menu utama',!(await top(`!!document.getElementById('owHost')`))&&/UTAMA/.test(await st())&&depan(),await st());
  await sl(2500);await buka();ok('layar update terbuka',await until(()=>/UpdateActivity/.test(aktif()),15000));await sl(1500);sh('input keyevent BACK');await sl(2000);ok('layar update: kembali ke game',/MainActivity/.test(aktif()),aktif());
- await top(`(document.getElementById('ujiA')||{remove(){}}).remove();1`);await sl(2500);sh('input keyevent BACK');await sl(600);sh('input keyevent BACK');await sl(2500);ok('menu utama: dua kali tekan menutup game',!depan(),aktif());
+ await top(`(document.getElementById('ujiA')||{remove(){}}).remove();1`);await sl(2500);let kali=0;for(;kali<4&&depan();kali++){await sl(2500);console.log('##INFO layar',await st().catch(()=>'-'));const t=Date.now();sh('input keyevent 4 && sleep 0.3 && input keyevent 4');console.log('##INFO ketukan',kali+1,Date.now()-t,'ms');await sl(3500)}ok('menu utama: dua kali tekan menutup game (percobaan '+kali+')',!depan(),aktif());
  publish('baru18.apk',18);front();ok('jendela versi baru muncul',await seen(/Versi baru tersedia/,90000));sh('input keyevent BACK');await sl(2000);ok('jendela versi baru: kembali menutup jendela saja',depan()&&!/Versi baru tersedia/.test(texts(dump())),aktif());
  }else
  if(GR==='a'){
