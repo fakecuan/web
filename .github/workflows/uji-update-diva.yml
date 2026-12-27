@@ -8,7 +8,7 @@ jobs:
   uji:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { include: [ { gr: p, api: 36 }, { gr: p, api: 34 } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { gr: p, api: 34, u: a }, { gr: p, api: 34, u: b } ] } }
     env: { GR: "${{ matrix.gr }}", API: "${{ matrix.api }}" }
     steps:
       - uses: actions/checkout@v4

@@ -25,6 +25,7 @@ const siap=()=>until(async()=>{const s=await st();return /UTAMA/.test(s||'')?s:n
 const mulai=async()=>{front();await attach();const s=await siap();await sl(4000);return s};
 const LS=()=>top(`JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))`);
 const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='ujiA';a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';a.rel='noopener';a.textContent='TAUTAN UJI';a.style.cssText='position:fixed;left:20px;top:45%;z-index:99999;background:#fff;color:#000;font-size:30px;padding:20px';document.body.append(a);return 1})()`);await sl(800);const r=await tap(/TAUTAN UJI/);await sl(500);return r};
+const KEJADIAN=()=>adb('logcat','-d','-b','events,system,crash').split('\n').filter(x=>/divaskate|nexuslauncher|am_anr|am_crash|am_kill|am_low/i.test(x)).slice(-90).map(x=>'##KEJ '+x.slice(0,260)).join('\n');
 (async()=>{const GR=process.env.GR,API=+process.env.API;sh('logcat -G 16M');sh('settings put global package_verifier_enable 0');sh('settings put secure immersive_mode_confirmations confirmed');sh('settings put global stay_on_while_plugged_in 3');
  const V0=GR==='k'||GR==='p'?'1.17':'1.16';ok('terpasang '+V0,ver()===V0,ver());
  if(GR==='p'){
@@ -34,7 +35,7 @@ const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='
  const bk=async(w=900)=>{await top('window.__n=0;1');sh('input keyevent BACK');await until(()=>top('window.__n'),6000,150);await sl(w);return top('window.__n')};
  const S=async()=>JSON.parse(await U(`JSON.stringify({st:state,mm:!!menuMain,pop:['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal'].filter(i=>document.getElementById(i)),ov:$('overlay').style.display,h:$('dialog').textContent.replace(/\\s+/g,' ').slice(0,60)})`));
  const utama=async()=>{await U(`gamePaused=false;online=false;olRoom=null;RKM.on=false;for(const i of ['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal'])closeModalById(i);menu();1`);await sl(500)};
- console.log('game',await mulai());ok('game v2.08',/v2\.08/.test(await top(`document.getElementById('gameVer').textContent`)));
+ console.log('game',await mulai());for(let i=0;i<8;i++){await sl(2500);const d=depan();console.log('di depan',i,d);if(!d){console.log(KEJADIAN());front();await sl(3000)}}ok('game v2.08',/v2\.08/.test(await top(`document.getElementById('gameVer').textContent`)));
  await top(`window.__n=0;{const o=window.__divaBack;window.__divaBack=function(){window.__n++;const r=o.apply(this,arguments);window.__r=r;return r}}1`);
  await U(`rpc=async()=>({ok:false,err:'uji'});roomApi=async()=>null;ensureLobby=async()=>null;refreshNotifications=async()=>{};1`);
  const akun=()=>U(`acct={name:'UJI',token:'x',profile:normProfile({name:'UJI'})};1`);
@@ -147,4 +148,4 @@ const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='
  home();await sl(1000);console.log(sh('cmd jobscheduler run -f '+PKG+' 9311'));const n=await until(()=>notifs().find(x=>/Diva Skate 1\.17 sudah ada/.test(x.t)),30000);ok('notifikasi versi baru',n,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('b4-notifikasi');
  ok('ketuk notifikasi',await tap(/Diva Skate 1\.17 sudah ada/));ok('layar pasang Android muncul',await seen(ASK,60000));await tap(INSTALL);ok('terpasang 1.17',await until(()=>ver()==='1.17',60000,1000),ver());
  }
- console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)})().catch(e=>{console.log('##ERROR',e.stack);shot('error-'+process.env.GR);console.log('##LAYAR',texts(dump()).slice(0,800));console.log(adb('logcat','-d','-t','600').split('\n').filter(x=>/divaskate|AndroidRuntime|PackageInstaller|FATAL/i.test(x)).join('\n').slice(-5000));console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)});
+ console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)})().catch(e=>{console.log('##ERROR',e.stack);console.log(KEJADIAN());shot('error-'+process.env.GR);console.log('##LAYAR',texts(dump()).slice(0,800));console.log(adb('logcat','-d','-t','600').split('\n').filter(x=>/divaskate|AndroidRuntime|PackageInstaller|FATAL/i.test(x)).join('\n').slice(-5000));console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)});
