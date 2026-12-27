@@ -27,7 +27,15 @@ const LS=()=>top(`JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,loca
 const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='ujiA';a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';a.rel='noopener';a.textContent='TAUTAN UJI';a.style.cssText='position:fixed;left:20px;top:45%;z-index:99999;background:#fff;color:#000;font-size:30px;padding:20px';document.body.append(a);return 1})()`);await sl(800);const r=await tap(/TAUTAN UJI/);await sl(500);return r};
 (async()=>{const GR=process.env.GR,API=+process.env.API;sh('logcat -G 16M');sh('settings put global package_verifier_enable 0');sh('settings put secure immersive_mode_confirmations confirmed');sh('settings put global stay_on_while_plugged_in 3');
  const V0=GR==='k'?'1.17':'1.16';ok('terpasang '+V0,ver()===V0,ver());
- if(GR==='k'){
+ if(GR==='n'){
+ console.log('game',await mulai());await top(`localStorage.setItem('uji_nyata','C3');1`);
+ const d=await seen(/Versi baru tersedia/,60000);ok('jendela dari rilis sungguhan',d&&/versi 1\.17/.test(d)&&/memakai 1\.16/.test(d)&&/Tombol kembali/.test(d),d);await sl(1500);shot('n1-jendela');
+ await tap(/^Perbarui$/i);await seen(/tak dikenal/);await tap(/Buka pengaturan/i);await sl(3000);await tap(/^Allow from this source$/i);await sl(1500);sh('input keyevent BACK');
+ ok('terunduh dari GitHub, layar pasang muncul',await seen(ASK,90000));shot('n2-pasang');await tap(INSTALL);ok('terpasang 1.17',await until(()=>ver()==='1.17',60000,1000),ver());
+ ok('notifikasi selesai',await until(()=>notifs().find(x=>/sudah diperbarui ke 1\.17/.test(x.t)),20000),notifs());await sl(1500);console.log('game',await mulai());
+ ok('data tetap',(await top(`localStorage.getItem('uji_nyata')`))==='C3');ok('label',/Aplikasi 1\.17/.test(await top(`document.getElementById('gameVer').textContent`)),await top(`document.getElementById('gameVer').textContent`));
+ sh('input keyevent BACK');await sl(2500);ok('tombol kembali tidak menutup game',/divaskate/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')));shot('n3-sesudah');
+ }else if(GR==='k'){
  /* tombol kembali di APK 1.17 */
  fs.rmSync(REL,{recursive:true,force:true});const depan=()=>/divaskate/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')),aktif=()=>sh('dumpsys activity activities | grep -m1 topResumedActivity').trim();
  const bk=async(w=1800)=>{await top('window.__n=0;1');sh('input keyevent BACK');await sl(w);return top('window.__n')};
