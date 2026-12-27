@@ -4756,7 +4756,7 @@ window.__divaBack=function(){try{
   const b=backDialogBtn(d);
   if(b){if(GP.on&&b.id==='hBack'&&/KELUAR|QUIT/.test(b.textContent))confirmExit(homeEn()?'This RANKED series is not finished.':'Seri RANKED ini belum selesai.',()=>b.click());else b.click();return true}
   if(online&&olRoom){confirmExit('Kamu akan keluar dari room ini.',()=>roomListScreen());return true}
-  if(!menuMain){menu();return true}}
+  if(!menuMain||state!=='menu'){menu();return true}}/* menuMain tetap true di layar online, jadi state ikut dicek */
  return false}catch(e){console.warn('tombol kembali',e);return false}};
 
 /* ================= MODE BARU: TIME TRIAL (hantu) & BATTLE ARENA ================= */
