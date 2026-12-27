@@ -19,21 +19,22 @@ const top=async code=>{const d=await cdp('Runtime.evaluate',{expression:code,awa
 const upd=()=>sh('am start -n '+PKG+'/.UpdateActivity'),stop=()=>sh('am force-stop '+PKG),front=()=>sh('am start -n '+PKG+'/.MainActivity'),home=()=>sh('input keyevent HOME');
 const INSTALL=/^(Update|Install)$/i,ASK=/(Do you want to (update|install)|Update this app)/i;
 
-const st=()=>top(`(function(){try{return state+'|'+menuMain}catch(e){return 'x'}})()`);
-const siap=()=>until(async()=>{const s=await st();return s&&s!=='x'?s:null},120000,1500);
+const st=()=>top(`(function(){var v=document.getElementById('gameVer'),a=document.getElementById('app');return v&&a?(v.style.display==='block'?'UTAMA':'LAIN')+'|'+a.className:'x'})()`);
+const klik=id=>top(`(function(){var b=document.getElementById('${id}');if(!b)return 0;b.click();return 1})()`);
+const siap=()=>until(async()=>{const s=await st();return /UTAMA/.test(s||'')?s:null},120000,1500);
 const mulai=async()=>{front();await attach();const s=await siap();await sl(4000);return s};
 const LS=()=>top(`JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))`);
 const buka=()=>top(`setTimeout(()=>{const a=document.createElement('a');a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';document.body.append(a);a.click()},50);1`);
-(async()=>{const GR=process.env.GR,API=+process.env.API;sh('logcat -G 16M');sh('settings put global package_verifier_enable 0');sh('settings put global stay_on_while_plugged_in 3');
+(async()=>{const GR=process.env.GR,API=+process.env.API;sh('logcat -G 16M');sh('settings put global package_verifier_enable 0');sh('settings put secure immersive_mode_confirmations confirmed');sh('settings put global stay_on_while_plugged_in 3');
  ok('terpasang 1.16',ver()==='1.16',ver());
  if(GR==='a'){
  fs.rmSync(REL,{recursive:true,force:true});
- console.log('game',await mulai());ok('game bawaan terbuka',/2\./.test(await top('GAME_VER')),await top('GAME_VER'));ok('label versi aplikasi terbaca game',await top('nwsAppVer()')===16);
- console.log('layar',await st());if(!/menu.true/.test(await st())){await top('menu();1');await sl(2500)}shot('0-menu');
+ console.log('game',await mulai());ok('game bawaan terbuka',/v2\./.test(await top(`document.getElementById('gameVer').textContent`)),await top(`document.getElementById('gameVer').textContent`));ok('label versi aplikasi terbaca game',/Aplikasi 1\.16/.test(await top(`document.getElementById('gameVer').textContent`)));
+ console.log('layar',await st());shot('0-menu');
  const jl=sh('dumpsys jobscheduler | grep -E "JOB.*divaskate"');ok('cek berkala baru terjadwal, yang lama dibatalkan',/9311/.test(jl)&&!/9301/.test(jl),jl);
  /* tombol kembali di menu utama */
  sh('input keyevent BACK');await sl(1200);const tp=sh('dumpsys activity activities | grep -m1 topResumedActivity').trim();ok('INFO tombol kembali sekali di menu tidak menutup aplikasi',/divaskate/.test(tp),tp);
- stop();await sl(500);await mulai();if(!/menu.true/.test(await st())){await top('menu();1');await sl(1500)}
+ stop();await sl(500);await mulai();
  await top(`localStorage.setItem('uji_lama','A1');1`);
  publish('baru.apk',17);stop();front();
  const dl=await seen(/Versi baru tersedia/,90000);ok('jendela versi baru: nomor, catatan, tombol',dl&&/versi 1\.17/.test(dl)&&/memakai 1\.16/.test(dl)&&/Catatan uji/.test(dl)&&/Perbarui/i.test(dl)&&/Nanti/i.test(dl),dl);await sl(3000);shot('1-jendela');
@@ -48,17 +49,17 @@ const buka=()=>top(`setTimeout(()=>{const a=document.createElement('a');a.href='
  const n=await until(()=>notifs().find(x=>/sudah diperbarui ke 1\.17/.test(x.t)),20000);ok('notifikasi selesai',n,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('7-selesai');
  ok('ketuk notifikasi membuka game',await tap(/sudah diperbarui ke 1\.17/));await sl(3000);await attach();await siap();await sl(4000);const l1=await LS();shot('8-terbuka-lagi');
  const A=new Map(JSON.parse(l0)),B=new Map(JSON.parse(l1));ok('data game tetap',B.get('uji_lama')==='A1'&&[...A.keys()].every(k=>B.has(k)),[...A.keys()].filter(k=>!B.has(k)));ok('data yang ditulis tepat sebelum update tetap',B.get('uji_terakhir')==='B2',l1.slice(0,300));console.log('kunci data',[...B.keys()].join(' ').slice(0,600));
- ok('versi baru terbaca game',await top('nwsAppVer()')===17);ok('jendela tidak muncul lagi',!/Versi baru tersedia/.test(texts(dump())));
+ ok('versi baru terbaca game',/Aplikasi 1\.17/.test(await top(`document.getElementById('gameVer').textContent`)));ok('jendela tidak muncul lagi',!/Versi baru tersedia/.test(texts(dump())));
  await buka();ok('sudah versi terbaru',await seen(/sudah versi terbaru \(1\.17\)/i,20000));
  }else{
  sh('appops set '+PKG+' REQUEST_INSTALL_PACKAGES allow');
  for(const [f,x,re,t] of [['baru.apk',{sha256:'0'.repeat(64)},/tidak utuh/,'file rusak ditolak'],['palsu.apk',{},/Tanda tangan versi baru tidak cocok/,'kunci lain ditolak'],['lain.apk',{},/bukan aplikasi ini/,'aplikasi lain ditolak'],['dasar.apk',{},/bukan versi yang lebih baru/,'versi lama ditolak']]){publish(f,17,x);upd();ok(t,await seen(re));stop()}
  fs.rmSync(REL,{recursive:true});upd();ok('tanpa server: pesan jelas',await seen(/Periksa koneksi internet/));shot('b1-tanpa-server');stop();ok('tetap 1.16',ver()==='1.16');
  /* jendela tidak memotong balapan */
- publish('baru.apk',17);fs.writeFileSync(REL+'tahan','1');console.log('game',await mulai());await top('menu();1');await sl(1500);await top(`cfg.race='500';initRace();1`);await sl(6000);
- let s=await st();ok('balapan berjalan',/race|count/.test(s),s);fs.rmSync(REL+'tahan');let muncul=false;for(let i=0;i<6;i++){await sl(3000);if(/Versi baru/.test(texts(dump())))muncul=true}
- s=await st();ok('saat balapan jendela tidak muncul',!muncul&&/race|count/.test(s),s);shot('b2-balapan');
- await top('menu();1');ok('kembali ke menu utama: jendela muncul',await seen(/Versi baru tersedia/,20000));shot('b3-menu');stop();
+ publish('baru.apk',17);fs.writeFileSync(REL+'tahan','1');console.log('game',await mulai());await klik('hRace');await sl(1500);await klik('hPlay');await sl(8000);
+ let s=await st();ok('balapan berjalan (app.playing)',/LAIN.*playing/.test(s),s);fs.rmSync(REL+'tahan');let muncul=false;for(let i=0;i<6;i++){await sl(3000);if(/Versi baru/.test(texts(dump())))muncul=true}
+ s=await st();ok('saat balapan jendela tidak muncul',!muncul&&/LAIN.*playing/.test(s),s);shot('b2-balapan');
+ await klik('offlineExit');await sl(1500);await klik('exYes');await sl(1500);console.log('keluar',await st());for(let i=0;i<4&&!/UTAMA/.test(await st());i++){await top('__divaBack();1');await sl(1500)}ok('kembali ke menu utama: jendela muncul',await seen(/Versi baru tersedia/,20000));shot('b3-menu');stop();
  /* cek berkala di latar */
  home();await sl(1000);console.log(sh('cmd jobscheduler run -f '+PKG+' 9311'));const n=await until(()=>notifs().find(x=>/Diva Skate 1\.17 sudah ada/.test(x.t)),30000);ok('notifikasi versi baru',n,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('b4-notifikasi');
  ok('ketuk notifikasi',await tap(/Diva Skate 1\.17 sudah ada/));ok('layar pasang Android muncul',await seen(ASK,60000));await tap(INSTALL);ok('terpasang 1.17',await until(()=>ver()==='1.17',60000,1000),ver());

@@ -116,8 +116,12 @@ public class UpdateCheck extends JobService {
         }, "cek-update").start();
     }
 
-    /** 0 = pemain di menu utama (atau game gagal dimuat); selain itu jendela update menunggu */
-    static final String SIBUK = "(function(){try{return state==='menu'&&menuMain?0:1}catch(e){return 0}})()";
+    /**
+     * 0 = pemain di menu utama (atau halaman game tidak termuat); selain itu jendela update menunggu.
+     * Keadaan game tidak bisa dibaca dari luar, jadi yang dilihat label versi #gameVer: game hanya menampilkannya di menu utama.
+     */
+    static final String SIBUK = "(function(){var d=document,v=d.getElementById('gameVer'),a=d.getElementById('app');"
+            + "if(v)return v.style.display==='block'?0:1;return a?1:0})()";
 
     /** Tunggu sampai pemain ada di menu utama, baru tampilkan jendela, supaya balapan tidak terganggu. */
     static void offer(MainActivity a, Info i) {
