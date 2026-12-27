@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
         LayarTepi.pasang(root);
         setContentView(root);
         immersive();
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::kembali);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -140,8 +142,11 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
 
+    /** Android 15 ke bawah. Mulai Android 16 fungsi ini tidak dipanggil lagi; di sana dipakai pendaftaran di onCreate. */
     @Override
-    public void onBackPressed() {
+    public void onBackPressed() { kembali(); }
+
+    void kembali() {
         // biarkan game menangani tombol kembali (tutup pop up / kembali ke menu sebelumnya)
         web.evaluateJavascript("(window.__divaBack&&window.__divaBack())?1:0", res -> {
             if ("1".equals(res)) return;
