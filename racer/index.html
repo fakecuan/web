@@ -1315,9 +1315,10 @@ function endIndividualOffline(){
  if(player){player.finished=true;player.finishTime=t;player.v=0;player.s=raceStartS+spec().meters/LAP_METERS*TRACK.perimeter-1;}
  const key='diva_record_'+cfg.race;let best=Number(localStorage.getItem(key)||0);const isBest=!best||t<best;if(isBest){best=t;localStorage.setItem(key,String(best));if(typeof pbSave==='function')pbSave(t)}
  try{if(typeof crRecord==='function')crRecord('race',{win:false,m:spec().meters||200})}catch(e){}
- const pname=cfg.playerName||(acct?acct.name:'Pemain');top3Add(cfg.race,pname,t);if(acct)submitBest200(cfg.race,acct.name,t);
+ const pname=cfg.playerName||(acct?acct.name:'Pemain');top3Add(cfg.race,pname,t);const bestJob=bestFinish(cfg.race,t);
  elapsed=t;sfx('finish');
- finScreen({win:true,title:'FINISH',sub:spec().label,badgeText:isBest?'NEW RECORD':'',time:formatTime(t),lapLbl:'JARAK',lap:spec().meters+' M',againLbl:'ULANGI',changeLbl:'GANTI MATA LOMBA',leftHtml:top3Html(cfg.race)});
+ finScreen({win:true,title:'FINISH',sub:spec().label,badgeText:isBest?'NEW RECORD':'',time:formatTime(t),lapLbl:'JARAK',lap:spec().meters+' M',againLbl:'ULANGI',changeLbl:'GANTI MATA LOMBA',leftHtml:top3Html(cfg.race)+'<div class="bestSt" id="bestSt" role="status"></div>'});
+ bestShow(bestJob);
 }
 function finishIndividualOnline(){
  if(!olRoom||!player)return;
@@ -6106,7 +6107,7 @@ function openCareerMenu(){
   if(d.day!==today){d.day=today;d.dRaces=0;d.dWins=0;d.dPerf=0;d.dClaim=0;crSave(d)}
   const en=gameLang==='en';
   const row=(lbl,cur,tgt,rw)=>`<div class="rowItem" style="justify-content:space-between"><span>${lbl} <small class="mini">(+${rw} pts)</small></span><b>${Math.min(cur,tgt)}/${tgt} ${cur>=tgt?'✅':''}</b></div>`;
-  const r200=localStorage.getItem('diva_record_dtt200'),r500=localStorage.getItem('diva_record_500'),r1000=localStorage.getItem('diva_record_1000');
+  const r200=localStorage.getItem('diva_record_dtt200'),r500=localStorage.getItem('diva_record_tt500'),r1000=localStorage.getItem('diva_record_tt1000');
   const trHtml=CR_TRAILS.map(t=>{const ok=crOk(t,d.pts),sel=d.trail===t.id;return `<button class="secondary crTrBtn ${sel?'sel':''}" data-tid="${t.id}" ${ok?'':'disabled'} style="padding:6px 10px;font-size:12px;border-color:${sel?t.col:'rgba(255,255,255,.2)'}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.col};margin-right:5px"></span>${en?t.enN:t.idN}${ok?(sel?' ✓':''):` (${crNeed(t,en)})`}</button>`}).join('');
   $('overlay').style.display='flex';
   $('dialog').innerHTML=`${menuHeader()}<div class="sub menuSub"><b>🏆 ${en?'DAILY MISSIONS':'MISI HARIAN'} • ⭐ ${d.pts} ${en?'PTS':'POIN'}</b></div>
@@ -6229,9 +6230,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.08';
+const GAME_VER='2.09';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-27',i:'⏱️',t:'v2.09: Rekor Selalu Masuk Daftar',b:'Kalau rekormu di 200, 500, atau 1.000 m belum masuk daftar Waktu Terbaik, game sekarang mengirimnya ulang sendiri setelah kamu login. Layar finis juga memberi tahu apakah waktumu masuk daftar dan di peringkat berapa.'}, 
  {d:'2026-12-27',i:'↩️',t:'v2.08: Tombol kembali HP',b:'Di aplikasi Android, tombol kembali sekarang menutup jendela yang paling atas dulu, seperti pemberitahuan, pesan, dan pertanyaan keluar. Saat balapan atau di room online, game selalu bertanya sebelum keluar.'}, 
  {d:'2026-12-27',i:'🗺️',t:'v2.07: Denah Grand Wisata',b:'Kota Bebas punya denah kedua: Grand Wisata, dengan bundaran, taman tengah, sungai, ruko, dan perumahan. Jalannya penuh rintangan untuk atraksi, seperti pagar, rel, loncatan, tangga, dan mobil untuk dilompati. Pilih denahnya setelah menekan tombol KOTA BEBAS. Sentuh peta kecil untuk membuka peta besar. Rumput di Kota Diva juga diganti paving. Jalan dan letak bangunan Grand Wisata dari OpenStreetMap contributors, bentuk gedungnya karangan.'}, 
  {d:'2026-12-27',i:'🏙️',t:'v2.03: Kota Bebas',b:'Mode baru di menu utama: keliling kota dengan bebas. Lompat, dash, dan grind di rel, dinding pendek, dan skatepark. Kumpulkan koin serta huruf D-I-V-A. Dekati skater lain untuk menantang mereka di Balap, Kumpul Poin, atau Cari Bendera. Skater di kota dikendalikan komputer, bukan pemain online. Untuk kembali, tekan tombol MENU di kanan layar.'}, 
@@ -6397,9 +6399,54 @@ async function bestTop(k){const lists=[];let err='';
  try{const r=await rpc('skate_time_top',{p_race:k});if(r&&r.ok&&Array.isArray(r.rows))lists.push(r.rows);else if(!lists.length&&r)err=r.err||'nosetup2'}catch(e){}
  const m=new Map();for(const L of lists)for(const x of L){const n=String(x.name),t=Number(x.time);if(!n||!isFinite(t))continue;const k2=n.toLowerCase();if(!m.has(k2)||t<m.get(k2).time)m.set(k2,{name:n,time:t})}
  const rows=[...m.values()].sort((a,b)=>a.time-b.time).slice(0,10);return{ok:rows.length>0||lists.length>0,rows,err}}
-submitBest200=async function(race,name,t){if(!BEST_RACES.includes(race))return;const p={p_race:race,p_name:String(name||'Pemain').slice(0,16),p_time:+(+t).toFixed(3)};
- let ok=false;if(BEST_OLD.includes(race)){try{const r=await rpc('skate_best_submit',p);ok=!!(r&&r.ok)}catch(e){}}
- if(!ok){try{await rpc('skate_time_submit',p)}catch(e){}}};
+/* v2.09: rekor selalu sampai ke daftar online. Jawaban server dibaca, yang gagal disimpan lalu dikirim ulang.
+   diva_best_sent = waktu terbaik per lomba+akun yang sudah diterima server; diva_best_pend = yang belum. */
+const BEST_EPS=.0006,bestKey=(race,name)=>race+'|'+String(name).toLowerCase(),bestLd=k=>{try{const o=JSON.parse(localStorage.getItem(k)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}},bestSv=(k,o)=>{try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}};
+const bestRefused=new Set();let bestQ=Promise.resolve(),bestTm=null,bestWait=20000;
+function bestRpc(fn,p){return Promise.race([rpc(fn,p),new Promise(r=>setTimeout(()=>r({ok:false,err:'net'}),15000))]).catch(()=>({ok:false,err:'net'}))}
+/* hasil: 'ok' diterima, 'no' ditolak server, 'net' belum terkirim (coba lagi nanti) */
+submitBest200=async function(race,name,t){t=+(+t).toFixed(3);if(!BEST_RACES.includes(race)||!name||!(t>0))return'no';
+ const p={p_race:race,p_name:String(name).slice(0,16),p_time:t},er=r=>r&&/^(time|invalid|race)$/.test(r.err||'')?'no':'net';
+ let r,st='net';if(BEST_OLD.includes(race)){r=await bestRpc('skate_best_submit',p);if(r&&r.ok)st='ok';else st=er(r)}
+ if(st!=='ok'){r=await bestRpc('skate_time_submit',p);if(r&&r.ok)st='ok';else if(er(r)==='net')st='net';else if(!BEST_OLD.includes(race))st='no'}
+ const k=bestKey(race,name),P=bestLd('diva_best_pend');
+ if(st==='ok'){const O=bestLd('diva_best_sent');if(!(O[k]<=t)){O[k]=t;bestSv('diva_best_sent',O)}if(P[k]>=t-BEST_EPS){delete P[k];bestSv('diva_best_pend',P)}}
+ else{if(!(P[k]<=t)||bestRefused.has(k+'|'+P[k])){P[k]=t;bestSv('diva_best_pend',P)}if(st==='no')bestRefused.add(k+'|'+t);else bestLater()}
+ return st};
+/* baris akun ini di daftar: {i:peringkat,t:waktu}, null = tidak ada di 10 besar, undefined = daftar tidak terbaca */
+async function bestMine(race,name){let r=null;try{r=await Promise.race([bestTop(race),new Promise(x=>setTimeout(()=>x(null),15000))])}catch(e){}if(!r||!r.ok)return undefined;const i=r.rows.findIndex(x=>String(x.name).toLowerCase()===String(name).toLowerCase());return i<0?null:{i:i+1,t:Number(r.rows[i].time)}}
+/* waktu yang tersimpan di HP atas nama akun ini saja (satu HP bisa dipakai beberapa pemain) */
+function bestLocal(race,name){const n=String(name).toLowerCase(),L=[Number(bestLd('diva_best_pend')[bestKey(race,name)])];for(const x of top3Get(race))if(x&&String(x.n).toLowerCase()===n)L.push(Number(x.t));return[...new Set(L.filter(v=>v>0&&isFinite(v)).map(v=>+v.toFixed(3)))].sort((a,b)=>a-b)}
+function bestLater(){if(bestTm)return;bestTm=setTimeout(()=>{bestTm=null;bestSync()},bestWait);bestWait=Math.min(300000,bestWait*2)}
+const bestBusy=()=>state==='race'||state==='count'||state==='runup';
+/* kirim ulang semua rekor akun ini yang belum pernah diterima server */
+function bestSync(){return bestQ=bestQ.then(async()=>{const a=acct;if(!a)return[];if(bestBusy()){bestLater();return[]}const done=[];
+ for(const race of BEST_RACES){if(acct!==a)break;const k=bestKey(race,a.name),got=bestLd('diva_best_sent')[k],L=bestLocal(race,a.name).filter(t=>!(got<=t+BEST_EPS)&&!bestRefused.has(k+'|'+t));if(!L.length)continue;const t=L[0];
+  const m0=await bestMine(race,a.name);if(m0===undefined){bestLater();continue}
+  if(m0&&m0.t<=t+BEST_EPS){const O=bestLd('diva_best_sent');O[k]=t;bestSv('diva_best_sent',O);const P=bestLd('diva_best_pend');if(P[k]>=t-BEST_EPS){delete P[k];bestSv('diva_best_pend',P)}continue}
+  if(acct!==a)break;let st='no';for(const x of L){st=await submitBest200(race,a.name,x);if(st!=='no')break}if(st!=='ok')continue;bestWait=20000;const m=await bestMine(race,a.name);if(m)done.push({race,t:m.t,i:m.i})}
+ if(done.length){const en=gameLang==='en';if(!bestBusy())menuToast((en?'✅ Your record is now on the online list: ':'✅ Rekormu sudah masuk daftar online: ')+done.map(d=>raceSpecs[d.race].label+' '+formatTime(d.t)+' (#'+d.i+')').join(', '));done.forEach(d=>bestFill(d.race))}
+ return done}).catch(()=>[])}
+/* finis: kirim lalu beri tahu hasilnya di layar finis */
+function bestFinish(race,t){const a=acct;if(!BEST_RACES.includes(race))return null;if(!a)return Promise.resolve({st:'login'});
+ const k=bestKey(race,a.name),P=bestLd('diva_best_pend'),O=bestLd('diva_best_sent');t=+(+t).toFixed(3);if(!(O[k]<=t)&&(!(P[k]<=t)||bestRefused.has(k+'|'+P[k]))){P[k]=t;bestSv('diva_best_pend',P)}
+ return(async()=>{const st=await submitBest200(race,a.name,t);return{st,t,m:st==='ok'?await bestMine(race,a.name):undefined}})()}
+function bestShow(job){const el=$('bestSt');if(!job||!el)return;const en=gameLang==='en',set=(c,x)=>{el.className='bestSt '+c;el.textContent=x};
+ set('',en?'Sending to the online list…':'Mengirim ke daftar online…');
+ job.then(r=>{const T=x=>formatTime(x);
+  if(r.st==='login')set('bad',en?'Not logged in, so this is not on the online list yet.':'Belum login, jadi belum masuk daftar online.');
+  else if(r.st==='net')set('bad',en?'Not sent yet, no connection. The game will send it again by itself.':'Belum terkirim karena koneksi. Game akan mengirimnya lagi sendiri.');
+  else if(r.st==='no')set('bad',en?'The server did not accept this time, so it is not on the list.':'Server menolak waktu ini, jadi tidak masuk daftar online.');
+  else if(r.m===undefined)set('ok',en?'✅ Sent to the online list.':'✅ Terkirim ke daftar online.');
+  else if(r.m===null)set('ok',en?'✅ Sent. Not in the top 10 yet.':'✅ Terkirim. Belum masuk 10 besar.');
+  else if(r.m.t<r.t-BEST_EPS)set('ok',(en?'Your best on the list: ':'Rekormu di daftar: ')+T(r.m.t)+' (#'+r.m.i+')');
+  else set('ok',(en?'✅ On the online list, rank #':'✅ Masuk daftar online, peringkat #')+r.m.i)}).catch(()=>set('bad',en?'Not sent yet. The game will send it again by itself.':'Belum terkirim. Game akan mengirimnya lagi sendiri.'))}
+{const _sa=setAcct;setAcct=function(r,t){_sa(r,t);setTimeout(bestSync,1500)}}
+addEventListener('online',()=>{bestWait=20000;if(bestTm){clearTimeout(bestTm);bestTm=null}setTimeout(bestSync,1000)});
+/* isi satu daftar (dipakai saat menu dibuka dan setelah rekor terkirim) */
+function bestFill(k){if(!$('bl_'+k))return;bestTop(k).then(r=>{const el=$('bl_'+k);if(!el)return;
+   if(r.rows.length){el.innerHTML=r.rows.map((x,i)=>`<button type="button" class="bRow" data-bp="${escapeHTML(String(x.name))}"><b>${i+1}.</b><span>${escapeHTML(String(x.name))}</span><strong>${formatTime(Number(x.time))}</strong></button>`).join('');el.querySelectorAll('[data-bp]').forEach(b=>b.onclick=()=>bestPlayerTap(b.dataset.bp))}
+   else el.innerHTML=`<div class="t3m">${r.err==='nosb'?'Server belum terhubung.':(!r.ok&&!BEST_OLD.includes(k))?'Daftar online '+escapeHTML(raceSpecs[k].label)+' belum disiapkan di Supabase.':'Belum ada catatan. Jadilah yang pertama!'}</div>`})}
 menuBest200=function(){menuMain=false;$('dialog').style.setProperty('width','min(96vw,760px)','important');
  let tab='200';try{tab=localStorage.getItem('bestTab')||'200'}catch(e){}if(!BEST_TABS.some(x=>x.k===tab))tab='200';
  const T=BEST_TABS.find(x=>x.k===tab);
@@ -6411,15 +6458,15 @@ menuBest200=function(){menuMain=false;$('dialog').style.setProperty('width','min
  $('dialog').querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{audioReady();try{localStorage.setItem('bestTab',b.dataset.bt)}catch(e){}menuBest200()});
  T.races.forEach(k=>{
   $('bs_'+k).onclick=()=>{audioReady();if(!acct){menuToast('Login dulu untuk main waktu terbaik.');onlineMenu();return}cfg.race=k;cfg.mode='kasual';cfg.playerName=acct.name;setTrack('oval');initRace()};
-  bestTop(k).then(r=>{const el=$('bl_'+k);if(!el)return;
-   if(r.rows.length){el.innerHTML=r.rows.map((x,i)=>`<button type="button" class="bRow" data-bp="${escapeHTML(String(x.name))}"><b>${i+1}.</b><span>${escapeHTML(String(x.name))}</span><strong>${formatTime(Number(x.time))}</strong></button>`).join('');el.querySelectorAll('[data-bp]').forEach(b=>b.onclick=()=>bestPlayerTap(b.dataset.bp))}
-   else el.innerHTML=`<div class="t3m">${r.err==='nosb'?'Server belum terhubung.':(!r.ok&&!BEST_OLD.includes(k))?'Daftar online '+escapeHTML(raceSpecs[k].label)+' belum disiapkan di Supabase.':'Belum ada catatan. Jadilah yang pertama!'}</div>`})});
+  bestFill(k)});
+ bestSync();
  $('bBack').onclick=()=>menu();
  const d=$('dialog');if(d&&!$('bTopBack')){const b=document.createElement('button');b.id='bTopBack';b.type='button';b.className='secondary';b.textContent='⬅ KEMBALI';b.onclick=()=>{audioReady();menu()};const sub=d.querySelector('.menuSub');if(sub)sub.parentNode.insertBefore(b,sub)}};
 (()=>{const st=document.createElement('style');st.textContent=`
 .bestTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 8px}
 .bestTab{border:2px solid rgba(130,200,255,.6)!important;background:rgba(10,36,98,.6)!important;color:#cfe2ff!important;border-radius:14px!important;padding:8px 4px!important;margin:0!important;font:italic 900 clamp(13px,3.6vw,16px) "Exo 2",system-ui!important;cursor:pointer;box-shadow:none!important;width:auto!important}
 .bestTab.on{background:linear-gradient(180deg,#ff5145,#c8141c)!important;color:#fff!important;border-color:#fff!important}
+.bestSt{margin-top:6px;font-size:11px;line-height:1.3;font-weight:700;color:#cfe2ff}.bestSt:empty{display:none}.bestSt.ok{color:#8ff0b0}.bestSt.bad{color:#ffd23f}
 .bestGrid.one{grid-template-columns:minmax(0,1fr)!important;max-width:420px;margin:0 auto}`;document.head.appendChild(st)})();
 /* tombol di halaman utama */
 (()=>{const fix=()=>{const b=$('bestBtn');if(b&&b.textContent.indexOf('200')>=0)b.textContent='⏱ WAKTU TERBAIK'};fix();const _m=menu;menu=function(){_m();fix()}})();

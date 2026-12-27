@@ -22,7 +22,7 @@ begin
   if p_race not in ('tt500', 'tt1000', 'ds200', 'dtt200') then
     return json_build_object('ok', false, 'err', 'race');
   end if;
-  mn := case p_race when 'tt1000' then 60 when 'tt500' then 30 else 10 end;
+  mn := case p_race when 'tt1000' then 45 when 'tt500' then 22 else 8 end; -- di bawah waktu tercepat yang mungkin di game (27 Des 2026)
   if p_time is null or p_time < mn or p_time > 3600 or coalesce(btrim(p_name), '') = '' then
     return json_build_object('ok', false, 'err', 'time');
   end if;
