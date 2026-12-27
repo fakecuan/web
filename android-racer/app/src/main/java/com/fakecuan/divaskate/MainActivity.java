@@ -50,16 +50,8 @@ public class MainActivity extends Activity {
         final android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
         root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        // Android 15+ memaksa tampilan sampai tepi layar: beri jarak sebesar poni kamera supaya game tidak tertutup
-        root.setOnApplyWindowInsetsListener((v, in) -> {
-            int t = 0, bt = 0, l = 0, r = 0;
-            if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
-                android.view.DisplayCutout c = in.getDisplayCutout();
-                t = c.getSafeInsetTop(); bt = c.getSafeInsetBottom(); l = c.getSafeInsetLeft(); r = c.getSafeInsetRight();
-            }
-            v.setPadding(l, t, r, bt);
-            return in;
-        });
+        // Game digambar sampai tepi atas; jarak kamera depan hanya diberikan sekali (lihat LayarTepi)
+        LayarTepi.pasang(root);
         setContentView(root);
         immersive();
 

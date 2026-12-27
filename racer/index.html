@@ -551,8 +551,10 @@ html body .atk{font-size:12px!important}
 </style>
 <style id="safeAreaV152">
 /* v1.52: header & HUD tidak tertutup poni/lubang kamera (nilai 0 di layar tanpa poni) */
-html body #top{border-top:env(safe-area-inset-top,0px) solid transparent;border-left:env(safe-area-inset-left,0px) solid transparent;border-right:env(safe-area-inset-right,0px) solid transparent}
+html body #top{background-origin:border-box;background-repeat:no-repeat;border-top:env(safe-area-inset-top,0px) solid transparent;border-left:env(safe-area-inset-left,0px) solid transparent;border-right:env(safe-area-inset-right,0px) solid transparent}
 html body #stage>#centerHud,html body #stage>#hudLeft,html body #stage>#energy,html body #stage>#speedBox,html body #stage>#cameraCycle,html body #stage>#minimap,html body #stage>#offlineRaceTools{margin-top:env(safe-area-inset-top,0px)}
+html body #app.playing #top{border:0 solid transparent;border-top-width:env(safe-area-inset-top,0px);border-left-width:env(safe-area-inset-left,0px);border-right-width:env(safe-area-inset-right,0px)}
+html body #app.finish-mode #overlay{padding-top:env(safe-area-inset-top,0px)}
 html body #stage>#hudLeft,html body #stage>#energy{margin-left:env(safe-area-inset-left,0px)}
 html body #stage>#speedBox,html body #stage>#cameraCycle,html body #stage>#minimap,html body #stage>#offlineRaceTools{margin-right:env(safe-area-inset-right,0px)}
 </style></head><body><div id="app">
@@ -3085,7 +3087,7 @@ function closeModalById(id){const e=$(id);if(e)e.remove()}
 function showFriendAction(name,av){
  closeModalById('friendActionModal');
  const wrap=document.createElement('div');wrap.id='friendActionModal';
- wrap.style.cssText='position:fixed;inset:0;z-index:10025;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px';
+ wrap.style.cssText='position:fixed;inset:0;z-index:10025;background:#0008;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px';
  wrap.innerHTML=`<div style="width:min(340px,100%);background:linear-gradient(180deg,rgba(22,66,150,.97),rgba(10,36,98,.98));color:#fff;border:2px solid #78c3ff;border-radius:18px;padding:14px;box-shadow:0 12px 40px #0008;display:flex;flex-direction:column;gap:9px">
  <div style="display:flex;align-items:center;gap:10px">${avHTML(av,48,name)}<div style="min-width:0"><b style="font-size:16px">${escapeHTML(name)}</b><div style="font-size:12px;opacity:.85"><span class="presenceDot online"></span> Online</div></div></div>
  <button class="primary" data-fa="profil">👤 LIHAT PROFIL</button>
@@ -3114,7 +3116,7 @@ async function inviteFriend(name){
 function showInviteModal(from,code,nm){
  closeModalById('inviteModal');
  const wrap=document.createElement('div');wrap.id='inviteModal';
- wrap.style.cssText='position:fixed;inset:0;z-index:10030;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px';
+ wrap.style.cssText='position:fixed;inset:0;z-index:10030;background:#0008;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px';
  wrap.innerHTML=`<div style="width:min(340px,100%);background:linear-gradient(180deg,rgba(22,66,150,.97),rgba(10,36,98,.98));color:#fff;border:2px solid #78c3ff;border-radius:18px;padding:16px;box-shadow:0 12px 40px #0008;display:flex;flex-direction:column;gap:10px;text-align:center">
  <div style="font-size:30px">🎮</div><b style="font-size:16px">UNDANGAN MAIN</b>
  <div style="font-size:14px"><b>${escapeHTML(from)}</b> mengajak kamu main di room <b>${escapeHTML(nm||'Room')}</b>.<br>Mau ikut?</div>
@@ -3165,7 +3167,7 @@ async function showConversationHistory(){
  if(!acct)return;
  const old=$('conversationHistoryModal');if(old)old.remove();
  const modal=document.createElement('div');modal.id='conversationHistoryModal';
- modal.style.cssText='position:fixed;inset:0;z-index:10010;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px';
+ modal.style.cssText='position:fixed;inset:0;z-index:10010;background:#0009;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px';
  modal.innerHTML=`<div style="width:min(440px,100%);max-height:82vh;overflow:hidden;background:#fff;color:#17202b;border-radius:16px;padding:14px;box-shadow:0 12px 40px #0005;display:flex;flex-direction:column">
  <div style="display:flex;align-items:center;border-bottom:1px solid #e4e8ee;padding-bottom:10px"><b style="flex:1">✉ RIWAYAT PESAN</b><button id="convClose" aria-label="Tutup" style="border:0;border-radius:50%;width:34px;height:34px;font-size:20px;background:#edf1f5;cursor:pointer">×</button></div>
  <div id="convRows" style="overflow-y:auto;padding-top:8px;min-height:120px">Memuat percakapan...</div></div>`;
@@ -3189,7 +3191,7 @@ function closeDirectChat(){
 function openDirectChat(name){
  closeDirectChat();dmTarget=cleanTxt(name,16);
  const modal=document.createElement('div');modal.id='directChatModal';
- modal.style.cssText='position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px';
+ modal.style.cssText='position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px';
  modal.innerHTML=`<div style="width:min(440px,100%);max-height:82vh;background:#fff;color:#17202b;border-radius:16px;padding:14px;display:flex;flex-direction:column;box-shadow:0 12px 40px #0005">
  <div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #e4e8ee;padding-bottom:10px"><div style="flex:1"><b>💬 ${escapeHTML(dmTarget)}</b><div class="mini">Pesan pribadi • tersimpan</div></div><button id="dmClose" aria-label="Tutup" style="border:0;border-radius:50%;width:34px;height:34px;font-size:20px;background:#edf1f5;cursor:pointer">×</button></div>
  <div style="display:flex;justify-content:flex-end;gap:6px;padding:7px 0"><button id="dmDeleteAll" class="btnS" style="background:#a83232;color:#fff">HAPUS SEMUA PESAN</button></div>
@@ -3521,7 +3523,7 @@ async function showProfile(name){
 function confirmExit(msg,onYes){
  closeModalById('exitConfirm');
  const wrap=document.createElement('div');wrap.id='exitConfirm';
- wrap.style.cssText='position:fixed;inset:0;z-index:10027;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px';
+ wrap.style.cssText='position:fixed;inset:0;z-index:10027;background:#0008;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px';
  wrap.innerHTML=`<div style="width:min(340px,100%);background:linear-gradient(180deg,rgba(22,66,150,.97),rgba(10,36,98,.98));color:#fff;border:2px solid #78c3ff;border-radius:18px;padding:16px;box-shadow:0 12px 40px #0008;display:flex;flex-direction:column;gap:10px;text-align:center">
  <div style="font-size:28px">🚪</div><b style="font-size:17px">YAKIN MAU KELUAR?</b><div style="font-size:14px">${escapeHTML(msg)}</div>
  <button class="primary" id="exYes">✅ YA, KELUAR</button><button class="secondary" id="exNo">BATAL</button></div>`;
@@ -3531,7 +3533,7 @@ function confirmExit(msg,onYes){
 function showReadyPrompt(names,onGo){
  closeModalById('readyPrompt');
  const wrap=document.createElement('div');wrap.id='readyPrompt';
- wrap.style.cssText='position:fixed;inset:0;z-index:10026;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px';
+ wrap.style.cssText='position:fixed;inset:0;z-index:10026;background:#0008;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px';
  wrap.innerHTML=`<div style="width:min(360px,100%);background:linear-gradient(180deg,rgba(22,66,150,.97),rgba(10,36,98,.98));color:#fff;border:2px solid #78c3ff;border-radius:18px;padding:16px;box-shadow:0 12px 40px #0008;display:flex;flex-direction:column;gap:10px;text-align:center">
  <div style="font-size:28px">⏳</div><b style="font-size:16px">BELUM SEMUA SIAP</b>
  <div style="font-size:14px">${names.length} pemain belum siap: <b>${names.map(x=>escapeHTML(x)).join(', ')}</b>.<br>Lanjut mulai tanpa mereka, atau tunggu sampai mereka siap?</div>
@@ -4698,7 +4700,7 @@ bestPlayerTap=async function(name){
  closeModalById('friendActionModal');
  const own=!!acct&&name.toLowerCase()===String(acct.name).toLowerCase();
  const wrap=document.createElement('div');wrap.id='friendActionModal';
- wrap.style.cssText='position:fixed;inset:0;z-index:10025;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px';
+ wrap.style.cssText='position:fixed;inset:0;z-index:10025;background:#0008;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px';
  wrap.innerHTML=`<div style="width:min(340px,100%);background:linear-gradient(180deg,rgba(22,66,150,.97),rgba(10,36,98,.98));color:#fff;border:2px solid #78c3ff;border-radius:18px;padding:14px;box-shadow:0 12px 40px #0008;display:flex;flex-direction:column;gap:9px">
  <div style="display:flex;align-items:center;gap:10px"><div id="faAv">${avHTML('',52,name)}</div><div style="min-width:0;flex:1"><b style="font-size:17px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHTML(name)}</b><div id="faSt" style="font-size:12px;opacity:.85">Memeriksa…</div></div><button data-fa="close" aria-label="Tutup" style="border:0;border-radius:50%;width:32px;height:32px;font-size:18px;background:#ffffff22;color:#fff;cursor:pointer">×</button></div>
  <button class="primary" data-fa="profil">👤 LIHAT PROFIL</button>
@@ -6203,7 +6205,7 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.04';
+const GAME_VER='2.05';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[ 
  {d:'2026-12-27',i:'🏙️',t:'v2.03: Kota Bebas',b:'Mode baru di menu utama: keliling kota dengan bebas. Lompat, dash, dan grind di rel, dinding pendek, dan skatepark. Kumpulkan koin serta huruf D-I-V-A. Dekati skater lain untuk menantang mereka di Balap, Kumpul Poin, atau Cari Bendera. Skater di kota dikendalikan komputer, bukan pemain online. Untuk kembali, tekan tombol MENU di kanan layar.'}, 
@@ -6275,7 +6277,7 @@ const nwsSeen=()=>+(nwsLS('nwsSeen')||0);
 #newsCard .nwI.pin{background:linear-gradient(90deg,rgba(255,200,40,.28),rgba(255,255,255,.08))}
 .nwNew{flex:none;background:#e8302a;color:#fff;border-radius:8px;padding:1px 6px;font:italic 900 9.5px "Exo 2",system-ui}
 #gameVer{position:fixed;z-index:11;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font:italic 800 11px "Exo 2",system-ui;color:#ffffffcc;text-shadow:0 1px 3px #000a;pointer-events:none;display:none;white-space:nowrap}
-#newsModal{position:fixed;inset:0;z-index:10026;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px}
+#newsModal{position:fixed;inset:0;z-index:10026;background:#0009;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px}
 #newsModal .box{width:min(420px,100%);max-height:84vh;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(22,66,150,.98),rgba(10,36,98,.99));color:#fff;border:2px solid #78c3ff;border-radius:18px;padding:12px;box-shadow:0 12px 40px #0008}
 #newsModal .hd{display:flex;align-items:center;justify-content:space-between;font:italic 900 17px "Exo 2",system-ui;margin-bottom:8px}
 #newsModal .hd button{border:0;border-radius:50%;width:32px;height:32px;background:#ffffff22;color:#fff;font-size:18px;cursor:pointer}
