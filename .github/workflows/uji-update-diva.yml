@@ -1,0 +1,84 @@
+name: Uji update APK Diva Skate (tidak merilis)
+on:
+  push:
+    branches: [uji-update-diva]
+permissions:
+  contents: write
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Versi Google Play bersih
+        run: |
+          cd android-racer; python3 game_bundle.py
+          # urutan sama dengan rilis: APK dulu, lalu AAB di folder yang sama
+          VC=16 gradle --no-daemon -q assembleRelease
+          VC=16 PLAY=1 gradle --no-daemon -q bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab play.aab; bash cek-play.sh play.aab
+          echo "== manifes gabungan Google Play"; find app/build/intermediates/merged_manifests -name AndroidManifest.xml | head; cat $(find app/build/intermediates/merged_manifests -name AndroidManifest.xml | head -1) | grep -E "uses-permission|<activity|<service|<receiver|android:name="
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "== izin di APK biasa"; "$BT/aapt2" dump permissions app/build/outputs/apk/release/app-release-unsigned.apk
+          VC=16 gradle --no-daemon -q bundleRelease
+          if bash cek-play.sh app/build/outputs/bundle/release/app-release.aab; then echo "##FAIL penjaga tidak menangkap"; exit 1; else echo "##OK penjaga menangkap versi yang salah"; fi
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { include: [ { gr: a, api: 34 }, { gr: b, api: 34 }, { gr: a, api: 36 } ] } }
+    env: { GR: "${{ matrix.gr }}", API: "${{ matrix.api }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Build APK
+        run: |
+          (cd android-racer && python3 game_bundle.py)
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          keytool -genkeypair -keystore palsu.jks -alias x -storepass ujiuji -keypass ujiuji -keyalg RSA -validity 999 -dname CN=palsu
+          bikin(){
+            (cd android-racer && VC=$1 gradle --no-daemon -q assembleRelease)
+            "$BT/zipalign" -f -p 4 android-racer/app/build/outputs/apk/release/app-release-unsigned.apk a.apk
+            "$BT/apksigner" sign --ks android-racer/signing/diva-skate.jks --ks-key-alias divaskate --ks-pass pass:divaskate2026 --key-pass pass:divaskate2026 --out $2 a.apk; }
+          curl -sfL -o rilis.apk https://github.com/fakecuan/web/releases/download/diva-skate-latest/DivaSkate.apk
+          bikin 16 asli.apk
+          "$BT/apksigner" verify --print-certs rilis.apk | grep SHA-256; "$BT/apksigner" verify --print-certs asli.apk | grep SHA-256
+          J=android-racer/app/src/apk/java/com/fakecuan/divaskate
+          sed -i 's#static final String REL = .*#static final String REL = "http://127.0.0.1:8765/rel/";#; s#setReadTimeout(30000)#setReadTimeout(300000)#' $J/UpdateCheck.java
+          sed -i 's#android:allowBackup="false"#android:allowBackup="false" android:usesCleartextTraffic="true"#' android-racer/app/src/main/AndroidManifest.xml
+          sed -i 's#android:name=".UpdateActivity"#android:name=".UpdateActivity" android:permission="android.permission.DUMP"#' android-racer/app/src/apk/AndroidManifest.xml
+          bikin 16 dasar.apk; bikin 17 baru.apk
+          "$BT/apksigner" sign --ks palsu.jks --ks-pass pass:ujiuji --out palsu.apk a.apk
+          sed -i "s#applicationId 'com.fakecuan.divaskate'#applicationId 'com.fakecuan.lain'#" android-racer/app/build.gradle
+          bikin 17 lain.apk; ls -la *.apk
+      - name: Coba langkah version.json dari workflow rilis
+        run: |
+          cp asli.apk android-racer/DivaSkate.apk; cd android-racer; export VC=16
+          sed -n '/# dibaca aplikasi/,/tee version.json/p' ../.github/workflows/diva-skate-apk.yml > /tmp/v.sh; bash -e /tmp/v.sh
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash uji/run.sh
+      - name: Simpan tangkapan layar ke cabang uji
+        if: always()
+        run: |
+          [ -d hasil ] || exit 0
+          mv hasil /tmp/hasil; git checkout -q -- . ; git config user.name uji; git config user.email uji@users.noreply.github.com
+          mv /tmp/hasil hasil; git add -f hasil && git commit -qm "hasil uji" && git push -q -f origin HEAD:refs/heads/uji-hasil-diva-$GR$API || true

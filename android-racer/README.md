@@ -9,7 +9,14 @@ APK dibuat otomatis oleh GitHub Actions (`.github/workflows/diva-skate-apk.yml`)
 
 https://github.com/fakecuan/web/releases/download/diva-skate-latest/DivaSkate.apk
 
-Saat dibuka, aplikasi mengecek versi APK terbaru di Releases dan menawarkan UPDATE bila ada versi baru.
+## Update dari dalam aplikasi (APK 1.16 ke atas, cara yang sama dengan Divcut)
+- `UpdateCheck` membaca `version.json` di Releases saat aplikasi dibuka dan sekitar tiap 6 jam. Jendela
+  "Versi baru tersedia" hanya muncul saat pemain di menu utama, jadi balapan tidak terganggu.
+- `UpdateActivity` mengunduh, memeriksa (utuh, aplikasi dan kunci sama, versi lebih baru), lalu membuka layar
+  pasang Android. Tombol UPDATE APLIKASI di Kabar juga membuka layar ini.
+- Isi `catatan-versi.txt` tampil di jendela itu; ganti setiap kali merilis APK.
+- Semuanya ada di `app/src/apk` dan **tidak ikut** di versi Google Play (`PLAY=1` memakai `app/src/play`),
+  karena Google Play melarang aplikasi memperbarui dirinya sendiri. `cek-play.sh` menghentikan build kalau sampai ikut.
 
 Tombol kembali HP: menutup pop up / kembali ke menu sebelumnya di game; di menu utama,
 tekan dua kali untuk keluar.

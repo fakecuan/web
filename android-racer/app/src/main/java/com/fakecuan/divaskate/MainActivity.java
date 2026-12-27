@@ -1,7 +1,6 @@
 package com.fakecuan.divaskate;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -15,13 +14,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Aplikasi Android Diva Skate. Game tertanam di assets/game (bisa dibuka tanpa internet) dan
  * diperbarui secara hybrid dari https://fakecuan.github.io/web/racer/ lewat GameFiles.
@@ -29,8 +21,6 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
     static final String HOST = "fakecuan.github.io";
     static final String BASE = "https://fakecuan.github.io/web/racer/";
-    static final String REL_API = "https://api.github.com/repos/fakecuan/web/releases/tags/diva-skate-latest";
-    static final String APK_URL = "https://github.com/fakecuan/web/releases/download/diva-skate-latest/DivaSkate.apk";
 
     WebView web;
     androidx.webkit.WebViewAssetLoader loader;
@@ -40,10 +30,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (!getResources().getBoolean(R.bool.play_build)) com.fakecuan.updatecheck.UpdateCheck.run(this);
-        else if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 9303); } catch (Exception e) { }
-        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0B2A6A);
@@ -66,7 +52,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         int vc = 1; try { vc = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { }
-        s.setUserAgentString(s.getUserAgentString() + " DivaSkateApp/" + vc);
+        s.setUserAgentString(s.getUserAgentString() + " " + Pembaruan.UA + vc);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -83,6 +69,7 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 if (GameFiles.HOST.equals(u.getHost())) return false;
+                if (Pembaruan.tautan(MainActivity.this, u)) return true;
                 // link luar (WhatsApp, Instagram, dll.) dibuka di aplikasi lain
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
                 return true;
@@ -102,39 +89,11 @@ public class MainActivity extends Activity {
         if (b != null) web.restoreState(b); else GameFiles.migrateOld(this, () -> web.loadUrl(GameFiles.START));
         GameFiles.checkUpdate(this);
         pending = getIntent();
-        cekUpdate();
+        Pembaruan.mulai(this);
         Notif.channel(this);
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11);
         NotifJob.schedule(this);
-    }
-
-    /** Cek versi APK terbaru di GitHub Releases; kalau lebih baru, tawarkan update. */
-    void cekUpdate() {
-        new Thread(() -> {
-            try {
-                @SuppressWarnings("deprecation") int mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
-                HttpURLConnection c = (HttpURLConnection) new URL(REL_API).openConnection();
-                c.setConnectTimeout(8000); c.setReadTimeout(8000);
-                c.setRequestProperty("Accept", "application/vnd.github+json");
-                if (c.getResponseCode() != 200) return;
-                StringBuilder sb = new StringBuilder();
-                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) { String l; while ((l = r.readLine()) != null) sb.append(l); }
-                Matcher m = Pattern.compile("\"name\"\\s*:\\s*\"Diva Skate APK 1\\.(\\d+)\"").matcher(sb);
-                if (!m.find()) return;
-                int latest = Integer.parseInt(m.group(1));
-                if (latest <= mine) return;
-                runOnUiThread(() -> {
-                    if (isFinishing()) return;
-                    new AlertDialog.Builder(this)
-                        .setTitle("Versi baru tersedia")
-                        .setMessage("Aplikasi Diva Skate versi 1." + latest + " sudah ada (kamu memakai 1." + mine + "). Unduh lalu pasang di atas versi lama, data tidak hilang.")
-                        .setPositiveButton("UPDATE", (d, w) -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL))); } catch (Exception e) { } })
-                        .setNegativeButton("NANTI", null)
-                        .show();
-                });
-            } catch (Exception e) { }
-        }).start();
     }
 
     void googleSignIn(final String clientId) {
