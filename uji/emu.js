@@ -26,7 +26,62 @@ const mulai=async()=>{front();await attach();const s=await siap();await sl(4000)
 const LS=()=>top(`JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))`);
 const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='ujiA';a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';a.rel='noopener';a.textContent='TAUTAN UJI';a.style.cssText='position:fixed;left:20px;top:45%;z-index:99999;background:#fff;color:#000;font-size:30px;padding:20px';document.body.append(a);return 1})()`);await sl(800);const r=await tap(/TAUTAN UJI/);await sl(500);return r};
 (async()=>{const GR=process.env.GR,API=+process.env.API;sh('logcat -G 16M');sh('settings put global package_verifier_enable 0');sh('settings put secure immersive_mode_confirmations confirmed');sh('settings put global stay_on_while_plugged_in 3');
- const V0=GR==='k'?'1.17':'1.16';ok('terpasang '+V0,ver()===V0,ver());
+ const V0=GR==='k'||GR==='p'?'1.17':'1.16';ok('terpasang '+V0,ver()===V0,ver());
+ if(GR==='p'){
+ /* semua popup dan layar game, dengan tombol kembali HP sungguhan */
+ const U=async c=>{const d=await cdp('Runtime.evaluate',{expression:'__UJI('+JSON.stringify(c)+')',awaitPromise:true,returnByValue:true});if(d.result.exceptionDetails)throw new Error(c.slice(0,80)+' => '+JSON.stringify(d.result.exceptionDetails.exception||{}).slice(0,300));return d.result.result&&d.result.result.value};
+ const depan=()=>/divaskate/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity'));
+ const bk=async(w=900)=>{await top('window.__n=0;1');sh('input keyevent BACK');await until(()=>top('window.__n'),6000,150);await sl(w);return top('window.__n')};
+ const S=async()=>JSON.parse(await U(`JSON.stringify({st:state,mm:!!menuMain,pop:['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal'].filter(i=>document.getElementById(i)),ov:$('overlay').style.display,h:$('dialog').textContent.replace(/\\s+/g,' ').slice(0,60)})`));
+ const utama=async()=>{await U(`gamePaused=false;online=false;olRoom=null;RKM.on=false;for(const i of ['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal'])closeModalById(i);menu();1`);await sl(500)};
+ console.log('game',await mulai());ok('game v2.08',/v2\.08/.test(await top(`document.getElementById('gameVer').textContent`)));
+ await top(`window.__n=0;{const o=window.__divaBack;window.__divaBack=function(){window.__n++;const r=o.apply(this,arguments);window.__r=r;return r}}1`);
+ await U(`rpc=async()=>({ok:false,err:'uji'});roomApi=async()=>null;ensureLobby=async()=>null;refreshNotifications=async()=>{};1`);
+ const akun=()=>U(`acct={name:'UJI',token:'x',profile:normProfile({name:'UJI'})};1`);
+ const coba=async(nama,buka,cek,w)=>{try{await utama();await U(buka+';1');await sl(w||700);const a=await S();const n=await bk();const b=await S();const c=cek(a,b);ok(nama,c&&n===1&&depan(),[a,b,n])}catch(e){ok(nama,false,e.message)}};
+ const hilang=id=>(a,b)=>a.pop.includes(id)&&!b.pop.includes(id)&&b.mm;
+ await coba('Pemberitahuan (berita)',`document.querySelector('#newsCard [data-nw]').click()`,hilang('newsModal'));shot('p1');
+ await akun();
+ await coba('Pesan dan notifikasi',`showNotifications()`,hilang('notificationModal'));
+ await coba('Riwayat percakapan',`showConversationHistory()`,hilang('conversationHistoryModal'));
+ await coba('Chat pribadi',`openDirectChat('BUDI')`,hilang('directChatModal'));
+ await coba('Pop up pemain',`bestPlayerTap('BUDI')`,hilang('friendActionModal'));
+ await coba('Pop up teman',`showFriendAction('BUDI','')`,hilang('friendActionModal'));
+ await coba('Ajakan main',`showInviteModal('BUDI','abcde','Room')`,hilang('inviteModal'));
+ await coba('Pemain belum siap',`window.__go=0;showReadyPrompt(['BUDI'],()=>{window.__go=1})`,hilang('readyPrompt'));ok('  tidak ikut melanjutkan',!(await top('window.__go')));
+ await coba('Pertanyaan keluar',`window.__ya=0;confirmExit('uji',()=>{window.__ya=1})`,hilang('exitConfirm'));ok('  tidak ikut keluar',!(await top('window.__ya')));
+ await utama();await U(`showConversationHistory();openDirectChat('BUDI');showFriendAction('BUDI','');1`);await sl(500);const urut=[(await S()).pop];for(let i=0;i<3;i++){await bk(500);urut.push((await S()).pop)}
+ ok('tiga popup bertumpuk: yang paling atas dulu',JSON.stringify(urut)===JSON.stringify([['friendActionModal','conversationHistoryModal','directChatModal'],['conversationHistoryModal','directChatModal'],['directChatModal'],[]]),urut);
+ await utama();await U(`MF.open=true;mfApply();1`);await bk();ok('panel teman online tertutup',!(await U('MF.open'))&&(await S()).mm&&depan());
+ await utama();await U(`$('audioExpand').click();1`);await sl(300);const au=await U(`$('audioDock').classList.contains('expanded')`);await bk();ok('pengaturan suara tertutup',au&&!(await U(`$('audioDock').classList.contains('expanded')`))&&(await S()).mm);
+ const keUtama=(a,b)=>!a.mm&&b.mm&&b.st==='menu',pindah=(a,b)=>!a.mm&&a.h!==b.h;
+ for(const [n,c] of [['Aturan',`showHelp('aturan')`],['Kontrol',`showHelp('kontrol')`],['Pilih lomba',`menuKasual()`],['RANKED',`menuRanked()`],['Waktu terbaik',`menuBest200()`],['Misi & statistik',`openCareerMenu()`],['Kucing & Anjing: pilih lokasi',`menuTagLoc()`],['Edit avatar dan peralatan',`avatarScreen()`]])await coba(n,c,n==='Kucing & Anjing: pilih lokasi'?pindah:keUtama);
+ for(const [n,c] of [['Buat room',`createRoomScreen()`],['Password room',`joinPwScreen({nm:'A',c:'abcde'})`],['Cari room',`roomSearchScreen()`],['Cari teman',`friendSearchScreen()`],['Edit profil',`editProfileScreen()`],['Daftar room',`roomListScreen()`],['RANKED: cari lawan gagal',`rkFail()`]])await coba(n,c,pindah);
+ await U('acct=null;1');await coba('Masuk / daftar',`authScreen('login')`,pindah);await akun();
+ await utama();await U(`rkSeekBox('A','B','<div id="rkMsgJ">uji</div>');state='menu';menuMain=false;1`);await bk();ok('RANKED: lawan ketemu, tidak keluar sendiri',!(await S()).mm&&depan()&&await U(`!!$('rkMsgJ')`));
+ for(const [n,c] of [['Ruang online',`online=true;olRoom={leave(){},presence(){},peers(){return[]}};state='lobby';menuMain=false;olDialog('<h1>ROOM</h1>',true)`]]){await utama();await U(c+';1');await bk();const s1=await S();await bk();const s2=await S();ok(n+': bertanya dulu, lalu bisa batal',s1.pop.includes('exitConfirm')&&!s2.pop.length&&s2.st==='lobby',[s1,s2])}
+ await utama();await U(`state='hub';confirmExit('uji',()=>{});1`);await bk();const hb=await S();ok('Plaza online: popup ditutup dulu',!hb.pop.length&&hb.st==='hub',hb);
+ /* balapan */
+ await utama();await U(`cfg.race='500';cfg.mode='kasual';setTrack('oval');initRace();1`);await sl(7000);
+ let s=await S();await bk();let s1=await S();await bk();let s2=await S();ok('Balapan: bertanya, lalu kembali menutup pertanyaan',/race|count/.test(s.st)&&s1.pop.includes('exitConfirm')&&!s2.pop.length&&/race|count/.test(s2.st),[s,s1,s2]);shot('p2');
+ await U(`openPauseMenu();1`);await sl(400);const jp=await U('gamePaused');await bk();s=await S();ok('Balapan dijeda: kembali melanjutkan',jp&&!(await U('gamePaused'))&&/race|count/.test(s.st)&&s.ov==='none',s);
+ await bk();await klik('exYes');await sl(900);s=await S();ok('Balapan: YA, KELUAR ke menu utama',s.mm&&!s.pop.length,s);
+ await U(`cfg.race='300';initRace();1`);await sl(6000);await U(`player.finished=true;endRace(true);1`);await sl(1500);s=await S();await bk();s1=await S();ok('Hasil balapan: kembali ke menu utama',s.st==='done'&&s1.mm,[s,s1]);
+ await utama();await U(`startGrandPrix();1`);await sl(6000);await U(`player.finished=true;endRace(true);1`);await sl(2500);s=await S();await bk();s1=await S();await bk();s2=await S();ok('RANKED di antara seri: bertanya dulu',s1.pop.includes('exitConfirm')&&!s2.pop.length&&!s2.mm,[s,s1,s2]);shot('p3');
+ await bk();await klik('exYes');await sl(900);s=await S();ok('RANKED: YA, KELUAR ke menu utama',s.mm,s);
+ /* Kucing & Anjing */
+ await utama();await U(`tagStartCasual();1`);await until(()=>U('TAGX.on'),30000,1000);await sl(5000);await bk();s1=await S();await bk();s2=await S();ok('Kucing & Anjing: bertanya, lalu menutup pertanyaan',s1.pop.includes('exitConfirm')&&!s2.pop.length&&await U('TAGX.on'),[s1,s2]);shot('p4');
+ await U(`document.getElementById('tagHost').shadowRoot.getElementById('result').style.display='flex';1`);await bk(2000);s=await S();ok('Kucing & Anjing, layar hasil: ke menu',!(await U('TAGX.on'))&&depan(),s);
+ /* Kota Bebas */
+ for(const m of ['kota','gw']){await utama();await U(`$('hKota').click();1`);await sl(1500);
+  if(m==='kota'){const pk=await U('!!KOTA.pick');await bk();ok('Kota Bebas: pilih denah tertutup',pk&&!(await U('!!KOTA.pick'))&&(await S()).mm);await U(`$('hKota').click();1`);await sl(1500)}
+  await U(`document.getElementById('owPickHost').shadowRoot.querySelector('[data-m=${m}]').click();1`);const on=await until(()=>U('KOTA.on&&!KOTA.busy&&!!KOTA.api'),120000,2000);await sl(4000);
+  await U(`{const b=document.getElementById('owHost').shadowRoot.getElementById('go');b&&b.click()}1`);await sl(5000);
+  await U(`showFriendAction('BUDI','');1`);await bk(2000);s=await S();const k0=!s.pop.length&&await U('KOTA.on');await bk(2000);s1=await S();await bk(2000);s2=await S();ok('Kota Bebas '+m+': popup, tanya keluar, lalu menutup pertanyaan',on&&k0&&s1.pop.includes('exitConfirm')&&!s2.pop.length&&await U('KOTA.on'),[on,k0,s1,s2]);shot('p5-'+m);
+  await bk(2000);await klik('exYes');await sl(4000);s=await S();ok('Kota Bebas '+m+': keluar ke menu utama',!(await U('KOTA.on'))&&s.mm&&depan(),s)}
+ /* menu utama */
+ await utama();await sl(2500);await bk();ok('Menu utama: sekali tekan tetap di game',depan()&&(await S()).mm);await sl(2500);let kali=0;for(;kali<4&&depan();kali++){sh('input keyevent 4 && sleep 0.3 && input keyevent 4');await sl(3500)}ok('Menu utama: dua kali tekan menutup game',!depan());
+ }else
  if(GR==='n'){
  console.log('game',await mulai());await top(`localStorage.setItem('uji_nyata','C3');1`);
  const d=await seen(/Versi baru tersedia/,60000);ok('jendela dari rilis sungguhan',d&&/versi 1\.17/.test(d)&&/memakai 1\.16/.test(d)&&/Tombol kembali/.test(d),d);await sl(1500);shot('n1-jendela');
