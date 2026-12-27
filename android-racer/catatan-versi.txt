@@ -1,1 +1,1 @@
-Aplikasi sekarang bisa diperbarui langsung dari dalam game, tanpa membuka browser.
+Tombol kembali di Android 16 tidak lagi langsung menutup game.

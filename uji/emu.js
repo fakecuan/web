@@ -26,14 +26,33 @@ const mulai=async()=>{front();await attach();const s=await siap();await sl(4000)
 const LS=()=>top(`JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))`);
 const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='ujiA';a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';a.rel='noopener';a.textContent='TAUTAN UJI';a.style.cssText='position:fixed;left:20px;top:45%;z-index:99999;background:#fff;color:#000;font-size:30px;padding:20px';document.body.append(a);return 1})()`);await sl(800);const r=await tap(/TAUTAN UJI/);await sl(500);return r};
 (async()=>{const GR=process.env.GR,API=+process.env.API;sh('logcat -G 16M');sh('settings put global package_verifier_enable 0');sh('settings put secure immersive_mode_confirmations confirmed');sh('settings put global stay_on_while_plugged_in 3');
- ok('terpasang 1.16',ver()==='1.16',ver());
+ const V0=GR==='k'?'1.17':'1.16';ok('terpasang '+V0,ver()===V0,ver());
+ if(GR==='k'){
+ /* tombol kembali di APK 1.17 */
+ fs.rmSync(REL,{recursive:true,force:true});const depan=()=>/divaskate/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')),aktif=()=>sh('dumpsys activity activities | grep -m1 topResumedActivity').trim();
+ const bk=async(w=1800)=>{await top('window.__n=0;1');sh('input keyevent BACK');await sl(w);return top('window.__n')};
+ const pasang=()=>top(`if(!window.__psg){window.__psg=1;window.__n=0;const o=window.__divaBack;window.__divaBack=function(){window.__n++;return o.apply(this,arguments)}}1`);
+ console.log('game',await mulai());await pasang();
+ let n=await bk();ok('menu utama: sekali tekan tidak menutup game',depan()&&n===1,[n,aktif()]);shot('k1-menu');await sl(1500);
+ await klik('hRace');await sl(1200);const a0=await st();n=await bk();ok('PILIH LOMBA: kembali ke menu utama',/LAIN/.test(a0)&&/UTAMA/.test(await st())&&n===1,[a0,await st(),n]);
+ await top(`document.querySelector('#newsCard [data-nw]').click();1`);await sl(1200);const ada=await top(`!!document.getElementById('newsModal')`);n=await bk();console.log('##INFO popup berita: terbuka',ada,'sesudah kembali masih terbuka',await top(`!!document.getElementById('newsModal')`));ok('popup berita: game tidak tertutup',ada&&depan()&&n===1,[ada,n]);shot('k2-popup');await top(`(document.querySelector('#newsModal [data-x]')||{click(){}}).click();1`);await sl(2500);
+ await klik('hRace');await sl(1200);await klik('hPlay');await sl(8000);n=await bk();const ex=await top(`!!document.getElementById('exitConfirm')`);ok('saat balapan: muncul tanya keluar, game tidak tertutup',/playing/.test(await st())&&ex&&depan()&&n===1,[await st(),ex,n]);shot('k3-balapan');
+ n=await bk();console.log('##INFO tanya keluar saat balapan: sesudah kembali lagi masih terbuka',await top(`!!document.getElementById('exitConfirm')`));ok('tekan lagi: game tetap terbuka',depan()&&n===1,n);
+ await klik('exYes');await sl(1500);for(let i=0;i<4&&!/UTAMA/.test(await st());i++){await bk()}ok('keluar balapan lewat tombol kembali sampai menu utama',/UTAMA/.test(await st())&&depan(),await st());
+ await sl(2500);await klik('hKota');const kota=await until(()=>top(`!!document.getElementById('owHost')&&!document.getElementById('kotaLoad')`),90000,2000);await sl(4000);
+ await top(`(()=>{const r=document.getElementById('owHost').shadowRoot;const b=r.getElementById('go');if(b)b.click();return !!b})()`);await sl(5000);
+ n=await bk(3500);const k1=await top(`!!document.getElementById('exitConfirm')`);ok('Kota Bebas: muncul tanya keluar, game tidak tertutup',kota&&k1&&depan()&&n===1,[kota,k1,n]);shot('k4-kota');
+ n=await bk(3500);ok('Kota Bebas: kembali lagi menutup pertanyaan',!(await top(`!!document.getElementById('exitConfirm')`))&&depan()&&await top(`!!document.getElementById('owHost')`),n);
+ await bk(3500);await klik('exYes');await sl(4000);ok('Kota Bebas: keluar ke menu utama',!(await top(`!!document.getElementById('owHost')`))&&/UTAMA/.test(await st())&&depan(),await st());
+ await sl(2500);await buka();ok('layar update terbuka',await until(()=>/UpdateActivity/.test(aktif()),15000));await sl(1500);sh('input keyevent BACK');await sl(2000);ok('layar update: kembali ke game',/MainActivity/.test(aktif()),aktif());
+ await top(`(document.getElementById('ujiA')||{remove(){}}).remove();1`);await sl(2500);sh('input keyevent BACK');await sl(600);sh('input keyevent BACK');await sl(2500);ok('menu utama: dua kali tekan menutup game',!depan(),aktif());
+ publish('baru18.apk',18);front();ok('jendela versi baru muncul',await seen(/Versi baru tersedia/,90000));sh('input keyevent BACK');await sl(2000);ok('jendela versi baru: kembali menutup jendela saja',depan()&&!/Versi baru tersedia/.test(texts(dump())),aktif());
+ }else
  if(GR==='a'){
  fs.rmSync(REL,{recursive:true,force:true});
  console.log('game',await mulai());ok('game bawaan terbuka',/v2\./.test(await top(`document.getElementById('gameVer').textContent`)),await top(`document.getElementById('gameVer').textContent`));ok('label versi aplikasi terbaca game',/Aplikasi 1\.16/.test(await top(`document.getElementById('gameVer').textContent`)));
  console.log('layar',await st());shot('0-menu');
  const jl=sh('dumpsys jobscheduler | grep -E "JOB.*divaskate"');ok('cek berkala baru terjadwal, yang lama dibatalkan',/9311/.test(jl)&&!/9301/.test(jl),jl);
- /* tombol kembali di menu utama */
- sh('input keyevent BACK');await sl(1200);const tp=sh('dumpsys activity activities | grep -m1 topResumedActivity').trim();ok('INFO tombol kembali sekali di menu tidak menutup aplikasi',/divaskate/.test(tp),tp);
  stop();await sl(500);await mulai();
  await top(`localStorage.setItem('uji_lama','A1');1`);await sl(9000);
  publish('baru.apk',17);stop();front();
@@ -50,6 +69,7 @@ const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='
  ok('ketuk notifikasi membuka game',await tap(/sudah diperbarui ke 1\.17/));await sl(3000);await attach();await siap();await sl(4000);const l1=await LS();shot('8-terbuka-lagi');
  const A=new Map(JSON.parse(l0)),B=new Map(JSON.parse(l1));ok('data game tetap',B.get('uji_lama')==='A1'&&[...A.keys()].every(k=>B.has(k)),[...A.keys()].filter(k=>!B.has(k)));ok('data yang ditulis tepat sebelum update tetap',B.get('uji_terakhir')==='B2',l1.slice(0,300));console.log('kunci data',[...B.keys()].join(' ').slice(0,600));
  ok('versi baru terbaca game',/Aplikasi 1\.17/.test(await top(`document.getElementById('gameVer').textContent`)));ok('jendela tidak muncul lagi',!/Versi baru tersedia/.test(texts(dump())));
+ sh('input keyevent BACK');await sl(2000);ok('1.17: sekali tekan kembali di menu tidak menutup game',/divaskate/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')));await sl(1500);
  await buka();ok('sudah versi terbaru',await seen(/sudah versi terbaru \(1\.17\)/i,20000));
  }else{
  sh('appops set '+PKG+' REQUEST_INSTALL_PACKAGES allow');
