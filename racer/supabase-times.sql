@@ -14,23 +14,10 @@ create table if not exists public.skate_times (
 );
 alter table public.skate_times enable row level security;
 
--- Simpan waktu (hanya disimpan bila lebih cepat dari waktu terbaik pemain itu).
+-- Pintu lama (sebelum v2.13) tidak memeriksa akun, jadi ditutup. Versi game lama menyimpan waktunya di HP
+-- dan mengirimnya lewat skate_time_send setelah diperbarui.
 create or replace function public.skate_time_submit(p_race text, p_name text, p_time numeric)
-returns json language plpgsql security definer set search_path = public as $$
-declare mn numeric;
-begin
-  if p_race not in ('tt500', 'tt1000', 'ds200', 'dtt200') then
-    return json_build_object('ok', false, 'err', 'race');
-  end if;
-  mn := case p_race when 'tt1000' then 45 when 'tt500' then 22 else 8 end; -- di bawah waktu tercepat yang mungkin di game (27 Des 2026)
-  if p_time is null or p_time < mn or p_time > 3600 or coalesce(btrim(p_name), '') = '' then
-    return json_build_object('ok', false, 'err', 'time');
-  end if;
-  insert into public.skate_times (race, name, time) values (p_race, left(btrim(p_name), 16), round(p_time, 3))
-  on conflict (race, name) do update set time = excluded.time, created_at = now()
-    where excluded.time < public.skate_times.time;
-  return json_build_object('ok', true);
-end $$;
+returns json language sql stable security definer set search_path = public as $$ select json_build_object('ok', false, 'err', 'update') $$;
 
 -- Top 10 per mata lomba.
 create or replace function public.skate_time_top(p_race text)
