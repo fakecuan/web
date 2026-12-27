@@ -60,3 +60,7 @@ begin
 end $$;
 revoke all on function public.skate_time_send(text, text, text, numeric) from public;
 grant execute on function public.skate_time_send(text, text, text, numeric) to anon, authenticated;
+
+-- Pintu lama 200 m (tidak memeriksa akun) ditutup dengan cara yang sama.
+create or replace function public.skate_best_submit(p_race text, p_name text, p_time numeric)
+returns jsonb language sql stable security definer set search_path to 'public' as $$ select jsonb_build_object('ok', false, 'err', 'update') $$;
