@@ -60,6 +60,7 @@ begin
  return jsonb_build_object('ok',true,'t',coalesce(r.tier,0),'s',coalesce(r.stars,0),'g',coalesce(r.games,0),'w',coalesce(r.wins,0),'match',a);
 end $$;
 
+-- 27 Des 2026: isi fungsi ini digantikan supabase-online-versi.sql (batas versi game). Kalau berkas ini dijalankan lagi, jalankan juga berkas itu sesudahnya.
 create or replace function public.skate_rank_queue_poll(p_name text,p_token text,p_new boolean default false) returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare k text:=skate_priv.rank_auth(p_name,p_token); a jsonb; nm text; tr int; q record; ks text[]; cd text; pj jsonb; w numeric; av int;
 begin

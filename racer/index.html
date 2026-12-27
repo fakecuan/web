@@ -3236,19 +3236,34 @@ async function roomApi(){
  const r=await roomApiP;if(!r)roomApiP=null;return r
 }
 let lbErr='';
-async function ensureLobby(){if(lbRoom)return true;if(lbBusy)return lbBusy;
- lbBusy=(async()=>{const room=await roomApi();if(!room){lbErr='adapter_missing';return false}try{lbRoom=await room.join('skate-lobby')}catch(e){lbRoom=null;lbErr=String((e&&e.code)||(e&&e.message)||'gagal');return false}lbErr='';
+/* v2.17: RANKED dan MAIN ONLINE hanya untuk versi yang diizinkan server. Batasnya ada di server (supabase-online-versi.sql), bukan di berkas ini.
+   Server juga memberi kunci (OV.room) untuk nama kanal lobi dan room, jadi versi yang berbeda batasnya tidak pernah bertemu. */
+const OV={st:'',min:'',room:'',at:0};let lbKey='';
+async function onlineGate(age){
+ if(OV.st&&Date.now()-OV.at<(age||0))return OV.st;
+ if(!api())await sbLoad();
+ let t;const r=await Promise.race([rpc('skate_online_check',{p_ver:GAME_VER}),new Promise(k=>{t=setTimeout(()=>k(null),10000)})]);clearTimeout(t);
+ if(r&&r.ok&&/^v[0-9-]{1,30}$/.test(r.room))Object.assign(OV,{st:'ok',min:String(r.min||''),room:r.room,at:Date.now()});
+ else if(r&&r.err==='update')Object.assign(OV,{st:'update',min:String(r.min||''),room:'',at:Date.now()});
+ else if(r&&r.err==='nosetup')Object.assign(OV,{st:'ok',min:'',room:'v0',at:Date.now()});
+ else return 'net';
+ return OV.st}
+function dropLobby(){if(lbChatUnsub){try{lbChatUnsub()}catch(e){}lbChatUnsub=null}if(lbUnsub){try{lbUnsub()}catch(e){}lbUnsub=null}if(lbRoom){try{lbRoom.leave()}catch(e){}lbRoom=null}}
+async function ensureLobby(){if(lbBusy)return lbBusy;if(lbRoom&&online)return true;
+ lbBusy=(async()=>{const g=await onlineGate(20000);if(g==='update'){lbErr='update';if(!online)dropLobby();return false}if(g!=='ok'){if(lbRoom)return true;lbErr='server';return false}
+  if(lbRoom){if(online||lbKey===OV.room)return true;dropLobby()}const key=OV.room;
+  const room=await roomApi();if(!room){lbErr='adapter_missing';return false}try{lbRoom=await room.join('skate-lobby-'+key);lbKey=key}catch(e){lbRoom=null;lbErr=String((e&&e.code)||(e&&e.message)||'gagal');return false}lbErr='';
   lbRoom.presence({u:acct?acct.name:'?',status:acct?.profile?.status||'',avatar:acct?.profile?.avatar||''});if(lbRoom.onChat)lbChatUnsub=lbRoom.onChat(handleLobbyChat);lbUnsub=lbRoom.onPeers(()=>{if(state==='rooms'){renderRooms();renderOnlineFriends()}if(state==='menu')renderMenuFriends()});olLbLast='';return true})();
  const ok=await lbBusy;lbBusy=null;return ok}
 function lobbyRooms(){const seen=new Map();let on=0;if(lbRoom)for(const p of lbRoom.peers()){const q=p.presence||{};if(q.u)on++;const r=q.r;if(r&&typeof r.c==='string'&&/^[a-z0-9]{3,8}$/.test(r.c)&&OL_FORMATS.includes(r.rc)&&!seen.has(r.c))seen.set(r.c,{c:r.c,nm:cleanTxt(r.nm,20)||'Room',pw:r.pw?1:0,rc:r.rc,n:Math.max(0,Number(r.n)||0),mx:OL_MAX[r.rc],ph:r.ph==='lobby'?'lobby':'race'})}
  return{rooms:[...seen.values()].sort((a,b)=>(a.ph==='lobby'?0:1)-(b.ph==='lobby'?0:1)||b.n-a.n),online:on}}
 function leaveRoom(){olRecordNow();if(olChatUnsub){try{olChatUnsub()}catch(e){}olChatUnsub=null}if(olRes){clearInterval(olRes);olRes=null}if(olUnsub){try{olUnsub()}catch(e){}olUnsub=null}if(olRoom){try{olRoom.leave()}catch(e){}olRoom=null}online=false;olMyColor=COLORS[0];olMeta=null;olElims=[];olLbLast='';olRecState='';if(lbRoom){try{lbRoom.presence({r:null})}catch(e){}}$('dialog').dataset.olhtml=''}
-function leaveOnline(){leaveRoom();if(lbChatUnsub){try{lbChatUnsub()}catch(e){}lbChatUnsub=null}if(lbUnsub){try{lbUnsub()}catch(e){}lbUnsub=null}if(lbRoom){try{lbRoom.leave()}catch(e){}lbRoom=null}}
+function leaveOnline(){leaveRoom();dropLobby()}
 
 /* ---------- daftar room + kotak pemain ---------- */
 async function roomListScreen(msg){
  const my=++navSeq;leaveRoom();state='rooms';olView='rooms';roomMsg=msg||'';renderRooms();
- const ok=await ensureLobby();if(my!==navSeq)return;if(!ok)roomMsg='Gagal tersambung ke lobi online ('+(lbErr||'tidak diketahui')+'). Ketuk COBA LAGI.';renderRooms()}
+ const ok=await ensureLobby();if(my!==navSeq)return;if(!ok&&lbErr==='update'){updScreen('online');return}if(!ok)roomMsg='Gagal tersambung ke lobi online ('+(lbErr||'tidak diketahui')+'). Ketuk COBA LAGI.';renderRooms()}
 function renderRooms(){
  if(state!=='rooms'||!acct)return;
  const {rooms,online:on}=lobbyRooms();
@@ -3338,7 +3353,7 @@ function showFriendAction(name,av){
 async function inviteFriend(name){
  if(!acct)return;
  if(['race','count','runup','done','soloWait'].includes(state)){menuToast('Selesaikan permainanmu dulu sebelum mengajak main.');return}
- if(!(await ensureLobby())||!lbRoom){menuToast('Lobi online belum tersambung ('+(lbErr||'coba lagi')+'). Coba ajak main lagi.');return}
+ if(!(await ensureLobby())||!lbRoom){if(lbErr==='update'){updScreen('online');return}menuToast('Lobi online belum tersambung ('+(lbErr||'coba lagi')+'). Coba ajak main lagi.');return}
  let code=online&&olCode?olCode:'';
  if(!code){
   const used=new Set(lobbyRooms().rooms.map(r=>r.c));
@@ -3660,9 +3675,10 @@ async function joinRoom(code,pw,opt){
  opt=opt||{};const my=++navSeq;state='joining';olDialog(`<h1>🌐 Menghubungkan...</h1><p>Masuk ke room, mohon tunggu.</p>`,true);
  let room=null;try{room=await Promise.race([roomApi(),new Promise((_,rej)=>setTimeout(()=>rej({code:'adapter_timeout'}),5000))])}catch(e){if(my===navSeq)roomListScreen('Koneksi room gagal: '+((e&&e.code)||'timeout')+'. Periksa internet lalu coba lagi.');return}
  if(my!==navSeq)return;if(!room){roomListScreen('Fitur online tidak tersedia. Adapter room tidak siap.');return}
+ const gt=await onlineGate(15000);if(my!==navSeq)return;if(gt==='update'){updScreen(opt.create||pw?'online':'room:'+code);return}if(gt!=='ok'){roomListScreen('Server belum terhubung. Periksa internet lalu coba lagi.');return}const key=OV.room;
  leaveRoom();let rm=null;try{
   rm=await Promise.race([
-   room.join('skate-'+code),
+   room.join('skate-'+code+'-'+key),
    new Promise((_,rej)=>setTimeout(()=>rej({code:'join_timeout'}),15000))
   ]);
  }catch(e){
@@ -6327,7 +6343,8 @@ function rmTick(){
  else{const q=h.presence||{};if(q.ph==='lobby'&&q.rm!==RM.gid&&!q.go){rmToLobby()}}}
 /* tombol di layar hasil online: MAIN LAGI = tanding ulang, LOBBY = kembali ke lobby, KELUAR = keluar room */
 document.addEventListener('click',e=>{if(!online||!olRoom||state!=='done')return;const t=e.target&&e.target.closest&&e.target.closest('#again');if(!t)return;
- e.stopImmediatePropagation();e.preventDefault();audioReady();olRematch()},true);
+ e.stopImmediatePropagation();e.preventDefault();audioReady();if(RM.ask)return;RM.ask=true;
+ Promise.race([onlineGate(60000),new Promise(k=>setTimeout(k,4000))]).catch(()=>{}).then(g=>{RM.ask=false;if(!online||!olRoom||state!=='done')return;if(g==='update')updScreen('online');else olRematch()})},true);
 setInterval(()=>{if(!online||!olRoom||state!=='done')return;const ag=$('again'),ch=$('change');if(!ag||!ch)return;
  if(ag.textContent.indexOf('MAIN LAGI')<0)ag.textContent='↻ MAIN LAGI';
  if(!$('rmLobby')){const b=document.createElement('button');b.id='rmLobby';b.type='button';b.className=ch.className;b.textContent='🏠 LOBBY';b.onclick=()=>{audioReady();backToLobby()};ch.parentNode.insertBefore(b,ch);
@@ -6480,9 +6497,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.17';
+const GAME_VER='2.18';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-27',i:'🔄',t:'v2.18: Game Memperbarui Diri Sendiri',b:'Kalau ada versi baru, game sekarang mengambilnya sendiri lalu kembali ke tempatmu tadi. Untuk RANKED dan MAIN ONLINE, versi game semua pemain harus sama, supaya aturannya juga sama. Lomba offline dan Kota Bebas tetap bisa dimainkan tanpa internet. Akun, bintang, dan rekormu tidak berubah.'},
  {d:'2026-12-27',i:'🎥',t:'v2.17: Pembukaan Drone',b:'Sebelum hitung mundur, kamera drone sekarang terbang memperlihatkan stadion, penonton, dan pembalap, lalu turun ke garis start. Berlaku untuk lomba offline di DIVA SKATE ARENA dan SUNTER, juga RANKED melawan komputer. Mau langsung balapan? Tekan LEWATI. Waktu lomba dan rekor tidak berubah.'},
  {d:'2026-12-27',i:'🏷️',t:'v2.16: Nama dan Gambar Arena',b:'Arena di Pilih Lomba sekarang tampil dengan gambar lintasannya, dan namanya baru: arena luar ruangan sekarang DIVA SKATE ARENA, dan arena dalam gedung sekarang SUNTER. Lintasan, rekor, dan pilihan arenamu tidak berubah.'},
  {d:'2026-12-27',i:'🏟️',t:'v2.15: Arena Indoor',b:'Di Pilih Lomba sekarang ada pilihan DIVA SKATE ARENA (luar ruangan) atau SUNTER (dalam gedung) untuk 300, 500, 1.000 m, Eliminasi, Team Sprint, Relay, dan Battle Arena. Lintasan dan rekornya sama, tapi balapannya di dalam gedung dengan tribun dan sorakan penonton, tanpa hujan dan angin. Khusus lomba offline.'},
@@ -7013,6 +7031,7 @@ const _hubRoomList=roomListScreen;
 roomListScreen=async function(msg){
  const my=++navSeq;leaveRoom();state='hub';olView='hub';$('overlay').style.display='none';$('dialog').dataset.olhtml='';
  hubEnter(msg);const ok=await ensureLobby();if(my!==navSeq||state!=='hub')return;
+ if(!ok&&lbErr==='update'){updScreen('online');return}
  if(!ok){HUB.on=false;state='rooms';_hubRoomList('Gagal tersambung ke lobi online ('+(lbErr||'tidak diketahui')+'). Ketuk COBA LAGI.');return}
  hubPresence(true)};
 /* tombol COBA LAGI & KEMBALI dari daftar room lama tetap bekerja; kembali dari profil masuk lapangan lagi */
@@ -7263,14 +7282,67 @@ async function rkTop(){const my=++navSeq,en=homeEn(),box=h=>{$('dialog').innerHT
 function rkSeekBox(title,small,body,btn){$('overlay').style.display='flex';$('dialog').innerHTML=`${menuHeader()}<div class="hPanel hPick rkPanel"><div class="hTitle">${hIc('globe')}<div><b>${title}</b><small>${small}</small></div></div>${body}${btn||''}</div>`}
 function rkFail(){const en=homeEn();RKM.find=0;rkSeekBox('RANKED',en?'NO CONNECTION':'TIDAK TERSAMBUNG',`<div class="rkInfo" style="padding:18px 4px">${en?'Check your internet, or practice against the computer.':'Periksa internet, atau latihan dulu melawan komputer.'}</div>`,`<button type="button" class="hGo red" id="hPlay"><b>${en?'TRY AGAIN':'COBA LAGI'}</b></button><button type="button" class="hGo blue" id="hTrain"><b>${en?'PRACTICE':'LATIHAN'}</b></button><button type="button" class="hGo blue" id="hBack"><b>⬅ ${en?'BACK':'KEMBALI'}</b></button>`);
  homeOn('hPlay',()=>menuRanked());homeOn('hTrain',()=>startGrandPrix());homeOn('hBack',()=>menuRanked())}
+/* antrean RANKED mengirim versi; kalau server belum punya batas versi, pakai antrean biasa */
+let rkOldQ=false;
+async function rkPoll(f){if(!rkOldQ){const r=await rpc('skate_rank_queue_ver',rkAuth({p_new:f,p_ver:GAME_VER}));if(!r||r.err!=='nosetup')return r;rkOldQ=true}return rpc('skate_rank_queue_poll',rkAuth({p_new:f}))}
+/* WAJIB UPDATE, berjalan sendiri: mengambil isi baru, memuat ulang, lalu mengembalikan pemain ke tujuannya. Tidak pernah saat balapan.
+   Halaman hanya dimuat ulang kalau salinan yang lebih baru memang sudah ada, dan paling banyak sekali untuk versi yang sama, jadi tidak pernah berputar-putar. */
+const verLt=(a,b)=>{const x=String(a).split('.'),y=String(b).split('.');for(let i=0;i<Math.max(x.length,y.length);i++){const p=+x[i]||0,q=+y[i]||0;if(p!==q)return p<q}return false};
+const updApp=()=>location.hostname==='appassets.androidplatform.net';
+const UPD={touch:Date.now(),last:0,n:0,fail:false,go:false};
+const updGet=k=>{try{return JSON.parse(sessionStorage.getItem(k)||'null')}catch(e){return null}},updSet=(k,v)=>{try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+for(const k of ['pointerdown','keydown','touchstart'])addEventListener(k,()=>{UPD.touch=Date.now()},{capture:true,passive:true});
+/* versi yang akan terbuka kalau halaman ini dimuat ulang sekarang; di aplikasi: salinan yang sudah selesai diunduh aplikasi */
+async function updReady(prog){const c=new AbortController();let t=setTimeout(()=>c.abort(),20000);const lagi=()=>{clearTimeout(t);t=setTimeout(()=>c.abort(),20000)};
+ try{const r=await fetch(location.href.split('#')[0],{cache:'reload',signal:c.signal});if(!r.ok)return null;let s='';
+  if(prog&&r.body&&r.body.getReader){let n=0,tot=3.7e6;try{tot=performance.getEntriesByType('navigation')[0].decodedBodySize||tot}catch(e){}const rd=r.body.getReader(),d=new TextDecoder();for(;;){const q=await rd.read();if(q.done)break;lagi();n+=q.value.length;s+=d.decode(q.value,{stream:true});prog(Math.min(.97,n/tot))}s+=d.decode()}else s=await r.text();
+  if(!/<\/html>\s*$/.test(s))return null;const m=/GAME_VER='([0-9.]+)'/.exec(s);return m?m[1]:null}catch(e){return null}finally{clearTimeout(t)}}
+/* muat ulang; tujuan disimpan sebentar. Data pemain sudah ada di penyimpanan HP dan tidak disentuh */
+async function updLoad(v,to){if(UPD.go)return;UPD.go=true;updSet('diva_upd',{v,at:Date.now()});updSet('diva_upd_to',to?{to,from:GAME_VER,at:Date.now()}:null);
+ try{await Promise.race([statFlush(),rkWait(1200)])}catch(e){}location.reload();setTimeout(()=>{UPD.go=false},8000)}
+function updBar(f){const b=$('updBar');if(b){b.classList.toggle('jalan',f==null);b.firstElementChild.style.width=f==null?'35%':Math.round(f*100)+'%'}}
+(()=>{const s=document.createElement('style');s.textContent=`#updBar{height:12px;margin:12px 4px 4px;border-radius:9px;background:#ffffff26;overflow:hidden}#updBar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#ffd23f,#ff8a1f);transition:width .25s}#updBar.jalan i{animation:updJ 1.1s ease-in-out infinite alternate}@keyframes updJ{from{margin-left:0}to{margin-left:65%}}`;document.head.appendChild(s)})();
+function updScreen(to){const en=homeEn();if(HUB.on)hubExit(true);if(online)leaveRoom();dropLobby();menu();menuMain=false;state='menu';const my=navSeq,mn=/^[0-9.]+$/.test(OV.min)?OV.min:'',rk=to==='rank';
+ rkSeekBox(en?'UPDATING GAME':'MEMPERBARUI GAME',rk?'RANKED':en?'PLAY ONLINE':'MAIN ONLINE',`<div class="rkInfo" id="updBox" style="padding:12px 4px 14px;text-align:center;line-height:1.5"><b style="display:block;font-size:1.25em;color:#ffd23f">${en?'New version':'Versi baru'}${mn?' '+mn:''}</b>${en?`Everyone needs the same version for ${rk?'RANKED':'ONLINE'}.`:`Untuk ${rk?'RANKED':'MAIN ONLINE'}, versi game semua pemain harus sama.`}<div id="updBar"><i></i></div><div id="updMsg" aria-live="polite" style="color:#ffd23f;margin-top:8px"></div></div>`,
+  `<button type="button" class="hGo red" id="hUpd" style="display:none"><b>${en?'TRY AGAIN':'COBA LAGI'}</b></button><button type="button" class="hGo blue" id="hBack"><b>⬅ ${en?'BACK':'KEMBALI'}</b></button>`);
+ homeOn('hUpd',()=>updNow(my,to,true));homeOn('hBack',()=>menu());updNow(my,to)}
+async function updNow(my,to,tap){const en=homeEn(),here=()=>my===navSeq&&!!$('hUpd'),say=t=>{const e=$('updMsg');if(e)e.textContent=t};if(!here())return;
+ const gagal=t=>{if(!here())return;UPD.fail=true;$('updBar').style.display='none';$('hUpd').style.display='';say(t)};
+ UPD.fail=false;$('hUpd').style.display='none';$('updBar').style.display='';updBar(updApp()?null:0);
+ if(navigator.onLine===false){gagal(en?'No internet. Connect first, then try again.':'Tidak ada internet. Sambungkan dulu, lalu coba lagi.');return}
+ say(en?'Please wait. The game continues by itself.':'Tunggu sebentar ya. Nanti lanjut sendiri.');
+ try{if(window.DivaApp&&DivaApp.cekIsi)DivaApp.cekIsi()}catch(e){}/* aplikasi yang sudah mendukung: minta unduh sekarang */
+ const pr=updGet('diva_upd')||{},t0=Date.now();
+ for(;;){const v=await updReady(updApp()?null:f=>{if(here())updBar(f)});if(!here())return;
+  if(v&&verLt(GAME_VER,v)){if(pr.v!==v||(tap&&Date.now()-pr.at>30000)){updBar(1);updLoad(v,to);return}
+   gagal(en?'Close the game completely, then open it again.':'Tutup game sampai benar-benar keluar, lalu buka lagi.');return}
+  if(updApp()&&Date.now()-t0<45000){await rkWait(3000);if(!here())return;continue}
+  if(!v&&/claude/.test(location.hostname)&&pr.v!=='c'){updLoad('c',to);return}
+  gagal(updApp()?(en?'Not downloaded yet. Close the game completely and open it again. It updates by itself.':'Belum terunduh. Tutup game sampai benar-benar keluar, lalu buka lagi. Nanti diperbarui sendiri.'):!v?(en?'Download failed. Check your internet, then try again.':'Unduhan gagal. Periksa internet, lalu coba lagi.'):(en?'The new version is on its way. Try again in 10 minutes.':'Versi baru sedang disiapkan. Coba lagi 10 menit lagi.'));return}}
+addEventListener('online',()=>{if(UPD.fail&&$('hUpd')&&$('hUpd').offsetParent)$('hUpd').click()});
+/* setelah diperbarui: lanjut ke tujuan semula, kecuali pemain sudah menekan sesuatu */
+(()=>{const d=updGet('diva_upd_to');updSet('diva_upd_to',null);if(!d||!d.to||d.from===GAME_VER||Date.now()-d.at>180000)return;const t0=Date.now(),lama=Date.now()-d.at>60000;
+ const tm=setInterval(()=>{if(UPD.touch>t0||Date.now()-t0>20000){clearInterval(tm);return}if(!acct||state!=='menu'||!menuMain)return;clearInterval(tm);
+  if(d.to==='rank'){menuRanked();if(!lama)rkFind()}else if(/^room:[a-z0-9]{3,8}$/.test(d.to))joinRoom(d.to.slice(5),'');else onlineMenu()},300)})();
+/* di menu utama, saat pemain diam: ambil isi baru lebih dulu, supaya sudah siap sebelum main ranked atau online */
+const updIdle=()=>state==='menu'&&menuMain&&!document.hidden&&!UPD.go&&Date.now()-UPD.touch>4000&&!!document.querySelector('.hMain')&&!KOTA.on&&!KOTA.busy&&!KOTA.pick&&!MF.open&&!['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal'].some(id=>$(id))&&!/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'');
+setInterval(async()=>{if(!updIdle())return;const now=Date.now(),app=updApp();
+ if(app){if(now-UPD.last<(UPD.n<8?15000:300000))return}else{if(OV.st==='ok'&&acct&&now-OV.at>600000){OV.at=now;onlineGate().catch(()=>{});return}if(OV.st!=='update'||now-UPD.last<600000)return}
+ UPD.last=now;UPD.n++;const v=await updReady();if(!v||!verLt(GAME_VER,v)||(updGet('diva_upd')||{}).v===v||!updIdle())return;
+ const en=homeEn(),o=document.createElement('div');o.id='updTirai';o.style.cssText='position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;background:#0b2a6af2;color:#fff;font:italic 900 20px/1.4 "Exo 2",system-ui;text-align:center;padding:20px';o.textContent=(en?'Updating the game to version ':'Memperbarui game ke versi ')+v+'…';document.body.appendChild(o);setTimeout(()=>o.remove(),9000);
+ await rkWait(700);updLoad(v,'')},3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){UPD.n=0;UPD.last=0;UPD.touch=Date.now();try{if(window.DivaApp&&DivaApp.cekIsi)DivaApp.cekIsi()}catch(e){}}});
+/* yang menunggu di lapangan atau lobi room diperiksa tiap menit; balapan yang sedang berjalan tidak pernah diputus */
+setInterval(async()=>{const at=()=>!document.hidden&&!!acct&&(state==='hub'||state==='rooms'||(state==='lobby'&&online&&!CH.active&&!RKM.on&&!RM.on&&!HUB.autoStart));if(!at())return;
+ try{const g=await onlineGate();if(!at())return;if(g==='update')updScreen('online');else if(g==='ok'&&state==='hub'&&lbRoom&&lbKey!==OV.room)roomListScreen()}catch(e){console.warn('versi',e)}},60000);
 /* cari lawan: emblem sama, 10 dtk kemudian ±1 emblem, 20 dtk kemudian diisi komputer */
 async function rkFind(){if(!acct){authScreen('login');return}const my=++navSeq,en=homeEn(),d=rkLoad(),t0=Date.now();state='menu';menuMain=false;RKM.solo=null;RKM.find=my;
  rkSeekBox(en?'FINDING RIVALS':'MENCARI LAWAN','RANKED',`<div class="rkSeek">${rkIcon(d.t,'big')}</div><div class="rkSecs" id="rkSecs">20</div><div class="rkInfo" id="rkFnd">${en?'Looking for players…':'Mencari pemain lain…'}</div>`,`<button type="button" class="hGo blue" id="hBack"><b>${en?'CANCEL':'BATAL'}</b></button>`);
  homeOn('hBack',()=>{rpc('skate_rank_cancel',rkAuth());menuRanked()});roomApi().catch(()=>{});
  const tm=setInterval(()=>{if(my!==navSeq){clearInterval(tm);return}const e=$('rkSecs');if(e)e.textContent=Math.max(0,20-Math.floor((Date.now()-t0)/1000))},250);
- let bad=0,first=true;while(my===navSeq){const r=await rpc('skate_rank_queue_poll',rkAuth({p_new:first}));
+ let bad=0,first=true;while(my===navSeq){const r=await rkPoll(first);
   if(my!==navSeq){if(acct&&r&&r.ok&&!r.match)rpc('skate_rank_cancel',rkAuth());return}
-  if(!r||!r.ok){if(r&&r.err==='session'){clearInterval(tm);authScreen('login');return}if(++bad>=4){clearInterval(tm);rkFail();return}}
+  if(!r||!r.ok){if(r&&r.err==='session'){clearInterval(tm);authScreen('login');return}if(r&&r.err==='update'){clearInterval(tm);RKM.find=0;Object.assign(OV,{st:'update',min:String(r.min||''),room:'',at:Date.now()});updScreen('rank');return}if(++bad>=4){clearInterval(tm);rkFail();return}}
   else{bad=0;first=false;if(r.match){clearInterval(tm);if(r.match.solo)rkSolo(r.match,my);else rkJoin(r.match);return}
    const e=$('rkFnd');if(e&&r.found>1)e.textContent=en?`${r.found} players found`:`${r.found} pemain ditemukan`}
   await rkWait(1500)}}
