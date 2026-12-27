@@ -1694,15 +1694,19 @@ const AV_LENS=['#1f8fff','#7b8491','#f2c230','#e8302a','#8a3fe0','#22b14c'];
 const AV_COLS=['#e8302a','#1f6fe0','#f2c230','#22b14c','#8a3fe0','#1e222b','#f5f7fa'];
 const AV_GLOVE=[null,'#e8302a','#1f6fe0','#f2c230','#22b14c'];
 const AV_SOCK=[{b:'#f5f7fa',s:'#1e222b'},{b:'#1e222b',s:'#f5f7fa'},{b:'#f5f7fa',s:'#e8302a'},{b:'#1e222b',s:'#e8302a'},{b:'#18366f',s:'#f5f7fa'},{b:'#1e222b',s:'#f2c230'},{b:'#5b2a9a',s:'#f5f7fa'}];
-const AV_BOOT=['#2d3038','#f1f3f6','#9da1ad'];
+const AV_BOOT=['#2d3038','#f1f3f6','#5d6675'];
 const AV_SUIT=['Polos','Full Suit','Garis V','Gradasi','Petir','Catur','Miring','Ombak','Api','Titik','Sayap','Kristal','Cipratan','Loreng','Bintang','Mega'];
+/* Warna tetap tiap model (pemain hanya memilih model). Nilai lama suitC/suitA/lens/helmC/skateC/sock tetap tersimpan tetapi tidak dipakai.
+   av.tc: 1 = memakai warna pembalap (bot & lawan, supaya cocok dengan peta dan papan peringkat), 2 = baju mengikuti warna tim (lomba beregu). */
+const GEAR_SUIT=[['#e8302a','#f5f7fa'],['#1f6fe0','#f5f7fa'],['#f5f7fa','#e8302a'],['#7a35d6','#ff6fb0'],['#23272f','#ffd02e'],['#17a35a','#f5f7fa'],['#8fd02c','#f5f7fa'],['#0b8fa3','#a9f0ea'],['#e8302a','#ffc629'],['#ff5fa0','#f5f7fa'],['#f5f7fa','#e0a21a'],['#e8302a','#f5f7fa'],['#ffd23f','#1f6fe0'],['#ff8a1f','#ffd9a0'],['#1d3a8a','#ffd23f'],['#2456c4','#bfe0ff']];
+const GEAR_HELM=['#e8302a','#f5f7fa','#1e222b','#1f6fe0','#f2c230'],GEAR_LENS=['#1f8fff','#1f8fff','#7b8491','#f2c230','#e8302a'],GEAR_WHEEL=['#e8302a','#1f8fff','#22b14c'],GEAR_SOCK=['t','p','p','t','t','p','t'];
 const AV_DEF={g:'f',skin:0,eye:2,expr:0,hair:1,hairC:0,name:'',glass:0,lens:0,helm:0,helmC:0,skate:0,skateC:0,glove:1,sock:'t',sockC:3,suit:0,suitC:-1,suitA:6};
 function avLoad(){try{const a=JSON.parse(lsGet('diva_avatar')||'null');if(a&&typeof a==='object')return avClean(Object.assign({},AV_DEF,a))}catch(e){}return Object.assign({},AV_DEF)}
-function avClean(a){const n=(k,mx)=>{a[k]=Math.max(0,Math.min(mx,Math.floor(Number(a[k])||0)))};a.g=a.g==='m'?'m':'f';n('skin',4);n('eye',4);n('expr',4);n('hair',4);n('hairC',5);n('glass',4);n('lens',5);n('helm',4);n('helmC',6);n('skate',2);n('skateC',6);n('glove',4);n('sockC',6);a.sock=a.sock==='p'?'p':'t';n('suit',AV_SUIT.length-1);n('suitA',6);a.suitC=Math.max(-1,Math.min(6,Math.floor(Number(a.suitC))));if(!isFinite(a.suitC))a.suitC=-1;a.name=String(a.name||'').toUpperCase().replace(/[^A-Z0-9 .\-]/g,'').slice(0,10);return a}
+function avClean(a){const n=(k,mx)=>{a[k]=Math.max(0,Math.min(mx,Math.floor(Number(a[k])||0)))};a.g=a.g==='m'?'m':'f';n('skin',4);n('eye',4);n('expr',4);n('hair',4);n('hairC',5);n('glass',4);n('lens',5);n('helm',4);n('helmC',6);n('skate',2);n('skateC',6);n('glove',4);n('sockC',6);a.sock=a.sock==='p'?'p':'t';n('suit',AV_SUIT.length-1);n('suitA',6);a.suitC=Math.max(-1,Math.min(6,Math.floor(Number(a.suitC))));if(!isFinite(a.suitC))a.suitC=-1;delete a.tc;a.name=String(a.name||'').toUpperCase().replace(/[^A-Z0-9 .\-]/g,'').slice(0,10);return a}
 let AVATAR=avLoad();
 function avRandom(n){const q=k=>{const x=Math.sin(n*91.7+k*47.3)*24634.63;return x-Math.floor(x)};return avClean(Object.assign({},AV_DEF,avFor(n),{helmC:(q(1)*7)|0,skateC:(q(2)*7)|0,suitC:(q(3)*7)|0}))}
 function avFor(id){const r=k=>{let x=Math.sin(id*127.1+k*311.7)*43758.5453;return x-Math.floor(x)};const g=r(1)<.5?'f':'m';
- return {g,skin:(r(2)*5)|0,eye:[0,0,2,3,4][(r(3)*5)|0],expr:[0,0,1,3][(r(4)*4)|0],hair:g==='f'?[1,2,4,3][(r(5)*4)|0]:[0,0,3][(r(5)*3)|0],hairC:[0,1,0,3][(r(6)*4)|0],name:'',glass:r(7)<.35?1+((r(8)*4)|0):0,lens:(r(9)*6)|0,helm:(r(10)*5)|0,helmC:-1,skate:(r(11)*3)|0,skateC:-1,glove:1+((r(12)*4)|0),sock:r(13)<.6?'t':'p',sockC:(r(14)*7)|0,suit:(r(15)*AV_SUIT.length)|0,suitC:-1,suitA:[6,5,6,2][(r(16)*4)|0]}}
+ return {tc:1,g,skin:(r(2)*5)|0,eye:[0,0,2,3,4][(r(3)*5)|0],expr:[0,0,1,3][(r(4)*4)|0],hair:g==='f'?[1,2,4,3][(r(5)*4)|0]:[0,0,3][(r(5)*3)|0],hairC:[0,1,0,3][(r(6)*4)|0],name:'',glass:r(7)<.35?1+((r(8)*4)|0):0,lens:(r(9)*6)|0,helm:(r(10)*5)|0,helmC:-1,skate:(r(11)*3)|0,skateC:-1,glove:1+((r(12)*4)|0),sock:r(13)<.6?'t':'p',sockC:(r(14)*7)|0,suit:(r(15)*AV_SUIT.length)|0,suitC:-1,suitA:[6,5,6,2][(r(16)*4)|0]}}
 
 /* material: HIGH = PBR halus (seperti render), MID/LOW = Lambert ringan */
 function glCM(c,kind){const hq=qual===2,key=c+'|'+kind+'|'+hq;GL.cmC=GL.cmC||{};if(GL.cmC[key])return GL.cmC[key];const T=THREE;let m;
@@ -1793,11 +1797,11 @@ function glNameMat(name,dk){name=String(name||'DIVA').toUpperCase().slice(0,10);
  m=new THREE.MeshBasicMaterial({map:t,color:dk?'#1b1e26':'#ffffff',transparent:true,depthWrite:false});if(GL.nameTexC.size>60)GL.nameTexC.clear();GL.nameTexC.set(nk,m);return m}
 /* av = data avatar; o.name = tulisan dada; o.noHelmet = untuk ikon rambut; o.res = resolusi tekstur wajah */
 function glMakeSkater(color,av,o){o=o||{};const T=THREE,G=GL.G,cm=glCM,M=(g,m)=>new T.Mesh(g,m);av=av||AV_DEF;
- const helmC=av.helmC<0?color:AV_COLS[av.helmC],accC=av.skateC<0?color:AV_COLS[av.skateC];
+ const fx=av.tc!==1,sp=av.suit||0,sc0=GEAR_SUIT[sp]||GEAR_SUIT[0],helmC=fx?GEAR_HELM[av.helm||0]:av.helmC<0?color:AV_COLS[av.helmC],accC=fx?GEAR_WHEEL[av.skate||0]:av.skateC<0?color:AV_COLS[av.skateC];
  const skin=cm(AV_SKIN[av.skin],'skin'),dark=cm('#23272f','cloth'),hair=cm(AV_HAIRC[av.hairC],'hair');
  const g=new T.Group(),body=new T.Group();g.add(body);
  const sh=M(G.shadow,GL.shadowM);sh.position.y=.7;sh.renderOrder=1;g.add(sh);
- const mainC=av.suitC>=0?AV_COLS[av.suitC]:color,accS=AV_COLS[av.suitA==null?6:av.suitA],sp=av.suit||0,mot=sp>5&&SUIT_TRIM[sp],suitM=mot?chSuitMotif(mainC,accS,sp,(o.res||512)>512):chSuitMat(mainC,accS,sp),mc=i=>({m:mainC,a:suitAcc(mainC,accS),d:'#1d2026'})[mot[i]],shortM=mot?suitM:cm(sp===1?mainC:'#23272f','cloth'),strpM=chSideMat(mot?mc(0):sp===1?'#23272f':sp===0?mainC:accS),bandM=cm(mot?mc(1):sp===1?'#23272f':sp===0?mainC:accS,'cloth'),trimM=cm(mot?mc(2):sp===0?mainC:accS,'cloth'),darkM=cm('#1d2026','cloth');
+ const mainC=fx?(av.tc===2?color:sc0[0]):av.suitC>=0?AV_COLS[av.suitC]:color,accS=fx?(av.tc===2?'#f5f7fa':sc0[1]):AV_COLS[av.suitA==null?6:av.suitA],mot=sp>5&&SUIT_TRIM[sp],suitM=mot?chSuitMotif(mainC,accS,sp,(o.res||512)>512):chSuitMat(mainC,accS,sp),mc=i=>({m:mainC,a:suitAcc(mainC,accS),d:'#1d2026'})[mot[i]],shortM=mot?suitM:cm(sp===1?mainC:'#23272f','cloth'),strpM=chSideMat(mot?mc(0):sp===1?'#23272f':sp===0?mainC:accS),bandM=cm(mot?mc(1):sp===1?'#23272f':sp===0?mainC:accS,'cloth'),trimM=cm(mot?mc(2):sp===0?mainC:accS,'cloth'),darkM=cm('#1d2026','cloth');
  // rangka tulang (nama & posisi sendi sama dengan sebelumnya)
  const male=av.g==='m',sw=male?3.4:3.0,hip=new T.Group();body.add(hip);
  const spn=new T.Group();spn.position.y=.6;hip.add(spn);
@@ -1812,8 +1816,8 @@ function glMakeSkater(color,av,o){o=o||{};const T=THREE,G=GL.G,cm=glCM,M=(g,m)=>
  const X=male?'M':'';SK('neck'+X,skin);SK2('arm',skin);SK2('hand',skin);SK2('leg',skin);
  SK('jersey'+X,suitM,false,mot&&chSuitGeo('jersey'+X));SK('trim'+X,trimM);SK('colr'+X,darkM);SK('shorts'+X,shortM,false,mot&&chSuitGeo('shorts'+X));SK('scuff'+X,bandM);SK2('stripe'+X,strpM);
  if(AV_GLOVE[av.glove]){SK2('glove',dark);SK2('band',dark);SK2('bandr',cm(AV_GLOVE[av.glove],'cloth'))}
- const sock=AV_SOCK[av.sockC],tl=av.sock==='t'?'T':'P';SK2('sock'+tl,cm(sock.b,'cloth'));SK2('ring'+tl,cm(sock.s,'cloth'));
- const nmM=glNameMat(o.name||av.name||'SKATER',mot&&sp!==8&&sp!==10&&glLum(mainC)>.62);const bk=M(chGeo('nameB'+X),nmM),fr=M(chGeo('nameF'+X),nmM);torso.add(bk,fr);
+ const sock=AV_SOCK[av.sockC],tl=(fx?GEAR_SOCK[av.sockC]:av.sock)==='t'?'T':'P';SK2('sock'+tl,cm(sock.b,'cloth'));SK2('ring'+tl,cm(sock.s,'cloth'));
+ const nmM=glNameMat(o.name||av.name||'SKATER',(mot?sp!==8&&sp!==10:sp===2)&&glLum(mainC)>.62);const bk=M(chGeo('nameB'+X),nmM),fr=M(chGeo('nameF'+X),nmM);torso.add(bk,fr);
  // kepala, rambut
  const ftex=avFaceTex(av,o.res||512),skull=M(chGeo('head'),glFaceMat(ftex));skull.userData.tex=ftex;hd.add(skull);
  let pony=null;const hs=av.hair;hd.add(M(chGeo(hs===3?'hbob':hs===0?'hshort':'hbase'),hair));
@@ -1822,7 +1826,7 @@ function glMakeSkater(color,av,o){o=o||{};const T=THREE,G=GL.G,cm=glCM,M=(g,m)=>
  if(hs===4){pony=new T.Group();pony.position.set(-4.1,.2,0);hd.add(pony);pony.add(M(chGeo('long'),hair))}
  for(const c of hd.children)c.userData.hum=1;
  if(!o.noHelmet){const k=av.helm||0,lm=chHelmTxt(glLum(helmC)>.62),q=k?'hlogo'+k:'hlogo';hd.add(M(chGeo(q+'R'),lm),M(chGeo(q+'L'),lm),M(chGeo('helm'+k),cm(helmC,'gloss')),M(chGeo('liner'+k),cm('#16181d','gloss')));if(k===3)hd.add(M(chGeo('hstripe3'),cm(helmC==='#f5f7fa'?'#1e222b':'#f5f7fa','gloss')));hd.add(M(chGeo('strap'),cm('#16181d','cloth')))}
- if(av.glass){const a=M(chGeo('glL'+av.glass),chLensMat(AV_LENS[av.lens])),b=M(chGeo('glF'+av.glass),cm('#16181d','gloss'));a.userData.hum=b.userData.hum=1;hd.add(a,b)}
+ if(av.glass){const a=M(chGeo('glL'+av.glass),chLensMat(fx?GEAR_LENS[av.glass]:AV_LENS[av.lens])),b=M(chGeo('glF'+av.glass),cm('#16181d','gloss'));a.userData.hum=b.userData.hum=1;hd.add(a,b)}
  // sepatu: cangkang + sabuk + 4 roda
  const bc=AV_BOOT[av.skate]||AV_BOOT[0],lightB=bc==='#f1f3f6';for(const {sk} of legs)sk.add(M(chGeo('bshell'),cm(bc,'gloss')),M(chGeo('bdark'),cm(lightB?'#3a3d46':'#1b1d23','cloth')),M(chGeo('bstrap'),cm(lightB?'#c9ccd6':'#e9ebf1','gloss')),M(chWheel(0),cm(accC,'gloss')),M(chWheel(1),cm('#f6f4f0','rubber')),M(chWheel(2),cm('#33363f','metal')));
  g.traverse(n=>{if(n.isMesh&&n!==sh&&n!==bk&&n!==fr)n.castShadow=true});
@@ -2283,7 +2287,7 @@ const GFX_IK={tx:0,z1:0,z2:0};
 /* dua lawan yang ikut meluncur di halaman utama */
 function homeRivals(on,s,dt){if(!on){if(GL.riv)for(const r of GL.riv)r.m.g.visible=false;return}
  if(GL.riv&&GL.riv.q!==qual){for(const r of GL.riv){GL.sc.remove(r.m.g);glDisposeSkater(r.m)}GL.riv=null}
- if(!GL.riv){GL.riv=[['#1f6fe0',1,-40,-24,1.9],['#f2b81e',4,-78,-27,4.1]].map(([c,h,ds,d,ph],i)=>{const m=glMakeSkater(c,Object.assign({},AV_DEF,{helmC:h,skateC:h,eye:2,expr:0,glove:i?3:2,sockC:i?5:1,g:i?'m':'f',hair:i?0:1}),{name:i?'RENO':'BIMA',res:512});m.id=i+3;GL.sc.add(m.g);return{m,ds,d,ph}});GL.riv.q=qual}
+ if(!GL.riv){GL.riv=[['#1f6fe0',1,-40,-24,1.9],['#f2b81e',4,-78,-27,4.1]].map(([c,h,ds,d,ph],i)=>{const m=glMakeSkater(c,Object.assign({},AV_DEF,{tc:1,helmC:h,skateC:h,eye:2,expr:0,glove:i?3:2,sockC:i?5:1,g:i?'m':'f',hair:i?0:1}),{name:i?'RENO':'BIMA',res:512});m.id=i+3;GL.sc.add(m.g);return{m,ds,d,ph}});GL.riv.q=qual}
  for(const r of GL.riv){if(qual<2&&(qual<1||r!==GL.riv[0])){r.m.g.visible=false;continue}const m=r.m,q=s+r.ds,d=r.d+Math.sin(GL.t*.4+r.ph)*2;m.g.visible=true;tpos(q,d,_t);m.g.scale.setScalar(1);m.g.rotation.order='YXZ';m.g.position.set(_t.x,contactY(q,d),_t.y);m.g.rotation.y=-_t.h;m.lean=(m.lean||0)+((_t.arc?-.3:0)-(m.lean||0))*Math.min(1,dt*2);m.g.rotation.x=m.lean;glPose(m,q*.03+r.ph,'dash',1,0,dt)}}
 function glPose(m,ph,mode,v,fall,dt){
  const S=(e0,e1,x)=>{x=Math.max(0,Math.min(1,(x-e0)/(e1-e0)));return x*x*(3-2*x)},mx=(a,b,k)=>a+(b-a)*k,t=GL.t||0,s=Math.sin(ph),c=Math.cos(ph);
@@ -2356,7 +2360,7 @@ function glPose(m,ph,mode,v,fall,dt){
 function glSkaterKey(color,av,name){return color+'|'+qual+'|'+(name||'')+'|'+JSON.stringify(av)}
 function contactY(s,d){return Math.max(elevU(s,d-4),elevU(s,d+4),elevU(s-6,d),elevU(s+6,d))}
 function glSyncRacers(dt,raceView){const keep=new Set();
- if(raceView)for(const r of racers){const me=r===player,av=me?AVATAR:avFor((r.id||0)+1),nm=String((me&&AVATAR.name)||r.name||'SKATER').toUpperCase().slice(0,10);
+ if(raceView)for(const r of racers){const me=r===player,av=me?(spec().team?Object.assign({},AVATAR,{tc:2}):AVATAR):avFor((r.id||0)+1),nm=String((me&&AVATAR.name)||r.name||'SKATER').toUpperCase().slice(0,10);
   const key=glSkaterKey(r.color,av,nm);let m=GL.models.get(r);if(m&&m.key!==key){GL.sc.remove(m.g);glDisposeSkater(m);m=null}
   if(!m){m=glMakeSkater(r.color,av,{name:nm,res:me?1024:512});m.key=key;GL.models.set(r,m);GL.sc.add(m.g)}
   keep.add(r);
@@ -2415,19 +2419,19 @@ function avRender(){const p=$('avPanel');if(!p)return;const a=avDraft;
   h+=row('🎨',en?'Hair Color':'Warna Rambut',AV_HAIRC.map((c,i)=>sw('hairC',i,'','background:'+c,'sq')).join(''));
   h+=`<div class="avRow"><div class="avLbl"><i>A</i><span>${en?'Chest Name':'Nama Dada'}</span></div><div class="avOpts"><input id="avName" maxlength="10" value="${escapeHTML(a.name||'')}" placeholder="${en?'NAME':'NAMA'}" autocomplete="off"></div></div>`;
  }else{
-  h+=row('👕','Skinsuit',AV_SUIT.map((_,i)=>sw('suit',i,img(glThumb('suit',Object.assign({},AV_DEF,{g:a.g,skin:a.skin,suitC:a.suitC,suitA:a.suitA,suit:i})))+`<em>${AV_SUIT[i]}</em>`,'','suit')).join(''),[en?'Primary Color':'Warna Utama',`<button class="avDot team ${a.suitC===-1?'sel':''}" data-k="suitC" data-v="-1" title="Team color">${en?'TEAM':'TIM'}</button>`+AV_COLS.map((c,i)=>dot('suitC',i,c)).join('')]);
-  h+=row('✦',en?'Accent Color':'Warna Aksen',AV_COLS.map((c,i)=>dot('suitA',i,c)).join(''));
-  h+=row('🥽',en?'Glasses':'Kacamata',[0,1,2,3,4].map(i=>sw('glass',i,i?img(glThumb('glass',Object.assign({},a,{glass:i}))):'<span class="none">⊘</span>')).join(''),[en?'Lens Color':'Warna Lensa',AV_LENS.map((c,i)=>dot('lens',i,c)).join('')]);
-  h+=row('⛑',en?'Helmet':'Helm',[0,1,2,3,4].map(i=>sw('helm',i,img(glThumb('helm',Object.assign({},a,{helm:i,glass:0}))))).join(''),[en?'Helmet Color':'Warna Helm',AV_COLS.map((c,i)=>dot('helmC',i,c)).join('')]);
-  h+=row('🛼',en?'Inline Skates':'Sepatu Inline',[0,1,2].map(i=>sw('skate',i,img(glThumb('skate',Object.assign({},a,{skate:i}))),'','wide')).join(''),[en?'Skate Color':'Warna Sepatu',AV_COLS.map((c,i)=>dot('skateC',i,c)).join('')]);
-  h+=row('🧤',en?'Gloves':'Sarung Tangan',[0,1,2,3,4].map(i=>sw('glove',i,i?img(glThumb('glove',Object.assign({},a,{glove:i}))):'<span class="none">⊘</span>')).join(''));
-  h+=row('🧦',en?'Socks':'Kaos Kaki',`<button class="avPill ${a.sock==='t'?'sel':''}" data-k="sock" data-v="t">${en?'Tall':'Tinggi'}</button><button class="avPill ${a.sock==='p'?'sel':''}" data-k="sock" data-v="p">${en?'Short':'Pendek'}</button>`+AV_SOCK.map((s,i)=>sw('sockC',i,img(avSockIcon(i,true)),'','sock')).join(''));
-  if(typeof crLoad==='function'){const cd=crLoad();h+=`<div class="avRow"><div class="avLbl"><i>✨</i><span>${en?'Wheel Trail':'Jejak Roda'}</span></div><div class="avOpts">`+CR_TRAILS.map(t=>{const ok=crOk(t,cd.pts),sel=cd.trail===t.id;return `<button class="avTrailBtn avPill ${sel?'sel':''}" data-tid="${t.id}" ${ok?'':'disabled'}><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${t.col};margin-right:4px"></span>${en?t.enN:t.idN}${ok?'':` ${crNeed(t,en)}`}</button>`}).join('')+`</div></div>`}
+  const no='<span class="none">⊘</span>',big=en?['Plain','Full Suit','V Stripe','Gradient','Lightning','Checker','Slant','Waves','Flame','Dots','Wings','Crystal','Splash','Tiger','Stars','Mega']:AV_SUIT;
+  h+=row('👕','Skinsuit',AV_SUIT.map((_,i)=>sw('suit',i,img(glThumb('suit',Object.assign({},AV_DEF,{g:a.g,skin:a.skin,suit:i})))+`<em>${big[i]}</em>`,'','suit')).join(''));
+  h+=row('🥽',en?'Glasses':'Kacamata',[0,1,2,3,4].map(i=>sw('glass',i,i?img(glThumb('glass',Object.assign({},a,{glass:i}))):no)).join(''));
+  h+=row('⛑',en?'Helmet':'Helm',[0,1,2,3,4].map(i=>sw('helm',i,img(glThumb('helm',Object.assign({},a,{helm:i,glass:0}))))).join(''));
+  h+=row('🛼',en?'Skates':'Sepatu',[0,1,2].map(i=>sw('skate',i,img(glThumb('skate',Object.assign({},a,{skate:i}))),'','wide')).join(''));
+  h+=row('🧤',en?'Gloves':'Sarung Tangan',[0,1,2,3,4].map(i=>sw('glove',i,i?img(glThumb('glove',Object.assign({},a,{glove:i}))):no)).join(''));
+  h+=row('🧦',en?'Socks':'Kaos Kaki',AV_SOCK.map((s,i)=>sw('sockC',i,img(avSockIcon(i,GEAR_SOCK[i]==='t')),'','sock')).join(''));
+  if(typeof crLoad==='function'){const cd=crLoad();h+=row('✨',en?'Wheel Trail':'Jejak Roda',CR_TRAILS.map(t=>{const ok=crOk(t,cd.pts);return `<button class="avOpt avTrailBtn ${cd.trail===t.id?'sel':''}" data-tid="${t.id}" ${ok?'':'disabled'}><i style="background:${t.col}"></i><em>${en?t.enN:t.idN}</em>${ok?'':`<small>${crNeed(t,en)}</small>`}</button>`}).join(''))}
  }
  const sc=p.scrollTop;p.innerHTML=h;p.scrollTop=sc;
  p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;a[k]=(k==='g'||k==='sock')?v:Number(v);if(k==='g'){a.hair=v==='m'?0:1}avRender()});
  const ni=$('avName');if(ni)ni.oninput=()=>{a.name=ni.value.toUpperCase().replace(/[^A-Z0-9 .\-]/g,'').slice(0,10)};
- p.querySelectorAll('.avTrailBtn').forEach(b=>b.onclick=()=>{const cd=crLoad();cd.trail=Number(b.dataset.tid);crSave(cd);sfx&&sfx('ui');avRender()});
+ p.querySelectorAll('.avTrailBtn').forEach(b=>b.onclick=()=>{const cd=crLoad();cd.trail=Number(b.dataset.tid);crSave(cd);avOpenDD=null;sfx&&sfx('ui');avRender()});
 }
 
 /* ===== v1.53 EFEK VISUAL RINGAN: zoom kamera dinamis, jejak roda, percikan di tikungan, angin slipstream, suasana siang/senja/malam =====
@@ -4620,6 +4624,20 @@ function mfApply(){const el=$('menuFriends'),ic=$('mfIcon');const open=MF.open&&
 .avList{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding:6px 2px 2px;border-top:1px solid rgba(150,205,255,.25)}
 .avList .avOpt{width:44px;height:44px}.avList .avOpt.wide{width:62px}.avList .avDot{width:26px;height:26px}
 .avRow.dd .avSub{display:contents}
+.avRow.gear{padding:5px 7px}.avRow.gear .avLbl{font-size:13px}.avRow.gear .avLbl i{font-size:17px;width:20px}
+.avRow.gear>.avDDBtn .avOpt{width:40px!important;height:40px!important;min-width:40px;border-radius:10px}
+.avRow.gear>.avDDBtn span{max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avRow.gear .avList{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+.avRow.gear .avList .avOpt{width:auto;height:50px}
+.avRow.gear .avList .avOpt{border-width:2px}.avRow.gear .avList .avOpt.suit{height:66px}.avRow.gear .avList .avOpt.suit em{font-size:8.5px;letter-spacing:-.2px}
+#app.avatar-mode .avBtns button{font-size:16px;padding:12px 4px;white-space:nowrap;line-height:1.2}
+@media(max-aspect-ratio:9/10){#app.avatar-mode #overlay{padding-top:max(66px,calc(var(--hb,50px) + 8px))!important}}
+.avRow.gear>.avDDBtn .avOpt.suit img{height:100%}
+.avRow.gear .avTrailBtn i{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 2px #0002;flex:none}
+.avRow.gear .avTrailBtn em,.avRow.gear .avTrailBtn small{font-style:italic;font-weight:900;font-size:10px;line-height:1.1;color:#123678}
+.avRow.gear .avList:has(.avTrailBtn){grid-template-columns:repeat(2,minmax(0,1fr))}
+.avRow.gear .avList .avTrailBtn{height:auto;min-height:40px;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:6px;align-items:center;justify-items:start;text-align:left;padding:4px 6px}
+.avRow.gear .avTrailBtn small{grid-column:2;font-weight:700;font-size:9px;color:#51607c}.avRow.gear>.avDDBtn small{display:none}
 .avRow.dd .avSubRow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px solid rgba(150,205,255,.2);padding-top:3px;font-size:11px;font-weight:800;color:#cfe2ff}
 `;document.head.appendChild(st)})();
 let avOpenDD=null;
@@ -4629,12 +4647,12 @@ function avDropdownify(){const p=$('avPanel');if(!p)return;let n=0;
   const em=sel.querySelector('em');if(em){const t=document.createElement('span');t.textContent=em.textContent;b.appendChild(t)}
   const list=document.createElement('div');list.className='avList';list.hidden=avOpenDD!==key;items.forEach(x=>list.appendChild(x));
   b.onclick=()=>{avOpenDD=avOpenDD===key?null:key;avDropdownify2()};after(b);row.appendChild(list)};
- p.querySelectorAll('.avRow').forEach(row=>{const opts=row.querySelector(':scope>.avOpts');if(!opts||opts.querySelector('input')||opts.querySelector('.avPill'))return;row.classList.add('dd');n++;
+ p.querySelectorAll('.avRow').forEach(row=>{const opts=row.querySelector(':scope>.avOpts');if(!opts||opts.querySelector('input')||opts.querySelector('.avPill'))return;row.classList.add('dd');if(avTab==='gear')row.classList.add('gear');n++;
   const items=[...opts.children];opts.setAttribute('data-hide','1');mk(opts,items,avTab+':'+n,row,b=>opts.insertAdjacentElement('afterend',b));
   const sub=row.querySelector(':scope>.avSub');if(sub){const lbl=sub.querySelector('span'),dots=sub.querySelector('.avDots');const sr=document.createElement('div');sr.className='avSubRow';sr.appendChild(lbl);row.appendChild(sr);
    const di=[...dots.children];sub.remove();mk(dots,di,avTab+':'+n+'s',row,b=>sr.appendChild(b))}})
  p.querySelectorAll('[data-k]').forEach(b=>{const h=b.onclick;if(h&&!b._dd){b._dd=1;b.onclick=e=>{avOpenDD=null;h(e)}}})}
-function avDropdownify2(){const p=$('avPanel');if(!p)return;p.querySelectorAll('.avDDBtn').forEach((b,i)=>{});avRender()}
+function avDropdownify2(){const p=$('avPanel');if(!p)return;avRender();const L=p.querySelector('.avList:not([hidden])');if(L&&L.parentElement.scrollIntoView)L.parentElement.scrollIntoView({block:'nearest'})}
 {const _ar=avRender;avRender=function(){_ar();try{avDropdownify()}catch(e){}}}
 /* ===== kemudi bebas: sentuh & geser di mana saja di separuh kiri layar ===== */
 (()=>{const st=document.createElement('style');st.textContent=`#app.playing #stage{touch-action:none}
@@ -6230,14 +6248,15 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.09';
+const GAME_VER='2.10';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-27',i:'👕',t:'v2.10: Menu Peralatan lebih mudah',b:'Tidak ada lagi pilihan warna. Tiap skinsuit, helm, kacamata, sepatu, sarung tangan, dan kaos kaki sudah punya warna sendiri, jadi cukup pilih gambarnya. Avatar yang sudah disimpan tetap memakai model yang sama dengan warna model itu.'}, 
  {d:'2026-12-27',i:'⏱️',t:'v2.09: Rekor Selalu Masuk Daftar',b:'Kalau rekormu di 200, 500, atau 1.000 m belum masuk daftar Waktu Terbaik, game sekarang mengirimnya ulang sendiri setelah kamu login. Layar finis juga memberi tahu apakah waktumu masuk daftar dan di peringkat berapa.'}, 
  {d:'2026-12-27',i:'↩️',t:'v2.08: Tombol kembali HP',b:'Di aplikasi Android, tombol kembali sekarang menutup jendela yang paling atas dulu, seperti pemberitahuan, pesan, dan pertanyaan keluar. Saat balapan atau di room online, game selalu bertanya sebelum keluar.'}, 
  {d:'2026-12-27',i:'🗺️',t:'v2.07: Denah Grand Wisata',b:'Kota Bebas punya denah kedua: Grand Wisata, dengan bundaran, taman tengah, sungai, ruko, dan perumahan. Jalannya penuh rintangan untuk atraksi, seperti pagar, rel, loncatan, tangga, dan mobil untuk dilompati. Pilih denahnya setelah menekan tombol KOTA BEBAS. Sentuh peta kecil untuk membuka peta besar. Rumput di Kota Diva juga diganti paving. Jalan dan letak bangunan Grand Wisata dari OpenStreetMap contributors, bentuk gedungnya karangan.'}, 
  {d:'2026-12-27',i:'🏙️',t:'v2.03: Kota Bebas',b:'Mode baru di menu utama: keliling kota dengan bebas. Lompat, dash, dan grind di rel, dinding pendek, dan skatepark. Kumpulkan koin serta huruf D-I-V-A. Dekati skater lain untuk menantang mereka di Balap, Kumpul Poin, atau Cari Bendera. Skater di kota dikendalikan komputer, bukan pemain online. Untuk kembali, tekan tombol MENU di kanan layar.'}, 
- {d:'2026-12-27',i:'👕',t:'v2.02: 10 Motif Skinsuit, Helm & Kacamata Baru',b:'Skinsuit punya 10 motif baru: Miring, Ombak, Api, Titik, Sayap, Kristal, Cipratan, Loreng, Bintang, dan Mega Mendung. Motif menyambung dari baju sampai celana dan mengikuti warna pilihanmu. Empat helm dan semua kacamata dibuat ulang dengan model 3D baru, dan lensa kacamata kini tembus pandang. Buka EDIT AVATAR lalu tab Peralatan. Tombol ACAK di sana juga sudah berfungsi.'}, 
+ {d:'2026-12-27',i:'👕',t:'v2.02: 10 Motif Skinsuit, Helm & Kacamata Baru',b:'Skinsuit punya 10 motif baru: Miring, Ombak, Api, Titik, Sayap, Kristal, Cipratan, Loreng, Bintang, dan Mega Mendung. Motif menyambung dari baju sampai celana. Empat helm dan semua kacamata dibuat ulang dengan model 3D baru, dan lensa kacamata kini tembus pandang. Buka EDIT AVATAR lalu tab Peralatan.'}, 
  {d:'2026-12-22',i:'🏆',t:'v2.0: RANKED — Peringkat Juara',b:'Kejuaraan 3 Seri sekarang menjadi RANKED online. Sistem mencarikan lawan dengan emblem setara, dan slot kosong diisi komputer. Kumpulkan bintang dan naik emblem: Kura-Kura, Kelinci, Rubah, Serigala, Cheetah, sampai Naga. Juara 1 dapat 2 bintang, juara 2 dan 3 dapat 1 bintang, dua terbawah berkurang 1. Emblem tidak pernah turun. Bintang tersimpan di akun, jadi masuk dulu sebelum main. Setiap naik emblem membuka Jejak Roda baru.'},
  {d:'2026-12-22',i:'🐱',t:'v2.0: Kucing & Anjing di 5 Lokasi',b:'Pemburu sekarang berubah jadi maskot kucing dan anjing. Pilih lokasi bermain: Lapangan Sekolah, Taman Kota, Dermaga Pantai, Pasar Malam, atau Skatepark Atap Kota. Ada tombol LOMPAT: naik ramp, lompati rintangan, dan tahan tombolnya di rel atau bangku untuk grind. Marathon juga punya pemandangan baru: kota dengan pertokoan, desa dan sawah, taman, jembatan gantung, dan bukit pinus.'},
  {d:'2026-12-22',i:'🏁',t:'v2.0: Karakter & Halaman Utama Baru',b:'Karakter baru dengan helm berlubang angin, jari terpisah, celana bergaris DIVA, dan sepatu 4 roda. Karakter putra punya bentuk badan sendiri. Tampilan menu utama dan layar pilih lomba baru, dengan skater yang meluncur di lintasan. Waktu dan cuaca pilihan berlaku saat balapan.'},
