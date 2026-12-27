@@ -1305,9 +1305,7 @@ async function bestPlayerTap(name){
  if(!online){menuToast(name+' sedang tidak online.');return}
  showFriendAction(name,'');
 }
-async function submitBest200(race,name,t){
- if(!['ds200','dtt200'].includes(race))return;
- try{await rpc('skate_best_submit',{p_race:race,p_name:String(name||'Pemain').slice(0,16),p_time:+(+t).toFixed(3)})}catch(e){}}
+async function submitBest200(){return'net'} /* diisi di blok WAKTU TERBAIK */
 function endIndividualOffline(){
  if(state==='done')return;
  const t=Number(individualTimer)||0;
@@ -6248,9 +6246,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.12';
+const GAME_VER='2.13';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-27',i:'🔒',t:'v2.13: Rekor Lebih Aman',b:'Waktu Terbaik di 200, 500, dan 1.000 m sekarang dikirim memakai login akunmu, supaya setiap rekor tercatat pada pemiliknya. Kalau login sudah berakhir, waktumu tersimpan di HP dan dikirim setelah kamu masuk lagi.'}, 
  {d:'2026-12-27',i:'⚡',t:'v2.12: Stamina Baru',b:'Stamina sekarang 25% lebih boros, untuk pemain dan komputer. Kecepatan mulai turun saat Stamina di bawah 50%, dan paling rendah 70% saat habis. TAP cepat terus tidak lagi menguntungkan: sprint di awal, TAP santai di tengah, lalu sprint lagi di akhir.'}, 
  {d:'2026-12-27',i:'👕',t:'v2.10: Menu Peralatan lebih mudah',b:'Tidak ada lagi pilihan warna. Tiap skinsuit, helm, kacamata, sepatu, sarung tangan, dan kaos kaki sudah punya warna sendiri, jadi cukup pilih gambarnya. Avatar yang sudah disimpan tetap memakai model yang sama dengan warna model itu.'}, 
  {d:'2026-12-27',i:'⏱️',t:'v2.09: Rekor Selalu Masuk Daftar',b:'Kalau rekormu di 200, 500, atau 1.000 m belum masuk daftar Waktu Terbaik, game sekarang mengirimnya ulang sendiri setelah kamu login. Layar finis juga memberi tahu apakah waktumu masuk daftar dan di peringkat berapa.'}, 
@@ -6422,16 +6421,15 @@ async function bestTop(k){const lists=[];let err='';
 /* v2.09: rekor selalu sampai ke daftar online. Jawaban server dibaca, yang gagal disimpan lalu dikirim ulang.
    diva_best_sent = waktu terbaik per lomba+akun yang sudah diterima server; diva_best_pend = yang belum. */
 const BEST_EPS=.0006,bestKey=(race,name)=>race+'|'+String(name).toLowerCase(),bestLd=k=>{try{const o=JSON.parse(localStorage.getItem(k)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}},bestSv=(k,o)=>{try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}};
-const bestRefused=new Set();let bestQ=Promise.resolve(),bestTm=null,bestWait=20000;
+const bestRefused=new Set();let bestDead='',bestQ=Promise.resolve(),bestTm=null,bestWait=20000;
 function bestRpc(fn,p){return Promise.race([rpc(fn,p),new Promise(r=>setTimeout(()=>r({ok:false,err:'net'}),15000))]).catch(()=>({ok:false,err:'net'}))}
-/* hasil: 'ok' diterima, 'no' ditolak server, 'net' belum terkirim (coba lagi nanti) */
-submitBest200=async function(race,name,t){t=+(+t).toFixed(3);if(!BEST_RACES.includes(race)||!name||!(t>0))return'no';
- const p={p_race:race,p_name:String(name).slice(0,16),p_time:t},er=r=>r&&/^(time|invalid|race)$/.test(r.err||'')?'no':'net';
- let r,st='net';if(BEST_OLD.includes(race)){r=await bestRpc('skate_best_submit',p);if(r&&r.ok)st='ok';else st=er(r)}
- if(st!=='ok'){r=await bestRpc('skate_time_submit',p);if(r&&r.ok)st='ok';else if(er(r)==='net')st='net';else if(!BEST_OLD.includes(race))st='no'}
+/* hasil: 'ok' diterima, 'no' ditolak server, 'auth' login berakhir, 'net' belum terkirim (coba lagi nanti) */
+submitBest200=async function(race,a,t){const name=a&&a.name;t=+(+t).toFixed(3);if(!BEST_RACES.includes(race)||!name||!(t>0))return'no';
+ /* server memeriksa login akun: 'auth' = login sudah berakhir, waktunya tetap disimpan sampai masuk lagi */
+ const r=await bestRpc('skate_time_send',{p_race:race,p_name:name,p_token:a.token,p_time:t}),e=r&&r.err,st=r&&r.ok?'ok':e==='session'?'auth':e==='time'||e==='race'?'no':'net';
  const k=bestKey(race,name),P=bestLd('diva_best_pend');
  if(st==='ok'){const O=bestLd('diva_best_sent');if(!(O[k]<=t)){O[k]=t;bestSv('diva_best_sent',O)}if(P[k]>=t-BEST_EPS){delete P[k];bestSv('diva_best_pend',P)}}
- else{if(!(P[k]<=t)||bestRefused.has(k+'|'+P[k])){P[k]=t;bestSv('diva_best_pend',P)}if(st==='no')bestRefused.add(k+'|'+t);else bestLater()}
+ else{if(!(P[k]<=t)||bestRefused.has(k+'|'+P[k])){P[k]=t;bestSv('diva_best_pend',P)}if(st==='no')bestRefused.add(k+'|'+t);else if(st==='auth')bestDead=a.token;else bestLater()}
  return st};
 /* baris akun ini di daftar: {i:peringkat,t:waktu}, null = tidak ada di 10 besar, undefined = daftar tidak terbaca */
 async function bestMine(race,name){let r=null;try{r=await Promise.race([bestTop(race),new Promise(x=>setTimeout(()=>x(null),15000))])}catch(e){}if(!r||!r.ok)return undefined;const i=r.rows.findIndex(x=>String(x.name).toLowerCase()===String(name).toLowerCase());return i<0?null:{i:i+1,t:Number(r.rows[i].time)}}
@@ -6440,21 +6438,22 @@ function bestLocal(race,name){const n=String(name).toLowerCase(),L=[Number(bestL
 function bestLater(){if(bestTm)return;bestTm=setTimeout(()=>{bestTm=null;bestSync()},bestWait);bestWait=Math.min(300000,bestWait*2)}
 const bestBusy=()=>state==='race'||state==='count'||state==='runup';
 /* kirim ulang semua rekor akun ini yang belum pernah diterima server */
-function bestSync(){return bestQ=bestQ.then(async()=>{const a=acct;if(!a)return[];if(bestBusy()){bestLater();return[]}const done=[];
+function bestSync(){return bestQ=bestQ.then(async()=>{const a=acct;if(!a||a.token===bestDead)return[];if(bestBusy()){bestLater();return[]}const done=[];
  for(const race of BEST_RACES){if(acct!==a)break;const k=bestKey(race,a.name),got=bestLd('diva_best_sent')[k],L=bestLocal(race,a.name).filter(t=>!(got<=t+BEST_EPS)&&!bestRefused.has(k+'|'+t));if(!L.length)continue;const t=L[0];
   const m0=await bestMine(race,a.name);if(m0===undefined){bestLater();continue}
   if(m0&&m0.t<=t+BEST_EPS){const O=bestLd('diva_best_sent');O[k]=t;bestSv('diva_best_sent',O);const P=bestLd('diva_best_pend');if(P[k]>=t-BEST_EPS){delete P[k];bestSv('diva_best_pend',P)}continue}
-  if(acct!==a)break;let st='no';for(const x of L){st=await submitBest200(race,a.name,x);if(st!=='no')break}if(st!=='ok')continue;bestWait=20000;const m=await bestMine(race,a.name);if(m)done.push({race,t:m.t,i:m.i})}
+  if(acct!==a)break;let st='no';for(const x of L){st=await submitBest200(race,a,x);if(st!=='no')break}if(st==='auth'){if(!bestBusy())menuToast(gameLang==='en'?'Your login has expired. Log in again so your record can be sent.':'Login kamu sudah berakhir. Masuk lagi supaya rekormu terkirim.');break}if(st!=='ok')continue;bestWait=20000;const m=await bestMine(race,a.name);if(m)done.push({race,t:m.t,i:m.i})}
  if(done.length){const en=gameLang==='en';if(!bestBusy())menuToast((en?'✅ Your record is now on the online list: ':'✅ Rekormu sudah masuk daftar online: ')+done.map(d=>raceSpecs[d.race].label+' '+formatTime(d.t)+' (#'+d.i+')').join(', '));done.forEach(d=>bestFill(d.race))}
  return done}).catch(()=>[])}
 /* finis: kirim lalu beri tahu hasilnya di layar finis */
 function bestFinish(race,t){const a=acct;if(!BEST_RACES.includes(race))return null;if(!a)return Promise.resolve({st:'login'});
  const k=bestKey(race,a.name),P=bestLd('diva_best_pend'),O=bestLd('diva_best_sent');t=+(+t).toFixed(3);if(!(O[k]<=t)&&(!(P[k]<=t)||bestRefused.has(k+'|'+P[k]))){P[k]=t;bestSv('diva_best_pend',P)}
- return(async()=>{const st=await submitBest200(race,a.name,t);return{st,t,m:st==='ok'?await bestMine(race,a.name):undefined}})()}
+ return(async()=>{const st=await submitBest200(race,a,t);return{st,t,m:st==='ok'?await bestMine(race,a.name):undefined}})()}
 function bestShow(job){const el=$('bestSt');if(!job||!el)return;const en=gameLang==='en',set=(c,x)=>{el.className='bestSt '+c;el.textContent=x};
  set('',en?'Sending to the online list…':'Mengirim ke daftar online…');
  job.then(r=>{const T=x=>formatTime(x);
   if(r.st==='login')set('bad',en?'Not logged in, so this is not on the online list yet.':'Belum login, jadi belum masuk daftar online.');
+  else if(r.st==='auth')set('bad',en?'Your login has expired. This time is saved on the phone and is sent after you log in again.':'Login kamu sudah berakhir. Waktu ini tersimpan di HP dan dikirim setelah kamu masuk lagi.');
   else if(r.st==='net')set('bad',en?'Not sent yet, no connection. The game will send it again by itself.':'Belum terkirim karena koneksi. Game akan mengirimnya lagi sendiri.');
   else if(r.st==='no')set('bad',en?'The server did not accept this time, so it is not on the list.':'Server menolak waktu ini, jadi tidak masuk daftar online.');
   else if(r.m===undefined)set('ok',en?'✅ Sent to the online list.':'✅ Terkirim ke daftar online.');

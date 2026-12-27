@@ -41,3 +41,35 @@ $$;
 
 grant execute on function public.skate_time_submit(text, text, numeric) to anon, authenticated;
 grant execute on function public.skate_time_top(text) to anon, authenticated;
+
+-- Sejak v2.13 game memakai fungsi di bawah ini: waktu hanya diterima dari akun yang sedang login.
+-- Perlu tabel skate_accounts (akun) dan skate_best (rekor 200 m).
+-- Kirim waktu terbaik: hanya diterima dari akun yang sedang login (token sesi diperiksa).
+create or replace function public.skate_time_send(p_race text, p_name text, p_token text, p_time numeric)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare nm text; mn numeric; t numeric;
+begin
+  if p_race is null or p_race not in ('tt500','tt1000','ds200','dtt200') then
+    return jsonb_build_object('ok', false, 'err', 'race');
+  end if;
+  select a.name into nm from public.skate_accounts a
+   where a.name_key = lower(btrim(coalesce(p_name,''))) and p_token = any(a.tokens);
+  if not found then return jsonb_build_object('ok', false, 'err', 'session'); end if;
+  mn := case p_race when 'tt1000' then 45 when 'tt500' then 22 else 5 end;
+  if p_time is null or p_time < mn or p_time > 3600 then
+    return jsonb_build_object('ok', false, 'err', 'time');
+  end if;
+  nm := left(btrim(nm), 16); t := round(p_time, 3);
+  if p_race in ('ds200','dtt200') then
+    insert into public.skate_best as b (race, name, time_s, updated_at) values (p_race, nm, t, now())
+      on conflict (race, name) do update set time_s = excluded.time_s, updated_at = now()
+      where excluded.time_s < b.time_s;
+  else
+    insert into public.skate_times as s (race, name, time) values (p_race, nm, t)
+      on conflict (race, name) do update set time = excluded.time, created_at = now()
+      where excluded.time < s.time;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.skate_time_send(text, text, text, numeric) from public;
+grant execute on function public.skate_time_send(text, text, text, numeric) to anon, authenticated;
