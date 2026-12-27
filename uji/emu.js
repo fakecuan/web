@@ -59,7 +59,7 @@ const buka=()=>top(`setTimeout(()=>{const a=document.createElement('a');a.href='
  publish('baru.apk',17);fs.writeFileSync(REL+'tahan','1');console.log('game',await mulai());await klik('hRace');await sl(1500);await klik('hPlay');await sl(8000);
  let s=await st();ok('balapan berjalan (app.playing)',/LAIN.*playing/.test(s),s);fs.rmSync(REL+'tahan');let muncul=false;for(let i=0;i<6;i++){await sl(3000);if(/Versi baru/.test(texts(dump())))muncul=true}
  s=await st();ok('saat balapan jendela tidak muncul',!muncul&&/LAIN.*playing/.test(s),s);shot('b2-balapan');
- await klik('offlineExit');await sl(1500);await klik('exYes');await sl(1500);console.log('keluar',await st());for(let i=0;i<4&&!/UTAMA/.test(await st());i++){await top('__divaBack();1');await sl(1500)}ok('kembali ke menu utama: jendela muncul',await seen(/Versi baru tersedia/,20000));shot('b3-menu');stop();
+ await klik('offlineExit');await sl(1500);await klik('exYes');await sl(1500);console.log('keluar',await st());for(let i=0;i<4&&!/UTAMA/.test(await st());i++){await top('__divaBack();1');await sl(1500)}ok('kembali ke menu utama: jendela muncul',await seen(/Versi baru tersedia/,20000));shot('b3-menu');await tap(/^Nanti$/i);await sl(800);
  /* cek berkala di latar */
  home();await sl(1000);console.log(sh('cmd jobscheduler run -f '+PKG+' 9311'));const n=await until(()=>notifs().find(x=>/Diva Skate 1\.17 sudah ada/.test(x.t)),30000);ok('notifikasi versi baru',n,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('b4-notifikasi');
  ok('ketuk notifikasi',await tap(/Diva Skate 1\.17 sudah ada/));ok('layar pasang Android muncul',await seen(ASK,60000));await tap(INSTALL);ok('terpasang 1.17',await until(()=>ver()==='1.17',60000,1000),ver());
