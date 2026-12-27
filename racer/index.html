@@ -778,7 +778,7 @@ function setupIndividualHeat(active=true){
  if(active&&sp.runup)setToast('DOBBIN SPRINT','MULAI ANCANG-ANCANG 100 M');
 }
 let individualStarted=false,individualTimer=0,individualPhase='';
-function initRace(){gamePaused=false;const sp=GP.on?Object.assign({},spec(),{count:RK_N}):spec();lapLabel(sp.battle?'HP':sp.marathon?'CP':'LAP');if(sp.marathon)maraEnsureWorld(true,sp.tt?ttSeed():0);else if(TRACK.route)exitMarathonWorld();arenaSync(arenaWant());if(sp.team){tsInit();return}if(sp.individual){online=false;racers=[{id:0,name:cfg.playerName||'SKATER',color:COLORS[0],s:0,d:0,v:0,top:MAX_SPEED,alive:true,finished:false,fall:0,phase:0,ai:false,row:1}];player=racers[0];setupIndividualHeat(true);return}raceStartS=startS(cfg.race);if(sp.marathon)raceStartS=mS(0);const grid=startGrid(sp.count,raceStartS);itemsReset();racers=Array.from({length:sp.count},(_,i)=>({id:i,name:i===0?(cfg.playerName.trim()||'Kamu'):NAMES[i],color:COLORS[i],s:grid[i].s,d:grid[i].d,v:0,top:MAX_SPEED,alive:true,finished:false,fall:0,fallTime:0,imm:0,crashCooldown:0,phase:Math.random()*6,ai:i!==0,row:grid[i].row,finishTime:null,eliminatedAt:null,skill:.91+Math.random()*.09,stamina:1}));player=racers[0];foulCards=0;olSeenFoulAt=0;racers.forEach(r=>{r._startS=r.s;r._startD=r.d});racers.forEach((r,i)=>{if(i>0)r.skill=.99+((i*7)%2)*.01});if(typeof GL!=='undefined'){GL.goAt=0;GL.goTapped=false;GL.perfStartUntil=0}elapsed=0;countdown=3.9;$('foulCardValue').textContent='0/2';smoothSpeedCap=MAX_SPEED;steer=0;steerValue=0;updateSteerUI();lapNow=0;eliminations=0;finishOrder=[];toast='';if(sp.marathon){marathonReset();pack2Reset();if(sp.tt)ttReset()}if(sp.battle)battleReset();state='count';renderLeaderboard();$('overlay').style.display='none';updateOfflineRaceTools();}
+function initRace(){const drAgain=state==='race'||state==='count';droneEnd();gamePaused=false;const sp=GP.on?Object.assign({},spec(),{count:RK_N}):spec();lapLabel(sp.battle?'HP':sp.marathon?'CP':'LAP');if(sp.marathon)maraEnsureWorld(true,sp.tt?ttSeed():0);else if(TRACK.route)exitMarathonWorld();arenaSync(arenaWant());if(sp.team){tsInit();droneStart(drAgain);return}if(sp.individual){online=false;racers=[{id:0,name:cfg.playerName||'SKATER',color:COLORS[0],s:0,d:0,v:0,top:MAX_SPEED,alive:true,finished:false,fall:0,phase:0,ai:false,row:1}];player=racers[0];setupIndividualHeat(true);return}raceStartS=startS(cfg.race);if(sp.marathon)raceStartS=mS(0);const grid=startGrid(sp.count,raceStartS);itemsReset();racers=Array.from({length:sp.count},(_,i)=>({id:i,name:i===0?(cfg.playerName.trim()||'Kamu'):NAMES[i],color:COLORS[i],s:grid[i].s,d:grid[i].d,v:0,top:MAX_SPEED,alive:true,finished:false,fall:0,fallTime:0,imm:0,crashCooldown:0,phase:Math.random()*6,ai:i!==0,row:grid[i].row,finishTime:null,eliminatedAt:null,skill:.91+Math.random()*.09,stamina:1}));player=racers[0];foulCards=0;olSeenFoulAt=0;racers.forEach(r=>{r._startS=r.s;r._startD=r.d});racers.forEach((r,i)=>{if(i>0)r.skill=.99+((i*7)%2)*.01});if(typeof GL!=='undefined'){GL.goAt=0;GL.goTapped=false;GL.perfStartUntil=0}elapsed=0;countdown=3.9;$('foulCardValue').textContent='0/2';smoothSpeedCap=MAX_SPEED;steer=0;steerValue=0;updateSteerUI();lapNow=0;eliminations=0;finishOrder=[];toast='';if(sp.marathon){marathonReset();pack2Reset();if(sp.tt)ttReset()}if(sp.battle)battleReset();state='count';renderLeaderboard();$('overlay').style.display='none';updateOfflineRaceTools();droneStart(drAgain)}
 function updateOfflineRaceTools(){
  const el=$('offlineRaceTools');
  if(el)el.style.display=((state==='race'||state==='count'||state==='runup'))?'flex':'none';const rb=$('offlineRestart');if(rb)rb.style.display=online||GP.on?'none':'';const pb=$('offlinePause');if(pb)pb.style.display=online?'none':'';
@@ -949,7 +949,7 @@ function restartAfterFoul(){
  setToast('KARTU KUNING','JANGAN LEWATI GARIS SEBELUM GO!');sfx('crash');
  if(online&&olRoom){olSeenFoulAt=Date.now();olRoom.presence({ph:'race',s:+player.s.toFixed(1),d:+player.d.toFixed(1),v:0,fc:foulCards,ff:olSeenFoulAt,red:false,f:0,fn:null})}
 }
-function tap(){if(gamePaused)return;if(spec().team&&player&&player.tsHold)return;if(flowTap())return;
+function tap(){if(gamePaused||DRN.on)return;if(spec().team&&player&&player.tsHold)return;if(flowTap())return;
  if(!player||!player.alive||player.fall>0)return;
  if(state==='runup'||state==='count'){
   const cap=Math.max(1,smoothSpeedCap||MAX_SPEED),ratio=Math.min(1,player.v/cap),abs=Math.min(1,player.v/MAX_SPEED);
@@ -2797,7 +2797,7 @@ function pbStep(dt){if(gamePaused||!player||state!=='race'||TRACK.route||spec().
 function pbSave(t){if(!PB.key||!PB.smp.length)return;if(!PB.ghost||t<PB.ghost.t){try{localStorage.setItem(PB.key,JSON.stringify({t,smp:PB.smp}))}catch(e){}}}
 function pbRender(dt){if(!PB.gm)return;const m=PB.gm,g=PB.ghost;if(!fxRich()){m.g.visible=false;return}if(!g||!g.smp||!g.smp.length||state!=='race'){m.g.visible=false;return}const f=elapsed/.1,i=Math.min(g.smp.length-1,Math.floor(f));const q=g.smp[i];const s=raceStartS+q[0];m.g.visible=true;tpos(s,q[1],_t);m.g.scale.setScalar(.75);m.g.position.set(_t.x,elevU(s,q[1])+.35,_t.y);m.g.rotation.y=-_t.h;PB.ph=(PB.ph||0)+dt*9;glPose(m,PB.ph,'skate',.85,0,dt)}
 
-function fxFrame(dt,raceView){const rich=fxRich();try{wxFrame(dt)}catch(e){if(!WX.er){WX.er=1;console.warn('cuaca',e)}}try{pbStep(dt);pbRender(dt)}catch(e){}{const u=GL.uCheer||(GL.uCheer={value:0}),g=GL.lastLap||isFin()?1:0;u.value+=(g-u.value)*Math.min(1,dt*2)}if(rich&&GL.camFlashes&&raceView){const finD=player?Math.abs((finS()-player.s)/TRACK.perimeter*LAP_METERS):999;const near=isFin()||GL.lastLap||finD<85;for(const f of GL.camFlashes){const thr=near?.72:.92;const s=Math.sin(GL.t*17+f.ph);f.sp.visible=s>thr;if(f.sp.visible)f.sp.material.opacity=Math.min(1,(s-thr)/(1-thr))}}
+function fxFrame(dt,raceView){const rich=fxRich();try{wxFrame(dt)}catch(e){if(!WX.er){WX.er=1;console.warn('cuaca',e)}}try{pbStep(dt);pbRender(dt)}catch(e){}{const u=GL.uCheer||(GL.uCheer={value:0}),g=GL.lastLap||isFin()?1:0;u.value+=(g-u.value)*Math.min(1,dt*2)}if(rich&&GL.camFlashes&&raceView&&!DRN.on){const finD=player?Math.abs((finS()-player.s)/TRACK.perimeter*LAP_METERS):999;const near=isFin()||GL.lastLap||finD<85;for(const f of GL.camFlashes){const thr=near?.72:.92;const s=Math.sin(GL.t*17+f.ph);f.sp.visible=s>thr;if(f.sp.visible)f.sp.material.opacity=Math.min(1,(s-thr)/(1-thr))}}
  if(GL.skyFor!==GL.worldObjs||skyDirty())skyApply();else if(skyPick==='auto'){GL._skyChk=(GL._skyChk||0)+dt;if(GL._skyChk>10){GL._skyChk=0;if(skyNow()!==GL.skyK)skyApply()}}
  if(GL.fxObjs)for(const o of GL.fxObjs)o.visible=rich;
  if(GL.lampG){const on=rich&&(GL.lampLvl||0)>0;for(const s of GL.lampG)s.visible=on;if(GL.glowM)GL.glowM.opacity=GL.lampLvl||0}
@@ -2805,8 +2805,50 @@ function fxFrame(dt,raceView){const rich=fxRich();try{wxFrame(dt)}catch(e){if(!W
  try{fxTrails(dt,raceView)}catch(e){}try{fxSparks(dt,raceView)}catch(e){}}
 {const sb=$('skyBtn');if(sb){skyLabel();sb.addEventListener('click',()=>{try{audioReady();sfx('ui')}catch(e){}skyCycle()})}}
 
+/* ===== PEMBUKAAN DRONE: kamera mengitari stadion sebelum hitung mundur =====
+   Selama terbang, update() tidak dijalankan sama sekali: hitung mundur, start, stamina, bot, dan waktu lomba baru mulai sesudah kamera sampai.
+   Jalur dihitung dari ukuran lintasan (TRACK) dan letak barisan start, dan titik akhirnya persis kamera balapan, jadi arena lain bisa memakainya.
+   DRN_A: titik lewat [waktu 0-1, F, N, tinggi]. Dua titik pertama dihitung dari tengah lapangan, sisanya dari barisan start.
+   F = ke arah lomba, N = ke arah tengah lapangan. Satuan game, 10,31 = 1 meter. t = layar tegak, d = layar mendatar. */
+const DRN={on:false,t:0,T:6,fade:0,n:0,ms:0,last:0,slow:false,toast:''};
+const DRN_A={luar:{t:[[0,850,170,330],[.3,480,80,170],[.57,130,150,60],[.77,-34,120,38]],d:[[0,560,330,250],[.3,440,100,140],[.57,130,150,60],[.77,-34,120,38]]},
+ dalam:{t:[[0,410,80,72],[.3,335,40,66],[.57,115,128,46],[.77,-34,112,36]],d:[[0,330,110,70],[.3,300,40,62],[.57,115,128,46],[.77,-34,112,36]]}};
+function droneWant(){return GL.ok&&!online&&!TRACK.route&&!DRN.slow&&state==='count'&&!spec().individual&&!spec().marathon}
+function droneName(){const k=typeof arenaKey==='function'?arenaKey():arenaIn()?'indoor':'luar',a=ARN_LIST.find(q=>q.k===(ARN.on||k!=='indoor'?k:'luar'));return a?a.n:''}
+function droneStart(again){if(again||!droneWant())return;DRN.on=true;DRN.t=0;DRN.fade=1;DRN.n=DRN.ms=DRN.last=0;DRN.toast=toast;toast='';for(const f of GL.camFlashes||[])f.sp.visible=false;
+ let u=$('droneUI');if(!u){u=document.createElement('div');u.id='droneUI';u.innerHTML='<div class="drT"><b></b><span></span></div><button type="button" id="droneSkip"></button>';$('stage').appendChild(u);$('droneSkip').addEventListener('click',e=>{e.stopPropagation();audioReady();droneEnd(true)})}
+ const en=gameLang==='en';u.querySelector('b').textContent=GP.on?'DIVA SKATE ARENA':droneName();u.querySelector('span').textContent=spec().label||'';$('droneSkip').textContent=(en?'SKIP':'LEWATI')+' ▸▸';$('app').classList.add('drone')}
+function droneEnd(cut){if(!DRN.on)return;DRN.on=false;$('app').classList.remove('drone');if(cut)DRN.fade=.7;if(state==='count'&&DRN.toast){toast=DRN.toast;toastUntil=performance.now()+1100}DRN.toast=''}
+/* true = masih terbang, lomba belum boleh jalan */
+function droneTick(dt){if(!DRN.on)return false;if(state!=='count'||online){droneEnd();return false}
+ if(toast){DRN.toast=toast;toast=''}const n=performance.now(),d=n-DRN.last;DRN.last=n;DRN.t+=dt;
+ /* HP tidak kuat (rata-rata di bawah 16 gambar per detik): langsung ke garis start, dan tidak dipakai lagi sampai game dibuka ulang */
+ if(DRN.t>.7&&d<1000){DRN.n++;DRN.ms+=d;if(DRN.n>=14&&DRN.ms/DRN.n>62){DRN.slow=true;droneEnd(true);return false}}
+ if(DRN.t>=DRN.T){droneEnd();return false}return true}
+/* kurva halus lewat titik-titik berwaktu; kecepatan di titik akhir nol */
+function droneCurve(K,u,o){/* tinggi tidak boleh melewati titiknya, supaya kamera tidak masuk ke tanah (kamera 5 berakhir jauh di atas) */
+ const rata=(j,c)=>{const g=(K[j+1][c]-K[j-1][c])/(K[j+1][0]-K[j-1][0]);if(c!==3)return g;const p=(K[j][3]-K[j-1][3])/(K[j][0]-K[j-1][0]),q=(K[j+1][3]-K[j][3])/(K[j+1][0]-K[j][0]);return p*q<=0?0:Math.sign(g)*Math.min(Math.abs(g),3*Math.abs(p),3*Math.abs(q))};
+ let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const a=K[i],b=K[i+1],h=b[0]-a[0],x=Math.max(0,Math.min(1,(u-a[0])/h)),x2=x*x,x3=x2*x,m=(j,c)=>j===K.length-1?0:j===0?(K[1][c]-K[0][c])/(K[1][0]-K[0][0]):rata(j,c);
+ const f=c=>(2*x3-3*x2+1)*a[c]+(x3-2*x2+x)*h*m(i,c)+(3*x2-2*x3)*b[c]+(x3-x2)*h*m(i+1,c);return o.set(f(1),f(3),f(2))}
+function droneCam(cam){const T=THREE,V=DRN.v||(DRN.v={c:new T.Vector3(),l:new T.Vector3(),q:new T.Quaternion(),f:new T.Vector3()}),S=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*x*(x*(x*6-15)+10)};
+ const p=W<H?0:1,u=Math.min(1,DRN.t/DRN.T),A=DRN_A[arenaIn()?'dalam':'luar'][p?'d':'t'];
+ cam.updateMatrixWorld();V.c.copy(cam.position);V.q.copy(cam.quaternion);V.f.set(0,0,-1).applyQuaternion(V.q);const f1=cam.fov;
+ tpos(raceStartS-14,0,_t);const gx=_t.x,gz=_t.y,fx=Math.cos(_t.h),fz=Math.sin(_t.h),nx=fz,nz=-fx,at=(t,ox,oz,F,N,y)=>[t,ox+fx*F+nx*N,oz+fz*F+nz*N,y];
+ const P=A.map((k,i)=>i<2?at(k[0],0,0,k[1],k[2],k[3]):at(k[0],gx,gz,k[1],k[2],k[3]));P.push([1,V.c.x,V.c.z,V.c.y]);
+ const L=[at(0,gx*.25,gz*.25,0,0,arenaIn()?26:-10),at(A[1][0],gx*.6,gz*.6,0,0,8),at(A[2][0],gx,gz,10,-14,18),at(A[3][0],gx,gz,p?40:20,-4,15),at(.89,gx,gz,p?70:52,2,12),[1,V.c.x+V.f.x*150,V.c.z+V.f.z*150,V.c.y+V.f.y*150]];
+ cam.position.copy(droneCurve(P,u,V.l));droneCurve(L,u,V.l);cam.up.set(0,1,0);cam.lookAt(V.l);cam.quaternion.slerp(V.q,S(.84,1,u));
+ const f0=p?50:64;cam.fov=f0+(f1-f0)*S(.3,1,u);cam.updateProjectionMatrix()}
+function droneFade(dt){if(DRN.fade<=0)return;if(DRN.t>.05||!DRN.on)DRN.fade=Math.max(0,DRN.fade-dt*3.2);ctx.fillStyle='rgba(5,14,38,'+Math.min(1,DRN.fade).toFixed(3)+')';ctx.fillRect(0,0,W,H)}
+addEventListener('keydown',e=>{if(!DRN.on||!(e.code==='Space'||e.code==='Enter'||e.code==='NumpadEnter'))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){audioReady();droneEnd(true)}},true);
+{const s=document.createElement('style');s.textContent=`#droneUI{display:none;position:fixed;inset:0;z-index:9;pointer-events:none}#app.drone #droneUI{display:block}
+#app.drone #stage>*:not(canvas):not(#droneUI),#app.drone #controls,#app.drone #tsBtn,#app.drone #top{opacity:0!important;pointer-events:none!important}
+#droneUI .drT{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px));padding:8px 18px 8px 14px;border-left:5px solid #e8302a;background:linear-gradient(90deg,rgba(9,26,74,.86),rgba(9,26,74,.5) 75%,rgba(9,26,74,0));color:#fff;font-family:"Exo 2",system-ui,sans-serif;animation:drIn .5s .35s both}
+#droneUI .drT b{display:block;font:italic 900 clamp(20px,6vw,34px)/1.05 "Exo 2",system-ui,sans-serif}#droneUI .drT span{display:block;margin-top:3px;font:italic 800 clamp(12px,3.4vw,17px)/1.1 "Exo 2",system-ui,sans-serif;color:#ffd23f}
+#droneSkip{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));min-width:112px;min-height:48px;padding:0 18px;border-radius:24px;border:1.5px solid rgba(255,255,255,.65);background:rgba(9,26,74,.72);color:#fff;font:italic 900 15px/1 "Exo 2",system-ui,sans-serif;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+@keyframes drIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}@media(orientation:landscape){#droneUI .drT{bottom:calc(26px + env(safe-area-inset-bottom,0px))}}`;document.head.appendChild(s)}
+
 function drawGL(){if(GL.tagOn)return;pollGamepad();
- const tn=performance.now();let dtc=(tn-lastDrawT)/1000;lastDrawT=tn;if(!(dtc>0)||dtc>.25)dtc=.016;else perfStep(dtc);
+ const tn=performance.now();let dtc=(tn-lastDrawT)/1000;lastDrawT=tn;if(!(dtc>0)||dtc>.25)dtc=.016;else if(!DRN.on)perfStep(dtc);
  GL.t+=dtc;const cam=GL.cam,raceView=(state==='count'||state==='race'||state==='runup'||isFin())&&player&&racers.length;
  if(GL.startLines){const s0=startS(cfg.race),own=Math.abs(s0-finS())>1;for(const m of GL.startLines)m.visible=own&&Math.abs(m.userData.s0-s0)<1}else if(GL.startLine)GL.startLine.visible=cfg.race==='300'||cfg.race==='500';
  if(GL.crowd)for(const c of GL.crowd){c.visible=qual>0;if(c.userData.n)c.count=qual>1?c.userData.n:Math.ceil(c.userData.n*.6)}
@@ -2850,6 +2892,7 @@ function drawGL(){if(GL.tagOn)return;pollGamepad();
    cam.position.set(fx0+fx*(portrait?92:84)+rx*(10+sw),arenaIn()?Math.max(12,elevU(player.s+84,TRACK.width/2)+11):12,fz0+fz*(portrait?92:84)+rz*(10+sw));if(arenaIn())arenaClamp(cam,TRACK.radius+TRACK.width/2-7);cam.lookAt(fx0,15,fz0);cam.fov=portrait?40:30;
    cam.setViewOffset(W,H,0,(portrait?-.1:-.06)*H,W,H);cam.updateProjectionMatrix()}
   if(arenaIn())arenaClamp(cam);
+  if(DRN.on)droneCam(cam);
  }else{
   const av=state==='avatar'&&avDraft?avDraft:AVATAR,col=olMyColor||COLORS[0],nm=String(av.name||(acct&&acct.name)||cfg.playerName||'SKATER').toUpperCase().slice(0,10),key=glSkaterKey(col,av,nm);
   if(!GL.show||GL.show.key!==key){if(GL.show){GL.sc.remove(GL.show.g);glDisposeSkater(GL.show)}GL.show=glMakeSkater(col,av,{name:nm,res:1024});GL.show.key=key;GL.sc.add(GL.show.g)}
@@ -2874,7 +2917,7 @@ function drawGL(){if(GL.tagOn)return;pollGamepad();
  }
  if(GL.stands){const T=THREE,a=cam.position,b=GL._sp||(GL._sp=new T.Vector3()),ray=GL._ray||(GL._ray=new T.Ray()),dir=GL._dir||(GL._dir=new T.Vector3()),hit=GL._hit||(GL._hit=new T.Vector3());
   b.set(fx0,8,fz0);dir.subVectors(b,a);const dl=dir.length();dir.normalize();ray.set(a,dir);
-  for(const st of GL.stands){let blocked=false;if(raceView&&state!=='done'&&dl>1){const p=ray.intersectBox(st.box,hit);blocked=!!p&&a.distanceTo(p)<dl-4}
+  for(const st of GL.stands){let blocked=false;if(raceView&&state!=='done'&&dl>1&&!DRN.on){const p=ray.intersectBox(st.box,hit);blocked=!!p&&a.distanceTo(p)<dl-4}
    st.op+=((blocked?.1:1)-st.op)*Math.min(1,dtc*7);const o=st.op;for(const m of st.mats){m.opacity=o;m.depthWrite=o>.95}}}
  if(GL.sun){const sh=qual>1;GL.sun.castShadow=sh;GL.rnd.shadowMap.enabled=sh;{const so=GL.sunOff||[-180,330,150];GL.sun.position.set(fx0+so[0],so[1],fz0+so[2])}GL.sun.target.position.set(fx0,0,fz0);GL.sun.target.updateMatrixWorld()}
  if((GL.finSlowT||0)>0){GL.finSlowT=Math.max(0,GL.finSlowT-dtc);dtc*=.35}
@@ -2883,10 +2926,11 @@ function drawGL(){if(GL.tagOn)return;pollGamepad();
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
  if(raceView){const spd=Math.min(1,player.v/MAX_SPEED),CX=W/2,CY=H*.5,Fv=Math.min(W,H);
   if(spd>.6&&qual>0){ctx.strokeStyle='rgba(255,255,255,'+((spd-.6)*(qual===2&&GL.PP&&GL.ppOn!==false?.45:1.2)).toFixed(2)+')';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();const tm=tn*.004;for(let i=0;i<14;i++){const ang=i*.449+((i*7)%3)*.1,ph=(tm+i*.37)%1,r1=Fv*(.42+ph*.55),r2=r1+Fv*.16,cs=Math.cos(ang),sn=Math.sin(ang);ctx.moveTo(CX+cs*r1,CY+sn*r1*.85);ctx.lineTo(CX+cs*r2,CY+sn*r2*.85)}ctx.stroke()}
-  if(qual===2){const v=GL._v||(GL._v=new THREE.Vector3());ctx.textAlign='center';ctx.font='italic 800 10px "Exo 2",system-ui';ctx.lineJoin='round';for(const r of racers){if(r===player||!r.alive)continue;tpos(r.s,r.d,_t);const dx=_t.x-cam.position.x,dz=_t.y-cam.position.z;if(dx*dx+dz*dz>320*320)continue;v.set(_t.x,23+elevU(r.s,r.d),_t.y).project(cam);if(v.z>1||v.z<-1)continue;const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(y<70)continue;const tx=String(r.name).slice(0,10);ctx.lineWidth=2.5;ctx.strokeStyle='rgba(6,18,48,.7)';ctx.strokeText(tx,x,y-2.5);ctx.fillStyle='#fff';ctx.fillText(tx,x,y-2.5)}}
+  if(qual===2&&!DRN.on){const v=GL._v||(GL._v=new THREE.Vector3());ctx.textAlign='center';ctx.font='italic 800 10px "Exo 2",system-ui';ctx.lineJoin='round';for(const r of racers){if(r===player||!r.alive)continue;tpos(r.s,r.d,_t);const dx=_t.x-cam.position.x,dz=_t.y-cam.position.z;if(dx*dx+dz*dz>320*320)continue;v.set(_t.x,23+elevU(r.s,r.d),_t.y).project(cam);if(v.z>1||v.z<-1)continue;const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(y<70)continue;const tx=String(r.name).slice(0,10);ctx.lineWidth=2.5;ctx.strokeStyle='rgba(6,18,48,.7)';ctx.strokeText(tx,x,y-2.5);ctx.fillStyle='#fff';ctx.fillText(tx,x,y-2.5)}}
  }
  if(raceView){fxWind2D(dtc);fxCrash2D(dtc);}
- if(state==='count'){const n=Math.ceil(countdown);ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';const sz=Math.min(140,W*.28),k=1+(countdown%1)*.25;ctx.translate(W/2,H*.42);ctx.scale(k,k);ctx.font='italic 900 '+sz+'px "Exo 2",system-ui';ctx.lineJoin='round';ctx.lineWidth=sz*.12;ctx.strokeStyle='#0d2a66';ctx.shadowColor='rgba(232,48,42,.8)';ctx.shadowBlur=24;ctx.strokeText(n,0,0);ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.fillText(n,0,0);if(n===1){ctx.font='800 '+Math.max(12,Math.round(W*.03))+'px "Exo 2",system-ui';ctx.fillStyle='#ffd166';ctx.fillText(localStorage.getItem('skate_lang')==='en'?'READY TO TAP ON GO!':'SIAP TAP SAAT GO!',0,sz*.65)}ctx.restore()}
+ droneFade(dtc);
+ if(state==='count'&&!DRN.on){const n=Math.ceil(countdown);ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';const sz=Math.min(140,W*.28),k=1+(countdown%1)*.25;ctx.translate(W/2,H*.42);ctx.scale(k,k);ctx.font='italic 900 '+sz+'px "Exo 2",system-ui';ctx.lineJoin='round';ctx.lineWidth=sz*.12;ctx.strokeStyle='#0d2a66';ctx.shadowColor='rgba(232,48,42,.8)';ctx.shadowBlur=24;ctx.strokeText(n,0,0);ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.fillText(n,0,0);if(n===1){ctx.font='800 '+Math.max(12,Math.round(W*.03))+'px "Exo 2",system-ui';ctx.fillStyle='#ffd166';ctx.fillText(localStorage.getItem('skate_lang')==='en'?'READY TO TAP ON GO!':'SIAP TAP SAAT GO!',0,sz*.65)}ctx.restore()}
  if(toast&&raceView&&!isFin()){const left=toastUntil-performance.now();if(left>0){const [a,q]=toast.split('|'),b=TRACK.route&&state==='race'?'':q,go=a==='GO!',warn=/^(AWAS|KARTU|FOUL|DISKUAL|HP KRITIS)/.test(a),fs=go?26:W<H?13:14,y=W<H?Math.max(222,H*.258):88;ctx.save();ctx.globalAlpha=Math.min(1,left/220);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';const tx=(s,f,yy,c)=>{ctx.font=f;ctx.lineWidth=3;ctx.strokeStyle='rgba(6,18,48,.72)';ctx.strokeText(s,W/2,yy,W*.9);ctx.fillStyle=c;ctx.fillText(s,W/2,yy,W*.9)};tx(a,'italic 900 '+fs+'px "Exo 2",system-ui',y,warn?'#ffc04a':'#fff');if(b)tx(b,'italic 800 10.5px "Exo 2",system-ui',y+15,'#dcebff');ctx.restore()}}
  else if(toast&&performance.now()<toastUntil){const [a,b]=toast.split('|');ctx.save();ctx.textAlign='center';const tf=Math.round(Math.min(34,W*.06));ctx.font='italic 900 '+tf+'px "Exo 2",system-ui';const TY=raceView&&state==='race'?(W<H?Math.max(274,H*.325):Math.max(150,H*.25)):H*.43;let w=Math.max(ctx.measureText(a).width+40,160);if(b){const f=ctx.font;ctx.font='italic 800 '+Math.min(13,Math.round(W*.028))+'px "Exo 2",system-ui';w=Math.max(w,ctx.measureText(b).width+32);ctx.font=f}ctx.fillStyle=raceView&&state==='race'?'rgba(13,42,102,.42)':'rgba(13,42,102,.85)';ctx.beginPath();ctx.roundRect(W/2-w/2,TY-36,w,b?72:52,16);ctx.fill();ctx.fillStyle='rgba(232,48,42,.8)';ctx.fillRect(W/2-w/2+16,TY+(b?32:12),w-32,4);ctx.fillStyle='#fff';ctx.shadowColor='rgba(8,25,70,.85)';ctx.shadowBlur=6;ctx.fillText(a,W/2,TY);if(b){ctx.font='italic 800 '+Math.min(13,Math.round(W*.028))+'px "Exo 2",system-ui';ctx.fillStyle='#e6f0ff';ctx.fillText(b,W/2,TY+22)}ctx.restore()}
 }
@@ -2959,7 +3003,7 @@ function draw2D(){
 }
 
 {try{const hl=$('hudLeft');hl.appendChild($('leaderboard'));hl.appendChild($('energy'));hl.appendChild($('energyNotice'))}catch(e){}if(glInit())glResize();try{new ResizeObserver(()=>updateSteerUI()).observe($('steerPad'))}catch(e){}}
-function frame(now){if(TAGX.on){lastFrame=now;try{onlineTick(now)}catch(e){}requestAnimationFrame(frame);return}if((mmT++%3)===0)drawMinimap();updateOfflineRaceTools();updateAtk();{const mt=$('menuTools');if(mt)mt.style.display=(state==='menu'&&menuMain)?'flex':'none'}const dt=Math.min(.045,(now-lastFrame)/1000||.016);lastFrame=now;onlineTick(now);if(!gamePaused)update(dt);$('app').classList.toggle('playing',state==='count'||state==='race'||state==='runup');$('app').classList.toggle('main-menu',state==='menu');$('app').classList.toggle('avatar-mode',state==='avatar');$('app').classList.toggle('finish-mode',isFin()&&!!$('dialog').querySelector('.finWrap'));draw();requestAnimationFrame(frame)}
+function frame(now){if(TAGX.on){lastFrame=now;try{onlineTick(now)}catch(e){}requestAnimationFrame(frame);return}if((mmT++%3)===0)drawMinimap();updateOfflineRaceTools();updateAtk();{const mt=$('menuTools');if(mt)mt.style.display=(state==='menu'&&menuMain)?'flex':'none'}const dt=Math.min(.045,(now-lastFrame)/1000||.016);lastFrame=now;onlineTick(now);if(!gamePaused&&!droneTick(dt))update(dt);$('app').classList.toggle('playing',state==='count'||state==='race'||state==='runup');$('app').classList.toggle('main-menu',state==='menu');$('app').classList.toggle('avatar-mode',state==='avatar');$('app').classList.toggle('finish-mode',isFin()&&!!$('dialog').querySelector('.finWrap'));draw();requestAnimationFrame(frame)}
 
 // ===== AKUN, ROOM & MULTIPLAYER ONLINE =====
 const OL_FORMATS=['300','500','1000','elim','mara'];
@@ -4848,7 +4892,7 @@ function avDropdownify2(){const p=$('avPanel');if(!p)return;avRender();const L=p
 #flexSteer i{position:absolute;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#dfe8f3 60%,#b9c7d8);box-shadow:0 2px 8px #0005}
 #flexSteer:before,#flexSteer:after{position:absolute;top:50%;transform:translateY(-50%);color:#fff;font-size:14px;font-weight:900;opacity:.8}#flexSteer:before{content:'◀';left:8px}#flexSteer:after{content:'▶';right:8px}`;document.head.appendChild(st)})();
 const FS={id:null,x0:0,s0:0,el:null};
-function fsOn(){return document.getElementById('app').classList.contains('playing')&&(state==='race'||state==='count'||state==='runup')}
+function fsOn(){return !DRN.on&&document.getElementById('app').classList.contains('playing')&&(state==='race'||state==='count'||state==='runup')}
 function fsUI(x,y){let el=FS.el||(FS.el=document.getElementById('flexSteer'));if(!el){el=document.createElement('div');el.id='flexSteer';el.innerHTML='<i></i>';document.body.appendChild(el);FS.el=el}
  if(x==null){el.style.display='none';return}el.style.display='block';el.style.left=x+'px';el.style.top=y+'px';el.firstChild.style.left=(60+steerValue*42)+'px'}
 document.addEventListener('pointerdown',e=>{if(FS.id!==null||!fsOn())return;if(e.clientX>innerWidth*.5)return;
@@ -6436,9 +6480,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.16';
+const GAME_VER='2.17';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-27',i:'🎥',t:'v2.17: Pembukaan Drone',b:'Sebelum hitung mundur, kamera drone sekarang terbang memperlihatkan stadion, penonton, dan pembalap, lalu turun ke garis start. Berlaku untuk lomba offline di DIVA SKATE ARENA dan SUNTER, juga RANKED melawan komputer. Mau langsung balapan? Tekan LEWATI. Waktu lomba dan rekor tidak berubah.'},
  {d:'2026-12-27',i:'🏷️',t:'v2.16: Nama dan Gambar Arena',b:'Arena di Pilih Lomba sekarang tampil dengan gambar lintasannya, dan namanya baru: arena luar ruangan sekarang DIVA SKATE ARENA, dan arena dalam gedung sekarang SUNTER. Lintasan, rekor, dan pilihan arenamu tidak berubah.'},
  {d:'2026-12-27',i:'🏟️',t:'v2.15: Arena Indoor',b:'Di Pilih Lomba sekarang ada pilihan DIVA SKATE ARENA (luar ruangan) atau SUNTER (dalam gedung) untuk 300, 500, 1.000 m, Eliminasi, Team Sprint, Relay, dan Battle Arena. Lintasan dan rekornya sama, tapi balapannya di dalam gedung dengan tribun dan sorakan penonton, tanpa hujan dan angin. Khusus lomba offline.'},
  {d:'2026-12-27',i:'🔒',t:'v2.13: Rekor Lebih Aman',b:'Waktu Terbaik di 200, 500, dan 1.000 m sekarang dikirim memakai login akunmu, supaya setiap rekor tercatat pada pemiliknya. Kalau login sudah berakhir, waktumu tersimpan di HP dan dikirim setelah kamu masuk lagi.'}, 
