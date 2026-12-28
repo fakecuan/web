@@ -600,7 +600,7 @@ const SEND_EVERY_MS=110;                            // makin besar = makin hemat
   const notify=()=>{if(pend||closed)return;pend=true;setTimeout(()=>{pend=false;if(closed)return;const c={peers:api.peers(),joined:[],left:[],updated:[]};subs.forEach(f=>{try{f(c)}catch(e){}})},120)};
   ch.on('broadcast',{event:'st'},({payload})=>{if(!payload||!payload.id||payload.id===id||typeof payload.p!=='object')return;const now=Date.now(),cur=table.get(payload.id),js=JSON.stringify(payload.p);
    if(!cur||cur.js!==js){table.set(payload.id,{id:payload.id,st:Object.freeze(payload.p),js,upd:now,seen:now});notify()}else cur.seen=now});
-  ch.on('broadcast',{event:'bye'},({payload})=>{if(payload&&table.delete(payload.id))notify()});
+  const byes=new Set();ch.on('broadcast',{event:'bye'},({payload})=>{if(payload){byes.add(payload.id);if(table.delete(payload.id))notify()}});
   const chatSubs=new Set();
   ch.on('broadcast',{event:'chat'},({payload})=>{if(!payload||typeof payload.n!=='string'||typeof payload.t!=='string')return;chatSubs.forEach(fn=>{try{fn(payload)}catch(e){}})});
   await new Promise((res,rej)=>{
@@ -619,6 +619,7 @@ const SEND_EVERY_MS=110;                            // makin besar = makin hemat
     const wait=SEND_EVERY_MS-(Date.now()-lastSend);if(wait<=0)send();else if(!timer)timer=setTimeout(send,wait);notify();return Promise.resolve()},
    peers(){const out=[{peer:id,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:Object.assign({},mine),updatedAt:Date.now()}];
     for(const v of table.values())out.push({peer:v.id,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:v.st,updatedAt:v.upd});return out},
+   pamit(k){return byes.has(k)&&!table.has(k)},
    onPeers(fn){subs.add(fn);return()=>subs.delete(fn)},
    sendChat(payload){if(closed)return Promise.resolve();return ch.send({type:'broadcast',event:'chat',payload:{n:String(payload.n||'Pemain').slice(0,16),t:String(payload.t||'').slice(0,180),at:Date.now()}})},
    onChat(fn){chatSubs.add(fn);return()=>chatSubs.delete(fn)},
@@ -5669,7 +5670,7 @@ let lbErr='';
    Server juga memberi kunci (OV.room) untuk nama kanal lobi dan room, jadi versi yang berbeda batasnya tidak pernah bertemu. */
 const OV={st:'',min:'',room:'',at:0};let lbKey='';
 /* versi terendah yang balapannya cocok dengan versi ini. Selama batas di server masih lebih rendah, kunci lobi dan room memakai angka ini, jadi versi lama tidak pernah bertemu di satu balapan. */
-const NET_MIN='2.20';
+const NET_MIN='2.21';
 function netKey(k){const n=String(k||'').replace(/^v/,'').split('-').map(Number),m=NET_MIN.split('.').map(Number);for(let i=0;i<Math.max(n.length,m.length);i++){const d=(n[i]||0)-(m[i]||0);if(d)return d>0?k:'v'+m.join('-')}return k}
 async function onlineGate(age){
  if(OV.st&&Date.now()-OV.at<(age||0))return OV.st;
@@ -6129,7 +6130,7 @@ async function joinRoom(code,pw,opt){
  olRoom=rm;online=true;olCode=code;olMyReady=false;olElims=[];olChatMessages=[];olChatLastSent=0;if(olChatUnsub){olChatUnsub();olChatUnsub=null}if(olRoom.onChat)olChatUnsub=olRoom.onChat(addLobbyChatMessage);olLastGo='';olView='lobby';olMeta=null;olLbLast='';
  olMyPw=pw?sha256('rm|'+code+'|'+pw):'';
  const base={n:acct.name,jt:Date.now()-(opt.create?600000:0),pw:olMyPw,rd:false,ph:'lobby',rk:rkLoad().t};
- if(opt.create){olMeta={nm:opt.nm,pwh:olMyPw,rc:opt.rc,fill:true,ar:arKirim(opt.ar)};base.m=olMeta}
+ if(opt.create){olMeta={nm:opt.nm,pwh:olMyPw,rc:opt.rc,fill:true,ar:arKirim(opt.ar),kt:opt.kt?1:undefined};base.m=olMeta}
  olMyColor=COLORS[0];
  olRoom.presence(Object.assign({},base,{cc:olMyColor}));
  olUnsub=olRoom.onPeers(()=>{olSync();if(state==='lobby'){const used=usedRoomColors(true);if(used.has(olMyColor)){const free=COLORS.find(c=>!used.has(c));if(free){olMyColor=free;olRoom.presence({cc:free})}}renderLobby()}});
@@ -6140,7 +6141,7 @@ async function joinRoom(code,pw,opt){
   const m=h.presence.m;if(m.pwh&&m.pwh!==olMyPw)return fail('Password room salah.');
   if(h.presence.ph!=='lobby')return fail('Room sedang balapan. Coba lagi nanti.');
   if(olAll().filter(p=>!p.sameTab).length>=(OL_MAX[m.rc]||6))return fail('Room sudah penuh.');
-  olMeta=m;olLastGo=h.presence.go?h.presence.go.id:'';if(ARENA_ONLINE&&!TRACK.route&&arIkut(m.rc))arSync(arKunci(m.ar))}
+  olMeta=m;olLastGo=h.presence.go?h.presence.go.id:'';if(ARENA_ONLINE&&!TRACK.route&&arIkut(m.rc))arSync(arKunci(m.ar));if(m.kt){olMyReady=true;olRoom.presence({rd:true,bt:null})}}
  state='lobby';olSync();renderLobby(true)}
 function olSync(){
  if(!olRoom)return;const h=olHostP(olAll());if(!h)return;if(h.presence.m)olMeta=h.presence.m;
@@ -6180,7 +6181,7 @@ function renderLobby(force){
  const fmt=OL_FORMATS.map(k=>{const dis=!host||OL_MAX[k]<ps.length;return `<button class="choice ${rc===k?'sel':''}" data-rc="${k}" ${dis?'disabled style="opacity:.55"':''}>${OL_LBL[k]}<br><small>${isChampRc(k)?champDesc(k)+'<br>':''}maks ${OL_MAX[k]}</small></button>`}).join('');
  let action;
  if(host)action=`${individual?'<div class="mini">Nomor individual: peserta akan berlari bergantian. Tidak ada komputer.</div>':`<label class="chk"><input type="checkbox" id="lFill" ${fill?'checked':''}> Isi slot kosong dengan komputer (sampai ${max} pemain)</label>`}<button class="primary" id="lStart" ${canStart?'':'disabled style="opacity:.5"'}>MULAI ${individual?'GILIRAN INDIVIDUAL':'BALAP'} • ${humans.length} pemain${bots?' + '+bots+' komputer':''}</button>${waiting>0?`<div class="mini" style="margin-top:6px">${waiting} pemain berstatus BELUM tidak akan ikut balapan ini.</div>`:''}`;
- else action=`<button class="primary" id="lReady" ${idle?'':'disabled style="opacity:.5"'}>${!idle?'BALAPAN BERLANGSUNG...':(olMyReady?'BATAL SIAP':'SIAP!')}</button><div class="mini" style="margin-top:6px">Menunggu 👑 host memulai balapan.</div>`;
+ else action=`<button class="primary" id="lReady" ${idle?'':'disabled style="opacity:.5"'}>${!idle?'BALAPAN BERLANGSUNG...':(olMyReady?'BATAL SIAP':'SIAP!')}</button><div class="mini" style="margin-top:6px">${m.kt&&olMyReady?'Kamu otomatis SIAP.<br>':''}Menunggu 👑 host memulai balapan.</div>`;
  olDialog(`<h1>${m.pwh?'🔒 ':''}${escapeHTML(m.nm)}</h1><p>Kode room: <b>${olCode.toUpperCase()}</b> • ${m.pwh?'Private':'Publik'}. Ketuk nama pemain untuk melihat profil & statistik.</p><div class="sub">PEMAIN (${ps.length}/${max})</div>${rows}<div class="sub">💬 CHAT ROOM</div><div id="lChatMessages" style="height:150px;overflow-y:auto;background:#f5f6f8;border:1px solid #e1e4e8;border-radius:10px;padding:8px;text-align:left">${olChatMessages.length?olChatMessages.map(x=>`<div class="mini" style="padding:4px 2px;overflow-wrap:anywhere"><b>${escapeHTML(x.n)}</b> <span style="opacity:.55">${new Date(x.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span><div>${escapeHTML(x.t)}</div></div>`).join(''):'<div class="mini" style="opacity:.65;text-align:center;padding:48px 4px">Belum ada pesan. Sapa pemain lain!</div>'}</div><div style="display:flex;gap:6px;margin:7px 0 12px"><input id="lChatInput" class="playerNameInput" maxlength="180" autocomplete="off" placeholder="Tulis pesan..." style="flex:1;min-width:0;margin:0"><button class="btnS" id="lChatSend" style="flex:none">KIRIM</button></div>${ARENA_ONLINE&&arIkut(rc)?`<div class="sub">ARENA LOMBA</div>${arBaris(m.ar,host&&idle,'dipilih 👑 host')}`:''}<div class="sub">JARAK BALAP ${host?'(kamu 👑 yang memilih)':'(dipilih 👑 host)'}</div><div class="choices" style="grid-template-columns:repeat(4,1fr)">${fmt}</div>${rc==='tag'?`<div class="sub">📍 LOKASI ${host?'':'(dipilih 👑 host)'}</div>${host?`<div class="choices" style="grid-template-columns:repeat(3,1fr)">${[...TAG_LOCS.map(l=>[l.id,l.s]),['random','🎲 ACAK']].map(([k,n])=>`<button class="choice ${tagLoc===k?'sel':''}" data-tloc="${k}">${n}</button>`).join('')}</div>`:''}`:''}${action}<button class="secondary" id="lLeave" style="width:100%;margin-top:8px">🚪 KELUAR ROOM</button>`,force);
  $('dialog').querySelectorAll('[data-pf]').forEach(d=>d.onclick=()=>showProfile(d.dataset.pf));
  const colorBtn=$('myColorBtn'),colorDrop=$('myColorDrop');
@@ -6191,7 +6192,7 @@ function renderLobby(force){
  const f=$('lFill');if(f)f.onchange=()=>{olMeta=Object.assign({},olMeta,{fill:f.checked});olRoom.presence({m:olMeta});renderLobby()};
  $('dialog').querySelectorAll('[data-tloc]').forEach(b=>b.onclick=()=>{tagLoc=b.dataset.tloc;lsSet('skate3d_tagLoc',tagLoc);renderLobby()});
  bind('lStart',()=>{audioReady();hostStart()});
- bind('lReady',()=>{audioReady();olMyReady=!olMyReady;olRoom.presence({rd:olMyReady});renderLobby()});
+ bind('lReady',()=>{audioReady();olMyReady=!olMyReady;olRoom.presence({rd:olMyReady,bt:olMyReady?null:1});renderLobby()});
  bind('lLeave',()=>confirmExit('Kamu akan keluar dari room ini.',()=>roomListScreen()));
  bind('lChatSend',sendLobbyChat);
  const chatInput=$('lChatInput');if(chatInput)chatInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendLobbyChat()}});
@@ -8870,7 +8871,7 @@ const I18N_EN={
 'Multiplayer Online':'Online Multiplayer','Menghubungkan ke server...':'Connecting to server...','Menghubungkan...':'Connecting...','NAMA AKUN':'ACCOUNT NAME','PASSWORD':'PASSWORD','MASUK':'LOG IN','DAFTAR':'SIGN UP','MASUK / DAFTAR':'LOG IN / SIGN UP','ULANGI PASSWORD':'REPEAT PASSWORD','LOGOUT':'LOG OUT',
 'CARI TEMAN':'FIND FRIENDS','CARI ROOM':'FIND ROOM','CARI':'SEARCH','KIRIM':'SEND','HAPUS':'DELETE','LIHAT PROFIL':'VIEW PROFILE','AJAK MAIN':'INVITE TO PLAY','CHAT':'CHAT','TEMAN':'FRIENDS','TEMAN ONLINE':'FRIENDS ONLINE','PEMAIN ONLINE':'PLAYERS ONLINE','Memuat daftar...':'Loading list...',
 'ROOM AKTIF':'ACTIVE ROOMS','BUAT ROOM':'CREATE ROOM','Buat Room':'Create Room','NAMA ROOM':'ROOM NAME','PILIH LOMBA':'CHOOSE RACE','GABUNG':'JOIN','KELUAR ROOM':'LEAVE ROOM','KEMBALI KE ROOM':'BACK TO ROOM','KEMBALI KE LOBBY':'BACK TO LOBBY','Kode room:':'Room code:','CHAT ROOM':'ROOM CHAT',
-'Masuk ke room, mohon tunggu.':'Joining room, please wait.','Menunggu 👑 host memulai balapan.':'Waiting for 👑 host to start the race.','YAKIN MAU KELUAR?':'SURE YOU WANT TO LEAVE?','YA, KELUAR':'YES, LEAVE','BELUM SEMUA SIAP':'NOT EVERYONE IS READY','TUNGGU SIAP':'WAIT FOR READY','COBA LAGI':'TRY AGAIN',
+'Masuk ke room, mohon tunggu.':'Joining room, please wait.','Kamu otomatis SIAP.':'You are READY automatically.','Kamu otomatis SIAP. Mau batal? Keluar dari kotak.':'You are READY automatically. Want to cancel? Leave the box.','Menunggu 👑 host memulai balapan.':'Waiting for 👑 host to start the race.','YAKIN MAU KELUAR?':'SURE YOU WANT TO LEAVE?','YA, KELUAR':'YES, LEAVE','BELUM SEMUA SIAP':'NOT EVERYONE IS READY','TUNGGU SIAP':'WAIT FOR READY','COBA LAGI':'TRY AGAIN',
 'UNDANGAN MAIN':'GAME INVITE','Mau ikut?':'Want to join?','IKUT':'JOIN','TIDAK':'NO','PROFIL PEMAIN':'PLAYER PROFILE','Memuat profil...':'Loading profile...','TAMBAH TEMAN':'ADD FRIEND','+ TAMBAH TEMAN':'+ ADD FRIEND','Edit Profil':'Edit Profile','UNGGAH FOTO':'UPLOAD PHOTO','ATAU PILIH EMOJI':'OR PICK AN EMOJI','NAMA':'NAME','LOKASI':'LOCATION','STATUS':'STATUS',
 'NOTIFIKASI':'NOTIFICATIONS','Tidak ada notifikasi baru.':'No new notifications.','PEMBERITAHUAN':'NEWS','Belum ada pemberitahuan.':'No news yet.','LIHAT SEMUA ›':'SEE ALL ›','BARU':'NEW','STATISTIK':'STATS','TOTAL MAIN':'TOTAL PLAYED','EMAS':'GOLD','PERAK':'SILVER','PERUNGGU':'BRONZE','PEMAIN':'PLAYERS','TOTAL':'TOTAL',
 'KUCING & ANJING 🐱🐶':'CAT & DOG 🐱🐶','LAPANGAN SEKOLAH':'SCHOOL FIELD','MULAI MAIN':'START','MAIN LAGI':'PLAY AGAIN','SELESAI':'DONE','JADI PEMBURU':'BECOME THE HUNTER','TANGKAP':'CATCH','KABUR':'RUN',
@@ -8931,9 +8932,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.20';
+const GAME_VER='2.21';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-28',i:'✅',t:'v2.21: Otomatis SIAP di Kotak Lomba',b:'Di MAIN ONLINE, pemain yang masuk kotak lomba sekarang otomatis SIAP, jadi tidak ada yang tertinggal karena lupa menekan tombol. Lomba dimulai setelah semua peserta masuk. Lomba kedua dari kotak yang sama juga sudah dibetulkan. Mau batal? Keluar dari kotak sebelum hitung mundur habis, atau tekan BATAL SIAP.'},
 {d:'2026-12-28',i:'🌐',t:'v2.20: Pilih Arena di Main Online',b:'Lomba online sekarang bisa di 14 arena. Yang membuat lomba memilih arenanya lewat GANTI, dan semua peserta balapan di arena itu. Pembukaan drone juga ada di MAIN ONLINE dan RANKED. Semua pemain tetap start bersamaan: tombol LEWATI hanya melewati gambarnya. Tikungan di Diva Skate Arena dan Sunter sekarang setinggi 1,5 meter, naiknya pelan dan turunnya pelan. RANKED dan WAKTU TERBAIK tetap di Diva Skate Arena, dan daftar rekor tidak berubah. Semua pemain online harus memakai versi baru, dan game memperbarui diri sendiri.'},
  {d:'2026-12-28',i:'🏟️',t:'v2.19: 12 Arena Baru',b:'Sekarang ada 14 arena: Diva Skate Arena, Sunter, dan arena baru di Tambun, Bekasi, Bandung, Semarang, Bantul, Malang, Sidoarjo, Palembang, Medan, Pekanbaru, Pariaman, dan Jayapura. Pilih di LOMBA lewat tombol GANTI. Semua lintasannya 200 meter, tetapi bentuk dan suasananya berbeda. Sebelum lomba, kamera terbang dari pintu masuk, naik tinggi, lalu turun ke garis start. Mau langsung balapan? Tekan LEWATI. Di lobi MAIN ONLINE, tombol GANTI ARENA mengubah arena di layarmu sendiri. Lomba online dan ranked tetap di Diva Skate Arena, dan daftar WAKTU TERBAIK tidak berubah.'},
  {d:'2026-12-27',i:'🔄',t:'v2.18: Game Memperbarui Diri Sendiri',b:'Kalau ada versi baru, game sekarang mengambilnya sendiri lalu kembali ke tempatmu tadi. Untuk RANKED dan MAIN ONLINE, versi game semua pemain harus sama, supaya aturannya juga sama. Lomba offline dan Kota Bebas tetap bisa dimainkan tanpa internet. Akun, bintang, dan rekormu tidak berubah.'},
@@ -9289,7 +9291,7 @@ async function gProfileBox(note){
   gProfileBox(x.ok?'Berhasil! Sekarang kamu bisa masuk dengan Google.':gErr(x))})}
 
 /* ===== LAPANGAN ONLINE: pemain berkumpul di tengah lapangan, kotak lomba, balon chat ===== */
-const HUB_CD=5000;
+const HUB_CD=5000,HUB_KODE=new Map(); /* kode lomba dari kotak: waktu pertama terlihat, 0 = sudah diikuti */
 const HUB={cd:null,cdSeen:new Map(),on:false,x:0,z:0,h:-Math.PI/2,v:0,ph:0,pad:'',padT:0,lastPad:'',joy:null,keys:{},sentAt:0,sent:'',models:new Map(),view:new Map(),bub:new Map(),seenB:new Map(),followed:'',startSent:null,g:null,padM:[]};
 
 /* ===== KEJUARAAN ONLINE: Pendek (300, 500, Team Sprint) & Panjang (1.000, Elimination, Relay) ===== */
@@ -9516,8 +9518,8 @@ function hubTick(dt){
  // ikut tanding saat host kotakku memulai
  const peers=hubPeers();
  if(HUB.pad&&!HUB.followed){for(const p of peers){const s=p.h&&p.h.s;if(!s||s.p!==HUB.pad||typeof s.c!=='string'||!/^[a-z0-9]{3,8}$/.test(s.c))continue;
-   if(Date.now()-(+s.at||0)>25000)continue;if(!Array.isArray(s.who)||!acct||!s.who.includes(acct.name))continue;
-   HUB.followed=s.c;HUB.padRoom=s.c;hubExit();joinRoom(s.c,'');return}}
+   {const t=HUB_KODE.get(s.c);if(t===0||t&&Date.now()-t>25000)continue;if(!t)HUB_KODE.set(s.c,Date.now())}if(!Array.isArray(s.who)||!acct||!s.who.includes(acct.name))continue;
+   HUB_KODE.set(s.c,0);HUB.padSeenRace=false;HUB.followed=s.c;HUB.padRoom=s.c;hubExit();joinRoom(s.c,'');return}}
  // hitung mundur host
  if(HUB.cd){if(HUB.cd.p!==HUB.pad){HUB.cd=null;hubPresence(true)}else if(Date.now()>=HUB.cd.end){const pad=HUB_PADS.find(p=>p.id===HUB.pad);HUB.cd=null;
    const L=hubPadMembers(pad.id,peers);if(L[0]&&L[0].me){hubStart(pad,L.slice(0,pad.mx));return}}}
@@ -9536,15 +9538,15 @@ function hubPadUI(peers){const el=$('hubPad');if(!el)return;
   (cut?`<div style="margin-top:5px;color:#ffd36b">Kotak penuh. Kamu antre, ikut di pertandingan berikutnya.</div>`:
    secs?`<div style="margin-top:6px;text-align:center;font:italic 900 22px/1.1 'Exo 2',system-ui;color:#ffe36b">⏱ MULAI DALAM ${secs}</div><div style="text-align:center;font-size:11px;opacity:.85">Masih bisa ikut: masuk ke kotak ini sekarang!</div>${iHost?'<button class="hubStart" id="hubCancel" style="background:#5b6b86">✖ BATAL</button>':''}`:
    iHost?`<button class="hubStart" id="hubGo">▶ MULAI PERTANDINGAN</button><div style="opacity:.8;margin-top:4px;font-size:11px">Kamu host karena pertama masuk kotak ini. Pemain lain di kotak ikut otomatis.</div>`:
-   `<div style="margin-top:5px;color:#bfe0ff">⏳ Menunggu host <b style="font-size:12px">${escapeHTML(host?host.name:'')}</b> memulai…</div>`);
+   `<div style="margin-top:5px;color:#bfe0ff">⏳ Menunggu host <b style="font-size:12px">${escapeHTML(host?host.name:'')}</b> memulai…</div><div style="opacity:.8;margin-top:3px;font-size:11px">Kamu otomatis SIAP. Mau batal? Keluar dari kotak.</div>`);
  const go=$('hubGo');if(go)go.onclick=()=>{const t=Date.now();HUB.cd={p:pad.id,id:t,end:t+HUB_CD};hubPresence(true)};
  const cn=$('hubCancel');if(cn)cn.onclick=()=>{HUB.cd=null;hubPresence(true)}}
 function hubStart(pad,members){if(!lbRoom||!acct)return;if(!TRACK.route){const c=hubKe(HUB.x,HUB.z);arSync(ARENA_ONLINE&&arIkut(pad.id)?LOBI.r:'luar');const q=hubDari(c.x,c.z);HUB.x=q.x;HUB.z=q.z}
  let code='';const used=new Set(lobbyRooms().rooms.map(r=>r.c));do{code=(Math.random().toString(36)+'abcde').replace(/[^a-z0-9]/g,'').slice(1,6)}while(used.has(code));
  HUB.startSent={p:pad.id,c:code,at:Date.now(),who:members.map(m=>m.me?acct.name:m.name)};
- HUB.autoStart={c:code,want:members.length,at:Date.now()};
- hubPresence(true);HUB.followed=code;HUB.padRoom=code;
- setTimeout(()=>{if(lbRoom)try{lbRoom.presence({h:{s:HUB.startSent}})}catch(e){}hubExit();joinRoom(code,'',{create:true,nm:'Kotak '+pad.lbl,rc:pad.id,ar:LOBI.r})},350)}
+ HUB.autoStart={c:code,p:pad.id,who:members.map(m=>({n:m.me?acct.name:m.name,id:m.id,me:!!m.me})),datang:{},at:Date.now()};
+ hubPresence(true);HUB.padSeenRace=false;HUB.followed=code;HUB.padRoom=code;
+ setTimeout(()=>{if(lbRoom)try{lbRoom.presence({h:{s:HUB.startSent}})}catch(e){}hubExit();joinRoom(code,'',{create:true,nm:'Kotak '+pad.lbl,rc:pad.id,ar:LOBI.r,kt:1})},350)}
 
 /* ---------- 3D: kotak lomba & pemain ---------- */
 function hubPadTex(p,W2){return glCanvasTex(W2,212,(x,w,h)=>{x.fillStyle='rgba(255,255,255,.18)';x.fillRect(0,0,w,h);x.lineWidth=14;x.strokeStyle=p.col;x.strokeRect(7,7,w-14,h-14);
@@ -9651,13 +9653,22 @@ function hubSpectators(dt){const keep=new Set();
   const cp=hubDari(c.x,c.z);m.g.scale.setScalar(.75);m.g.position.set(cp.x,lapY()+.35,cp.z);m.g.rotation.order='YXZ';m.g.rotation.x=0;m.g.rotation.y=-c.h;glPose(m,c.ph,h.m?'skate':'idle',.5,0,dt);m.g.visible=true}
  for(const [k,m] of HUB_SPEC)if(!keep.has(k)){GL.sc.remove(m.g);glDisposeSkater(m);HUB_SPEC.delete(k)}}
 
-/* host dari kotak lomba langsung memulai pertandingan tanpa menunggu di lobby room */
+/* host dari kotak lomba langsung memulai pertandingan tanpa menunggu di lobby room.
+   Yang ditunggu: peserta yang masih di kotak atau sedang masuk (paling lama 15 detik), dan yang sudah di room tetapi masih membangun arena (paling lama 20 detik).
+   HP yang macet lebih dari 5 detik hilang sebentar dari daftar, jadi yang hilang tanpa pamit tetap ditunggu.
+   Yang tidak ditunggu: yang keluar dari kotak, keluar dari room, menutup game, atau menekan BATAL SIAP. */
+function hubTunggu(a){const di=olViewers(),nama=new Set(di.map(olNameOf)),L=lbRoom?lbRoom.peers():[];for(const p of di)a.datang[olNameOf(p)]=p.peer;let jalan=0,siapkan=0;
+ for(const m of a.who){const n=cleanTxt(m.n,16);if(m.me||nama.has(n))continue;const h=((L.find(q=>q.peer===m.id)||{}).presence||{}).h,dl=h&&typeof h.x==='number',id=a.datang[n];
+  if(lbRoom&&lbRoom.pamit&&lbRoom.pamit(m.id))continue;
+  if(id){if(!dl&&!(olRoom.pamit&&olRoom.pamit(id)))siapkan++}else if(!dl||h.p===a.p)jalan++}
+ for(const p of di)if(!p.sameTab&&p.presence.ph==='lobby'&&p.presence.rd!==true&&!p.presence.bt)siapkan++;
+ return{jalan,siapkan}}
 function hubAutoStart(){const a=HUB.autoStart;if(!a)return;const age=Date.now()-a.at;
- if(age>25000||!online&&age>8000){HUB.autoStart=null;return}
+ if(age>30000||!online&&age>8000){HUB.autoStart=null;return}
  if(state==='race'||state==='count'||state==='runup'){HUB.autoStart=null;return}
  const b=$('lStart');if(!b||b.disabled||typeof hostStart!=='function'||typeof iAmHost!=='function'||!iAmHost())return;
- let n=0;try{n=olViewers().length}catch(e){}
- if(n>=a.want||age>7000){HUB.autoStart=null;try{audioReady()}catch(e){}hostStart()}}
+ let t={jalan:0,siapkan:0};try{t=hubTunggu(a)}catch(e){console.warn('tunggu',e)}
+ if((!t.jalan||age>15000)&&(!t.siapkan||age>20000)){HUB.autoStart=null;try{audioReady()}catch(e){}hostStart(true)}}
 
 /* ---------- sambungan ke loop gambar & navigasi ---------- */
 {const _d=drawGL;drawGL=function(){
