@@ -857,7 +857,7 @@ function setupIndividualHeat(active=true){
  raceStartS=startS(cfg.race);itemsReset();
  if(!player)return;
  player.s=raceStartS-(sp.runup?TRACK.perimeter/2:12);player.d=0;player.v=0;player.alive=true;player.finished=false;player.finishTime=null;player.fall=0;player._startS=player.s;player._startD=0;
- racers=[player];foulCards=0;if(typeof GL!=='undefined'){GL.goAt=0;GL.goTapped=false;GL.perfStartUntil=0}elapsed=0;countdown=3.9;energy=100;energyZone='g';smoothSpeedCap=MAX_SPEED;lastTapAt=0;steer=0;steerValue=0;updateSteerUI();finishOrder=[];individualStarted=false;individualTimer=0;individualPhase=sp.runup?'runup':'count';state=active?(sp.runup?'runup':'count'):'soloWait';
+ racers=[player];foulCards=0;if(typeof GL!=='undefined'){GL.goAt=0;GL.goTapped=false;GL.perfStartUntil=0}elapsed=0;countdown=3.9;energy=100;enReset();energyZone='g';smoothSpeedCap=MAX_SPEED;lastTapAt=0;steer=0;steerValue=0;updateSteerUI();finishOrder=[];individualStarted=false;individualTimer=0;individualPhase=sp.runup?'runup':'count';state=active?(sp.runup?'runup':'count'):'soloWait';
  $('foulCardValue').textContent='0/2';renderLeaderboard();$('overlay').style.display='none';updateOfflineRaceTools();
  if(active&&sp.runup)setToast('DOBBIN SPRINT','MULAI ANCANG-ANCANG 100 M');
 }
@@ -9011,9 +9011,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.23';
+const GAME_VER='2.24';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-28',i:'⚡',t:'v2.24: Sprint Penuh di Dobbin Sprint',b:'Dobbin Sprint 200 M sekarang selalu mulai dengan Sprint penuh. Sebelumnya, sisa Sprint dari lomba yang baru selesai terbawa ke ancang-ancang, jadi waktumu bisa lebih lambat. Lomba lain dan daftar rekor tidak berubah.',act:'best'},
  {d:'2026-12-28',i:'⏱️',t:'v2.23: Pilih Arena di Waktu Terbaik',b:'Di menu WAKTU TERBAIK sekarang ada tombol GANTI, jadi kamu bisa mengejar rekor 200, 500, dan 1.000 meter di salah satu dari 14 arena, tidak hanya di Diva Skate Arena. Pilihan arenamu diingat. Daftar rekornya tetap satu untuk semua arena, dan rekor lamamu tidak berubah.',act:'best'},
  {d:'2026-12-28',i:'🎵',t:'v2.22: Musik Baru',b:'Sekarang ada musik di menu, lobi, hasil lomba, dan saat jalan-jalan di Kota Bebas, lalu musik yang lebih kencang selama pembukaan drone. Saat lomba tidak ada musik, jadi kamu bisa fokus. Musiknya menyala sendiri dengan suara pelan. Mau mematikan atau mengatur volumenya? Tekan tombol suara di menu utama. Pilihanmu diingat. Lagu menu: Love Love Love oleh HoliznaCC0.'},
  {d:'2026-12-28',i:'✅',t:'v2.21: Otomatis SIAP di Kotak Lomba',b:'Di MAIN ONLINE, pemain yang masuk kotak lomba sekarang otomatis SIAP, jadi tidak ada yang tertinggal karena lupa menekan tombol. Lomba dimulai setelah semua peserta masuk. Lomba kedua dari kotak yang sama juga sudah dibetulkan. Mau batal? Keluar dari kotak sebelum hitung mundur habis, atau tekan BATAL SIAP.'},
