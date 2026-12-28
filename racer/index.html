@@ -1674,7 +1674,7 @@ function arenaIn(){return (ARN.on||CTY.on==='jayapura')&&!TRACK.route&&!GL.tagOn
 function arenaKey(){return CTY.pick||(ARN.pick?'indoor':'luar')}
 function arenaPick(){return CTY.pick||(ARN.pick?'indoor':'')}
 function ctyIn(){return !!CTY.on&&!TRACK.route&&!GL.tagOn}
-function arenaWant(){return !online&&!GP.on&&ARN_RC.includes(cfg.race)&&!(CTY.pick&&trackId!=='oval')?arenaPick():''}
+function arenaWant(){if(!online&&!GP.on&&BEST_RACES.includes(cfg.race))return BESTA.k==='luar'?'':BESTA.k;return !online&&!GP.on&&ARN_RC.includes(cfg.race)&&!(CTY.pick&&trackId!=='oval')?arenaPick():''}
 /* bentuk lintasan mengikuti arena yang aktif */
 function ctyShape(){if(TRACK.route)return;const q=CTY.on?CTY.A[CTY.on].R:(TRACK_PRESETS[trackId]||TRACK_PRESETS.oval).radius;if(TRACK.rIn===q)return;TRACK.rIn=q;TRACK.radius=q+TRACK.width/2;TRACK.arc=Math.PI*q;TRACK.straight=(TRACK.perimeter-2*TRACK.arc)/2;stdRecalc()}
 /* keluar dari arena kota tanpa membangun dunia (marathon membangun dunianya sendiri) */
@@ -5238,6 +5238,7 @@ function droneCurve(K,u,o){/* tinggi tidak boleh melewati titiknya, supaya kamer
  const rata=(j,c)=>{const g=(K[j+1][c]-K[j-1][c])/(K[j+1][0]-K[j-1][0]);if(c!==3&&!(K.g&&j===1))return g;const p=(K[j][3]-K[j-1][3])/(K[j][0]-K[j-1][0]),q=(K[j+1][3]-K[j][3])/(K[j+1][0]-K[j][0]);return p*q<=0?0:Math.sign(g)*Math.min(Math.abs(g),3*Math.abs(p),3*Math.abs(q))};
  let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const a=K[i],b=K[i+1],h=b[0]-a[0],x=Math.max(0,Math.min(1,(u-a[0])/h)),x2=x*x,x3=x2*x,m=(j,c)=>j===K.length-1?0:j===0?(K[1][c]-K[0][c])/(K[1][0]-K[0][0]):rata(j,c);
  const f=c=>(2*x3-3*x2+1)*a[c]+(x3-2*x2+x)*h*m(i,c)+(3*x2-2*x3)*b[c]+(x3-x2)*h*m(i+1,c);return o.set(f(1),f(3),f(2))}
+function droneDtt(A){return cfg.race==='dtt200'&&['sidoarjo','pekanbaru'].includes(droneKey())?A.map(k=>k[0]>8&&k[3]<150?[k[0],k[1],k[2]*(k[0]<9?.42:.48),k[0]<9?86:k[3]]:k):A}
 function droneCam(cam){if(DRN.skip)return;const T=THREE,V=DRN.v||(DRN.v={c:new T.Vector3(),l:new T.Vector3(),q:new T.Quaternion(),f:new T.Vector3()}),S=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*x*(x*(x*6-15)+10)};
  const sh0=!droneHasGate(),p=W<H?0:1,u=Math.min(1,DRN.t/DRN.T),C=droneArena(),A0=C[p?'d':'t'];
  cam.updateMatrixWorld();V.c.copy(cam.position);V.q.copy(cam.quaternion);V.f.set(0,0,-1).applyQuaternion(V.q);const f1=cam.fov;
@@ -5245,7 +5246,7 @@ function droneCam(cam){if(DRN.skip)return;const T=THREE,V=DRN.v||(DRN.v={c:new T
   const h=Math.hypot(V.f.x,V.f.z)||1,fx=V.f.x/h,fz=V.f.z/h;tpos(player.s+900,0,_t);const ax=_t.x,az=_t.y;tpos(player.s+330,0,_t);
   cam.position.copy(droneCurve([[0,V.c.x-fx*150,V.c.z-fz*150,V.c.y+210],[.5,V.c.x-fx*70,V.c.z-fz*70,V.c.y+85],[1,V.c.x,V.c.z,V.c.y]],u,V.l));
   droneCurve([[0,ax,az,0],[.5,_t.x,_t.y,6],[1,V.c.x+V.f.x*150,V.c.z+V.f.z*150,V.c.y+V.f.y*150]],u,V.l);cam.up.set(0,1,0);cam.lookAt(V.l);cam.quaternion.slerp(V.q,S(.7,1,u));cam.fov=(p?50:64)+(f1-(p?50:64))*S(.3,1,u);cam.updateProjectionMatrix();return}
- tpos(spec().individual?player.s:raceStartS-14,0,_t);const gx=_t.x,gz=_t.y,fx=Math.cos(_t.h),fz=Math.sin(_t.h),nx=fz,nz=-fx,dr=C.dir||1,A1=C.kota?A0[gz<0?0:1]:A0,A=fx*dr<0&&!sh0&&C.f!==0?[A1[0],...(C.f||DRN_F.map(k=>k[3]>150?[k[0],k[1]*dr,k[2],k[3]]:k))]:A1,ad=A.length===5?1:0,T0=DRN.T,sh=droneHasGate()?0:DRN_TJ,tt=q=>(q-sh)/T0,sg=C.abs||gz<0?1:-1,at=(t,ox,oz,F,N,y)=>[tt(t),ox+fx*F+nx*N,oz+fz*F+nz*N,y];
+ tpos(spec().individual?player.s:raceStartS-14,0,_t);const gx=_t.x,gz=_t.y,fx=Math.cos(_t.h),fz=Math.sin(_t.h),nx=fz,nz=-fx,dr=C.dir||1,A1=C.kota?A0[gz<0?0:1]:A0,A=droneDtt(fx*dr<0&&!sh0&&C.f!==0?[A1[0],...(C.f||DRN_F.map(k=>k[3]>150?[k[0],k[1]*dr,k[2],k[3]]:k))]:A1),ad=A.length===5?1:0,T0=DRN.T,sh=droneHasGate()?0:DRN_TJ,tt=q=>(q-sh)/T0,sg=C.abs||gz<0?1:-1,at=(t,ox,oz,F,N,y)=>[tt(t),ox+fx*F+nx*N,oz+fz*F+nz*N,y];
  const P=A.map((k,i)=>k[3]>150?[tt(k[0]),C.tetap?k[1]*Math.sign(fx):k[1],!i&&C.z0?C.z0[sg>0?0:1]:k[2]*(C.tetap||C.zf===1||C.zf===2&&k[3]>500?1:sg),k[3]]:at(k[0],gx,gz,k[1],k[2],k[3])),G=sh?null:C.g[p?'d':'t'];P.push([1,V.c.x,V.c.z,V.c.y]);
  const L=[[P[0][0],0,0,p?-30:0],[P[1][0],gx*.8,gz*.8,8],...(ad?[at(A[2][0],gx,gz,6,-6,14)]:[]),at(A[2+ad][0],gx,gz,10,-14,18),at(A[3+ad][0],gx,gz,p?40:20,-4,15),at(DRN_T-.66,gx,gz,p?70:52,2,12),[1,V.c.x+V.f.x*150,V.c.z+V.f.z*150,V.c.y+V.f.y*150]];
  if(G){const m=(t,q)=>[tt(t),q[0],q[2]*(C.z?1:sg),q[1]];P.unshift(m(0,G[0]),m(2.7,G[1]));L.unshift(m(0,G[2]),m(2.7,G[3]))}else{P.unshift([0,P[0][1]*1.1,P[0][2]*1.1,P[0][3]*1.1]);L.unshift([0,0,0,0])}P.g=L.g=!!G;
@@ -7510,7 +7511,7 @@ bestPlayerTap=async function(name){
 /* Tutup jendela melayang yang paling atas. Jangan pakai offsetParent di sini: nilainya selalu null untuk position:fixed. */
 function backModal(){
  const seen=m=>!!m&&getComputedStyle(m).display!=='none',z=m=>+getComputedStyle(m).zIndex||0;
- const m=['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal'].map(id=>document.getElementById(id)).filter(seen)
+ const m=['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal','arModal'].map(id=>document.getElementById(id)).filter(seen)
   .sort((a,b)=>z(b)-z(a)||((a.compareDocumentPosition(b)&4)?1:-1))[0];
  if(!m)return false;
  const no=$({exitConfirm:'exNo',inviteModal:'invNo',readyPrompt:'rpWait'}[m.id]||'');
@@ -9010,9 +9011,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.22';
+const GAME_VER='2.23';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-28',i:'⏱️',t:'v2.23: Pilih Arena di Waktu Terbaik',b:'Di menu WAKTU TERBAIK sekarang ada tombol GANTI, jadi kamu bisa mengejar rekor 200, 500, dan 1.000 meter di salah satu dari 14 arena, tidak hanya di Diva Skate Arena. Pilihan arenamu diingat. Daftar rekornya tetap satu untuk semua arena, dan rekor lamamu tidak berubah.',act:'best'},
  {d:'2026-12-28',i:'🎵',t:'v2.22: Musik Baru',b:'Sekarang ada musik di menu, lobi, hasil lomba, dan saat jalan-jalan di Kota Bebas, lalu musik yang lebih kencang selama pembukaan drone. Saat lomba tidak ada musik, jadi kamu bisa fokus. Musiknya menyala sendiri dengan suara pelan. Mau mematikan atau mengatur volumenya? Tekan tombol suara di menu utama. Pilihanmu diingat. Lagu menu: Love Love Love oleh HoliznaCC0.'},
  {d:'2026-12-28',i:'✅',t:'v2.21: Otomatis SIAP di Kotak Lomba',b:'Di MAIN ONLINE, pemain yang masuk kotak lomba sekarang otomatis SIAP, jadi tidak ada yang tertinggal karena lupa menekan tombol. Lomba dimulai setelah semua peserta masuk. Lomba kedua dari kotak yang sama juga sudah dibetulkan. Mau batal? Keluar dari kotak sebelum hitung mundur habis, atau tekan BATAL SIAP.'},
 {d:'2026-12-28',i:'🌐',t:'v2.20: Pilih Arena di Main Online',b:'Lomba online sekarang bisa di 14 arena. Yang membuat lomba memilih arenanya lewat GANTI, dan semua peserta balapan di arena itu. Pembukaan drone juga ada di MAIN ONLINE dan RANKED. Semua pemain tetap start bersamaan: tombol LEWATI hanya melewati gambarnya. Tikungan di Diva Skate Arena dan Sunter sekarang setinggi 1,5 meter, naiknya pelan dan turunnya pelan. RANKED dan WAKTU TERBAIK tetap di Diva Skate Arena, dan daftar rekor tidak berubah. Semua pemain online harus memakai versi baru, dan game memperbarui diri sendiri.'},
@@ -9183,6 +9185,12 @@ raceSpecs.tt500={label:'500 M SOLO',count:1,meters:500,laps:3,elim:false,individ
 raceSpecs.tt1000={label:'1.000 M SOLO',count:1,meters:1000,laps:5,elim:false,individual:true,runup:false};
 const BEST_TABS=[{k:'200',lbl:'200 M',races:['ds200','dtt200']},{k:'500',lbl:'500 M',races:['tt500']},{k:'1000',lbl:'1000 M',races:['tt1000']}];
 const BEST_RACES=['ds200','dtt200','tt500','tt1000'];
+/* arena WAKTU TERBAIK (RIFKI, 28 Des): dipilih lewat GANTI di menu ini, diingat sendiri (terpisah dari LOMBA dan lobi). Daftar rekornya satu untuk semua arena. */
+const BESTA={k:(()=>{const v=lsGet('skate3d_arena_best');return ARN_LIST.some(x=>x.k===v)?v:'luar'})()};
+function bestArenaRow(){const x=ARN_LIST.find(q=>q.k===BESTA.k)||ARN_LIST[0],en=homeEn(),o=!!(CTY.A[BESTA.k]&&CTY.A[BESTA.k].osm);return `<button type="button" class="arLine" id="bArena"><img src="${x.img}" width="360" height="216" alt="" draggable="false"><span>${x.n}</span><em>${en?'CHANGE':'GANTI'} ›</em></button><small class="arNote on">${en?'One record list for all arenas':'Satu daftar rekor untuk semua arena'}${o?` • ${en?'Map':'Peta'} © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>`:''}</small>`}
+/* arena disiapkan sejak di menu supaya lomba langsung mulai, sama seperti PILIH LOMBA */
+function bestArenaBind(){const b=$('bArena');if(!b)return;b.onclick=()=>{try{audioReady();sfx('ui')}catch(_){}const en=homeEn();arModal(en?'CHOOSE ARENA':'PILIH ARENA',en?'One record list for all arenas':'Satu daftar rekor untuk semua arena',BESTA.k,k=>{BESTA.k=k;lsSet('skate3d_arena_best',k);const w=$('bestArena');if(w){w.innerHTML=bestArenaRow();bestArenaBind()}});const m=$('arModal');if(m)m.dataset.noswipe='1'};
+ setTimeout(()=>{if(state==='menu'&&!menuMain&&$('bestArena')&&!TRACK.route)arenaSync(BESTA.k==='luar'?'':BESTA.k)},60)}
 const BEST_OLD=['ds200','dtt200'];/* rekor 200 m tetap di tabel lama (tidak dihapus) */
 /* ambil daftar: tabel lama untuk 200 m, tabel baru skate_times untuk 500/1000 (dan cadangan) */
 async function bestTop(k){const lists=[];let err='';
@@ -9244,9 +9252,9 @@ menuBest200=function(){menuMain=false;$('dialog').style.setProperty('width','min
  const card=k=>`<div class="bestCol"><h3>${escapeHTML(raceSpecs[k].label)}</h3><div class="bestList" id="bl_${k}"><div class="t3m">Memuat…</div></div><button class="primary" id="bs_${k}" type="button">▶ MAIN</button></div>`;
  $('overlay').style.display='flex';
  $('dialog').innerHTML=`${menuHeader()}<div class="sub menuSub"><b>⏱ WAKTU TERBAIK</b><small>Main sendiri tanpa lawan • Top 10 online • wajib login</small></div>
-  <div class="bestTabs">${BEST_TABS.map(x=>`<button type="button" class="bestTab${x.k===tab?' on':''}" data-bt="${x.k}">${x.lbl}</button>`).join('')}</div>
+  <div class="bestTop"><div class="bestTabs">${BEST_TABS.map(x=>`<button type="button" class="bestTab${x.k===tab?' on':''}" data-bt="${x.k}">${x.lbl}</button>`).join('')}</div><div id="bestArena">${bestArenaRow()}</div></div>
   <div class="bestGrid${T.races.length===1?' one':''}">${T.races.map(card).join('')}</div><button class="secondary" id="bBack" type="button">⬅ KEMBALI</button>`;
- $('dialog').querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{audioReady();try{localStorage.setItem('bestTab',b.dataset.bt)}catch(e){}menuBest200()});
+ $('dialog').querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{audioReady();try{localStorage.setItem('bestTab',b.dataset.bt)}catch(e){}menuBest200()});bestArenaBind();
  T.races.forEach(k=>{
   $('bs_'+k).onclick=()=>{audioReady();if(!acct){menuToast('Login dulu untuk main waktu terbaik.');onlineMenu();return}cfg.race=k;cfg.mode='kasual';cfg.playerName=acct.name;setTrack('oval');initRace()};
   bestFill(k)});
@@ -9254,6 +9262,9 @@ menuBest200=function(){menuMain=false;$('dialog').style.setProperty('width','min
  $('bBack').onclick=()=>menu();
  const d=$('dialog');if(d&&!$('bTopBack')){const b=document.createElement('button');b.id='bTopBack';b.type='button';b.className='secondary';b.textContent='⬅ KEMBALI';b.onclick=()=>{audioReady();menu()};const sub=d.querySelector('.menuSub');if(sub)sub.parentNode.insertBefore(b,sub)}};
 (()=>{const st=document.createElement('style');st.textContent=`
+#bestArena{container-type:inline-size;max-width:420px;margin:0 auto 8px}#bestArena .arLine{font-family:"Exo 2",system-ui,sans-serif}
+@media(min-aspect-ratio:1/1) and (max-height:480px){.bestTop{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}#bestArena{width:100%;max-width:none;margin:6px 0 4px}}
+@media(max-aspect-ratio:1/1){.bestList{max-height:max(150px,min(46vh,420px,100vh - 465px))!important}}
 .bestTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 8px}
 .bestTab{border:2px solid rgba(130,200,255,.6)!important;background:rgba(10,36,98,.6)!important;color:#cfe2ff!important;border-radius:14px!important;padding:8px 4px!important;margin:0!important;font:italic 900 clamp(13px,3.6vw,16px) "Exo 2",system-ui!important;cursor:pointer;box-shadow:none!important;width:auto!important}
 .bestTab.on{background:linear-gradient(180deg,#ff5145,#c8141c)!important;color:#fff!important;border-color:#fff!important}
