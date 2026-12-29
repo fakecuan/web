@@ -5526,10 +5526,10 @@ let olChatMessages=[],olChatUnsub=null,olChatLastSent=0;
 const profCache=new Map();
 function addLobbyChatMessage(m){
  const msg={n:cleanTxt(m&&m.n,16)||'Pemain',t:String(m&&m.t||'').replace(/[\x00-\x1f]/g,'').slice(0,180),at:Number(m&&m.at)||Date.now()};
- if(!msg.t)return;
+ if(!msg.t||blkHas(msg.n))return;
   if(!acct||msg.n!==acct.name){audioReady();sfx('chat')}
  olChatMessages.push(msg);if(olChatMessages.length>60)olChatMessages.shift();
- const box=$('lChatMessages');if(box){const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<48;box.insertAdjacentHTML('beforeend',`<div class="mini" style="padding:4px 2px;overflow-wrap:anywhere"><b>${escapeHTML(msg.n)}</b> <span style="opacity:.55">${new Date(msg.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span><div>${escapeHTML(msg.t)}</div></div>`);while(box.children.length>60)box.removeChild(box.firstChild);if(nearBottom)box.scrollTop=box.scrollHeight}
+ const box=$('lChatMessages');if(box){const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<48;box.insertAdjacentHTML('beforeend',`<div class="mini" style="padding:4px 2px;overflow-wrap:anywhere">${blkNama(msg.n)} <span style="opacity:.55">${new Date(msg.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span><div>${escapeHTML(msg.t)}</div></div>`);while(box.children.length>60)box.removeChild(box.firstChild);if(nearBottom)box.scrollTop=box.scrollHeight}
 }
 function sendLobbyChat(){
  const input=$('lChatInput');if(!input||!olRoom||state!=='lobby')return;
@@ -5587,26 +5587,92 @@ function fmtDur(sec){sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3
 function adminChooser(){
  if(!isAdminAcct()){menu();return}
  state='adminmenu';
- olDialog(`<h1>🛡️ ADMIN DIVA SKATE</h1><p>Pilih menu admin.</p><button class="primary" id="adStats">📊 DAFTAR PEMAIN</button><button class="secondary" id="adReset">🔑 RESET PASSWORD PEMAIN</button><button class="secondary" id="adBack">⬅ KEMBALI</button>`,true);
+ olDialog(`<h1>🛡️ ADMIN DIVA SKATE</h1><p>Pilih menu admin.</p><button class="primary" id="adStats">📊 STATISTIK PEMAIN</button><button class="secondary" id="adReset">🔑 RESET PASSWORD PEMAIN</button><button class="secondary" id="adBack">⬅ KEMBALI</button>`,true);
  bind('adStats',()=>{audioReady();adminStatsScreen()});
  bind('adReset',()=>{audioReady();adminResetScreen()});
  bind('adBack',()=>menu());
 }
+/* ===== ADMIN: STATISTIK PEMAIN DAN RIWAYAT LOGIN =====
+   Isinya hanya keluar dari server untuk akun fakecuan dengan token yang sah (supabase-laporan-admin.sql). Pemeriksaan di layar ini hanya untuk tampilan. */
+const APS={tab:'p',per:'k',sort:'ps',q:'',more:30,day:0,d:null,id:0,open:''};
+{const st=document.createElement('style');st.textContent=`.aps{text-align:left;font-size:14px;line-height:1.4;color:#fff}.aps button{font-family:inherit;color:#fff;cursor:pointer}.aps button:focus-visible,.aps input:focus-visible,.aps select:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.apsTop{display:flex;align-items:center;gap:8px;margin:2px 0 10px}.apsTop span{flex:1;min-width:0;font-size:13px;color:#cfe2ff}.apsTop button{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #ffffff44;background:#ffffff1c;font-weight:700;font-size:13px}
+.apsSeg{display:flex;gap:6px;margin:0 0 10px}.apsSeg button{flex:1 1 auto;min-width:0;min-height:44px;padding:4px 5px;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff14;font-weight:700;font-size:13px;line-height:1.15}.apsSeg button[aria-pressed=true]{background:#ffd23f;border-color:#ffd23f;color:#17202b}
+.apsK{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.apsK div{background:#ffffff14;border-radius:12px;padding:8px 11px;font-size:13px;color:#cfe2ff}.apsK b{display:block;font-size:25px;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}
+.aps p.apsN{font-size:13px;color:#cfe2ff;margin:0 0 10px}
+.apsH{display:flex;align-items:flex-end;gap:2px;height:78px;border-bottom:1px solid #ffffff55}.apsH i{flex:1;min-width:0;background:#78c3ff;border-radius:3px 3px 0 0}.apsH i.top{background:#ffd23f}.aps p.apsC{margin:0 0 6px}.apsX{display:flex;justify-content:space-between;font-size:12px;color:#cfe2ff;margin:3px 0 12px}
+.aps .apsF{display:flex;flex-direction:column;gap:7px;margin:0 0 6px}.aps .apsF input,.aps .apsF select{box-sizing:border-box;min-width:0;width:100%;flex:none;height:46px;font:600 16px system-ui,sans-serif!important;user-select:text}
+.apsR{display:block;width:100%;box-sizing:border-box;text-align:left;background:none;border:0;border-top:1px solid #ffffff2e;border-radius:0;padding:10px 2px;font-size:14px;line-height:1.35;font-weight:400}.apsR .a{display:flex;gap:10px;justify-content:space-between;align-items:baseline;font-weight:700;font-size:15px}.apsR .a span:first-child{min-width:0;overflow-wrap:anywhere}.apsR .a span:last-child{white-space:nowrap;color:#ffd23f}.apsR .b{display:block;height:5px;border-radius:3px;background:#ffffff24;margin:5px 0;overflow:hidden}.apsR .b i{display:block;height:100%;background:#78c3ff}.apsR .c{display:block;font-size:13px;color:#cfe2ff}.apsDot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#5fe08a;margin-right:6px}
+.apsD{background:#00000033;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:13px}.apsD dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 8px}.apsD dt{color:#cfe2ff}.apsD dd{margin:0;text-align:right}.apsD h3{font-size:14px;margin:8px 0 4px}
+.apsL{display:flex;gap:10px;padding:7px 0;border-top:1px solid #ffffff24;font-size:14px}.apsL .t{flex:none;font-variant-numeric:tabular-nums;font-weight:700}.apsL .w{flex:1;min-width:0;overflow-wrap:anywhere}.apsL small{display:block;font-size:12.5px;color:#cfe2ff}
+.apsNav{display:flex;align-items:center;gap:8px;margin:0 0 8px}.apsNav b{flex:1;text-align:center;font-size:15px}.apsNav button{width:48px;height:44px;border-radius:12px;border:1px solid #ffffff44;background:#ffffff1c;font-size:17px;padding:0}.apsNav button:disabled{opacity:.35}
+.apsM{padding:20px 6px;text-align:center;font-size:14px;color:#dcebff}.apsM button,.apsMore{display:block;margin:12px auto 4px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid #ffffff44;background:#ffffff1c;font-weight:700;font-size:13px}`;document.head.appendChild(st)}
+const apsNum=n=>Number(n||0).toLocaleString('id-ID'),apsDur=s=>{s=Math.max(0,Math.round(s||0));if(s<60)return s?s+' detik':'0 menit';const m=Math.round(s/60),h=Math.floor(m/60);return h?h+' jam'+(m%60?' '+m%60+' menit':''):m+' menit'};
+const apsT=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(':','.');
+const apsDay=(n,b)=>{const d=b?new Date(b):new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+(n||0));return d};
+function apsTgl(t,plain){if(!t)return'';const d=new Date(t),a=apsDay(0,d).getTime();if(!plain){if(a===apsDay(0).getTime())return'hari ini';if(a===apsDay(-1).getTime())return'kemarin'}
+ return d.toLocaleDateString('id-ID',{day:'numeric',month:'short',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})}
+const apsWkt=t=>t?apsTgl(t)+' '+apsT(t):'belum pernah';
+const APS_PER={h:['Hari ini',0,'hari ini'],k:['Sejak kemarin',-1,'sejak kemarin'],m:['7 hari',-6,'dalam 7 hari'],s:['Semua',null,'']};
+const APS_SORT={ps:['Paling lama main',(a,b)=>b.ps-a.ps],l:['Login terbaru',(a,b)=>b.lt-a.lt],lg:['Paling sering login',(a,b)=>b.lg-a.lg],c:['Pendaftar terbaru',(a,b)=>b.ct-a.ct],os:['Paling lama online',(a,b)=>b.os-a.os]};
+const apsErr=e=>e==='forbidden'||e==='session'?'Sesi admin sudah berakhir. Keluar dari akun, lalu masuk lagi sebagai fakecuan.':e==='nosetup'?'Laporan belum dipasang di server.':'Laporan belum bisa dimuat. Periksa internet, lalu coba lagi.';
+const apsMsg=(t,again)=>`<div class="apsM" role="status">${t}${again?'<button type="button" id="apsAgain">COBA LAGI</button>':''}</div>`;
+const apsHere=id=>state==='adminstats'&&APS.id===id&&!!$('apsBody');
+const apsAuth=()=>({p_admin_name:acct.name,p_admin_token:acct.token});
+/* bins: [awal, akhir, label tepi, label puncak]; yang tertinggi berwarna kuning */
+function apsBars(L,bins,what){const n=bins.map(()=>0);for(const t of L){const i=bins.findIndex(b=>t>=b[0]&&t<b[1]);if(i>=0)n[i]++}const mx=Math.max(...n),k=n.indexOf(mx);if(!mx)return'';const cap=`${what}, terbanyak ${bins[k][3]}: ${apsNum(mx)}`;
+ return `<p class="apsN apsC">${cap}</p><div class="apsH" role="img" aria-label="${cap}">${n.map((v,i)=>`<i class="${i===k?'top':''}" style="height:${v?Math.max(4,v/mx*100):0}%"></i>`).join('')}</div><div class="apsX"><span>${bins[0][2]}</span><span>${bins[bins.length-1][2]}</span></div>`}
+const apsHours=(d,step,n)=>Array.from({length:n},(_,i)=>{const a=new Date(d);a.setHours(i*step);const b=new Date(d);b.setHours((i+1)*step);const g=n*step>24?apsTgl(a)+' ':'';return[a.getTime(),b.getTime(),g+apsT(a),g+'pukul '+apsT(a)+' sampai '+apsT(b)]});
+const apsDays=(from,step,n)=>Array.from({length:n},(_,i)=>{const a=apsDay(from+i*step),z=apsDay(from+(i+1)*step-1),l=apsTgl(a,true);return[a.getTime(),apsDay(from+(i+1)*step).getTime(),l,step>1?l+' sampai '+apsTgl(z,true):l]});
 async function adminStatsScreen(){
- if(!acct||acct.name.toLowerCase()!=='fakecuan'){menu();return}
- state='adminstats';
- olDialog(`<h1>📊 STATISTIK PEMAIN</h1><p>Login, waktu online, dan waktu main sejak fitur ini aktif.</p><div class="stWrap" id="stBox"><div class="mini">Memuat…</div></div><button class="secondary" id="stBack">⬅ KEMBALI</button>`,true);
- bind('stBack',()=>adminChooser());
- const [r,pl]=await Promise.all([rpc('skate_admin_stats',{p_admin_name:acct.name,p_admin_token:acct.token}),rpc('skate_list_players',{p_q:''})]);
- if(state!=='adminstats')return;
- const box=$('stBox');if(!box)return;
- if(!r.ok){box.innerHTML=`<div class="mini">Gagal memuat statistik (${escapeHTML(String(r.err||'net'))}). Pastikan stats.sql sudah dijalankan.</div>`;return}
- const map=new Map();
- for(const x of (r.rows||[])){const k=String(x.name).toLowerCase();map.set(k,{name:String(x.name),logins:+x.logins||0,on:+x.online_sec||0,play:+x.play_sec||0})}
- for(const x of ((pl&&pl.ok&&pl.list)||[])){const nm=cleanTxt(x.name,16);const k=nm.toLowerCase();if(!nm)continue;if(!map.has(k))map.set(k,{name:nm,logins:0,on:0,play:0})}
- const L=[...map.values()].sort((a,b)=>b.on-a.on||b.logins-a.logins);
- box.innerHTML=`<table class="stTbl"><tr><th>Nama</th><th>Login</th><th>Waktu online</th><th>Waktu balapan</th></tr>${L.length?L.map(x=>`<tr><td>${escapeHTML(x.name)}</td><td>${x.logins}×</td><td>${fmtDur(x.on)}</td><td>${fmtDur(x.play)}</td></tr>`).join(''):'<tr><td colspan="4">Belum ada data.</td></tr>'}</table><div class="stNote"><b>Login</b>: berapa kali pemain berhasil masuk.<br><b>Waktu online</b>: total waktu pemain terhubung ke server (aplikasi terbuka dan sudah login).<br><b>Waktu balapan</b>: total waktu pemain sedang balapan (dari mulai balapan sampai selesai).</div>`;
-}
+ if(!isAdminAcct()){menu();return}
+ state='adminstats';APS.more=30;APS.open='';
+ olDialog(`<h1>📊 STATISTIK PEMAIN</h1><div class="aps"><div class="apsTop"><span id="apsAt" role="status"></span><button type="button" id="apsRe">🔄 MUAT ULANG</button></div><div class="apsSeg" role="group" aria-label="Isi laporan"><button type="button" data-tab="p">PEMAIN</button><button type="button" data-tab="r">RIWAYAT LOGIN</button></div><div id="apsBody"></div></div><button class="secondary" id="stBack">⬅ KEMBALI</button>`,true);
+ bind('stBack',()=>{APS.id++;APS.d=null;adminChooser()});bind('apsRe',()=>apsLoad());
+ $('dialog').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{APS.tab=b.dataset.tab;apsTab()});
+ APS.d=null;apsTab()}
+function apsTab(){$('dialog').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===APS.tab));if(APS.tab==='p'&&APS.d){APS.id++;apsPlayers()}else apsLoad()}
+function apsLoad(){return APS.tab==='p'?apsLoadPlayers():apsLogins()}
+async function apsLoadPlayers(){const id=++APS.id;$('apsAt').textContent='Memuat data...';if(!APS.d)$('apsBody').innerHTML=apsMsg('Memuat data pemain...');
+ const r=await rpc('skate_admin_report',apsAuth());if(!apsHere(id))return;
+ if(!r.ok){$('apsAt').textContent='';APS.d=null;$('apsBody').innerHTML=apsMsg(apsErr(r.err),r.err!=='nosetup');bind('apsAgain',()=>apsLoad());return}
+ const ms=t=>t?Date.parse(t)||0:0;
+ APS.d={now:r.now,keep:+r.keep||30,since:r.log_since,rows:(r.rows||[]).map(x=>({n:cleanTxt(x.n,16),ct:ms(x.c),lt:ms(x.l),st:ms(x.s),on:!!x.on,lg:+x.lg||0,os:+x.os||0,ps:+x.ps||0,rg:+x.rg||0,rw:+x.rw||0}))};
+ apsPlayers()}
+function apsPlayers(){const D=APS.d,all=D.rows,P=APS_PER[APS.per],from=P[1]===null?0:apsDay(P[1]).getTime();$('apsAt').textContent='Data server '+apsWkt(D.now);
+ if(!all.length){$('apsBody').innerHTML=apsMsg('Belum ada akun pemain.');return}
+ const act=all.filter(x=>x.st>=from).length,baru=all.filter(x=>x.ct>=from),ps=all.map(x=>x.ps).sort((a,b)=>a-b),med=ps[Math.floor(ps.length/2)],first=Math.min(...all.map(x=>x.ct));
+ const span=Math.max(1,Math.round((apsDay(0)-apsDay(0,first))/864e5)+1),wk=Math.max(1,Math.ceil(span/14));
+ const bins=APS.per==='h'?apsHours(apsDay(0),1,24):APS.per==='k'?apsHours(apsDay(-1),3,16):APS.per==='m'?apsDays(-6,1,7):apsDays(1-wk*Math.ceil(span/wk),wk,Math.ceil(span/wk));
+ $('apsBody').innerHTML=`<div class="apsSeg" role="group" aria-label="Rentang waktu">${Object.entries(APS_PER).map(([k,v])=>`<button type="button" data-per="${k}" aria-pressed="${k===APS.per}">${v[0]}</button>`).join('')}</div>
+ <div class="apsK"><div><b>${apsNum(act)}</b>${P[2]?'aktif '+P[2]:'akun terdaftar'}</div><div><b>${apsNum(APS.per==='s'?all.filter(x=>x.ps>=60).length:baru.length)}</b>${APS.per==='s'?'pernah main 1 menit atau lebih':'akun baru '+P[2]}</div><div><b>${apsNum(all.filter(x=>x.on).length)}</b>online saat dimuat</div><div><b>${apsNum(Math.round(ps.reduce((a,b)=>a+b,0)/3600))} jam</b>total main semua akun</div></div>
+ ${apsBars(baru.map(x=>x.ct),bins,'Akun baru')}<p class="apsN">Separuh pemain sudah main lebih dari ${apsDur(med)}. Lama main dan jumlah login adalah total sejak akun dibuat.</p>
+ <div class="apsF"><input id="apsQ" type="search" autocomplete="off" placeholder="Cari nama" aria-label="Cari nama pemain" value="${escapeHTML(APS.q)}"><select id="apsS" aria-label="Urutkan">${Object.entries(APS_SORT).map(([k,v])=>`<option value="${k}"${k===APS.sort?' selected':''}>${v[0]}</option>`).join('')}</select></div><div id="apsList"></div>`;
+ $('apsBody').querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{APS.per=b.dataset.per;APS.more=30;APS.open='';apsPlayers();const f=$('apsBody').querySelector(`[data-per="${APS.per}"]`);if(f)f.focus({preventScroll:true})});
+ $('apsQ').oninput=()=>{APS.q=$('apsQ').value;APS.more=30;apsList()};$('apsS').onchange=()=>{APS.sort=$('apsS').value;APS.more=30;apsList()};apsList()}
+function apsList(){const D=APS.d,el=$('apsList');if(!D||!el)return;const P=APS_PER[APS.per],from=P[1]===null?0:apsDay(P[1]).getTime(),q=APS.q.trim().toLowerCase();
+ /* mencari nama selalu di semua akun, supaya pemain lama tetap ketemu */
+ const L=D.rows.filter(x=>q?x.n.toLowerCase().includes(q):x.st>=from).sort((a,b)=>APS_SORT[APS.sort][1](a,b)||b.st-a.st),mx=Math.max(1,...L.map(x=>APS.sort==='os'?x.os:APS.sort==='lg'?x.lg:x.ps));
+ if(!L.length){el.innerHTML=apsMsg(q?'Tidak ada nama yang cocok.':'Belum ada pemain yang aktif '+P[2]+'.');return}
+ el.innerHTML=`<p class="apsN">${apsNum(L.length)} pemain${q?' cocok, dari semua akun':''}. Ketuk nama untuk riwayat login.</p>`+L.slice(0,APS.more).map(x=>{const s=APS.sort,v=s==='os'?x.os:s==='lg'?x.lg:x.ps,o=APS.open===x.n;
+  return `<button type="button" class="apsR" data-p="${escapeHTML(x.n)}" aria-expanded="${o}"><span class="a"><span data-noi18n>${x.on?'<i class="apsDot" title="Online"></i>':''}${escapeHTML(x.n)}</span><span>${s==='lg'?apsNum(x.lg)+' login':apsDur(s==='os'?x.os:x.ps)}</span></span><span class="b"><i style="width:${Math.max(v?1:0,v/mx*100)}%"></i></span><span class="c">${s==='c'?'Daftar '+apsWkt(x.ct):x.lt?'Login terakhir '+apsWkt(x.lt):'Belum tercatat login'}${s==='lg'?'':' • '+apsNum(x.lg)+' login'}</span></button>${o?'<div class="apsD" id="apsD"></div>':''}`}).join('')+(L.length>APS.more?`<button type="button" class="apsMore" id="apsMore">TAMPILKAN ${apsNum(Math.min(30,L.length-APS.more))} LAGI</button>`:'');
+ el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const n=b.dataset.p;APS.open=APS.open===n?'':n;apsList();const f=[...el.querySelectorAll('[data-p]')].find(z=>z.dataset.p===n);if(f)f.focus({preventScroll:true})});
+ bind('apsMore',()=>{APS.more+=30;apsList()});if($('apsD'))apsDetail(D.rows.find(x=>x.n===APS.open))}
+const apsRow=(x,w)=>`<div class="apsL"><span class="t">${apsT(x.a)}</span><span class="w">${w}<${w?'small':'span'}>${Date.parse(x.b)-Date.parse(x.a)<3e4?'Terbuka kurang dari 1 menit':'Sampai '+(apsDay(0,x.a).getTime()!==apsDay(0,x.b).getTime()?apsTgl(x.b)+' ':'')+apsT(x.b)+', online '+apsDur((Date.parse(x.b)-Date.parse(x.a))/1e3)}${x.ps>=1?', main '+apsDur(x.ps):''}</${w?'small':'span'}></span></div>`;
+async function apsDetail(x){const box=$('apsD'),id=APS.id;if(!box||!x)return;
+ box.innerHTML=`<dl><dt>Daftar</dt><dd>${apsWkt(x.ct)}</dd><dt>Terakhir terlihat</dt><dd>${x.on?'sedang online':apsWkt(x.st)}</dd><dt>Lama main</dt><dd>${apsDur(x.ps)}</dd><dt>Lama online</dt><dd>${apsDur(x.os)}</dd><dt>RANKED</dt><dd>${x.rg?apsNum(x.rg)+' lomba, '+apsNum(x.rw)+' menang':'belum pernah'}</dd></dl><h3>Riwayat login</h3><div id="apsDL" role="status">Memuat riwayat...</div>`;
+ const r=await rpc('skate_admin_logins',{...apsAuth(),p_target:x.n}),el=$('apsDL');if(!apsHere(id)||!el||!box.isConnected)return;
+ if(!r.ok){el.textContent=r.err==='nosetup'?'Riwayat login belum dipasang di server.':apsErr(r.err);return}
+ const L=r.list||[];let last='';el.innerHTML=L.length?L.slice(0,60).map(z=>{const t=apsTgl(z.a),h=t!==last?`<h3>${t[0].toUpperCase()+t.slice(1)}</h3>`:'';last=t;return h+apsRow(z,'')}).join('')+((+r.total||0)>60?`<p class="apsN">60 terbaru dari ${apsNum(r.total)} login.</p>`:''):`Belum ada login yang tercatat${r.since?' sejak '+apsTgl(r.since,true):''}.`}
+async function apsLogins(){const id=++APS.id,d=apsDay(APS.day),keep=APS.d&&APS.d.keep||30,nm=d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short'});$('apsAt').textContent='Memuat data...';
+ $('apsBody').innerHTML=`<div class="apsNav"><button type="button" id="apsPrev" aria-label="Hari sebelumnya"${APS.day<=1-keep?' disabled':''}>◀</button><b>${APS.day===0?'Hari ini, ':APS.day===-1?'Kemarin, ':''}${nm}</b><button type="button" id="apsNext" aria-label="Hari berikutnya"${APS.day>=0?' disabled':''}>▶</button></div><div id="apsDay">${apsMsg('Memuat riwayat login...')}</div>`;
+ bind('apsPrev',()=>{APS.day--;apsLogins()});bind('apsNext',()=>{APS.day=Math.min(0,APS.day+1);apsLogins()});
+ const r=await rpc('skate_admin_logins',{...apsAuth(),p_from:d.toISOString(),p_to:apsDay(APS.day+1).toISOString()}),el=$('apsDay');if(!apsHere(id)||!el)return;
+ if(!r.ok){$('apsAt').textContent='';el.innerHTML=apsMsg(r.err==='nosetup'?'Riwayat login belum dipasang di server.':apsErr(r.err),r.err!=='nosetup');bind('apsAgain',()=>apsLoad());return}
+ $('apsAt').textContent='Data server hari ini '+apsT(Date.now());const L=r.list||[],tot=+r.total||L.length,since=r.since?Date.parse(r.since):0;
+ const cat=since?`Tercatat sejak ${apsTgl(since,true)} pukul ${apsT(since)}. Tiap catatan dihapus setelah ${keep} hari.`:'Pencatatan baru dimulai. Login berikutnya akan muncul di sini.';
+ el.innerHTML=!L.length?apsMsg(since&&apsDay(APS.day+1).getTime()<=since?'Tanggal ini belum dicatat.':'Tidak ada login pada tanggal ini.')+`<p class="apsN">${cat}</p>`
+  :`<div class="apsK"><div><b>${apsNum(tot)}</b>login</div><div><b>${apsNum(new Set(L.map(x=>x.n)).size)}</b>pemain${tot>L.length?' di '+L.length+' login terbaru':''}</div></div>${apsBars(L.map(x=>Date.parse(x.a)),apsHours(d,1,24),'Login per jam')}<p class="apsN">${cat}</p>`+L.map(x=>apsRow(x,`<b data-noi18n>${escapeHTML(cleanTxt(x.n,16))}</b>`)).join('')+(tot>L.length?`<p class="apsN">${apsNum(L.length)} terbaru dari ${apsNum(tot)} login.</p>`:'')}
 let presenceState='online',presenceTimer=null,presenceBusy=false;
 async function setPresenceStatus(status){
  if(!acct)return;
@@ -5657,7 +5723,8 @@ async function showNotifications(){
    const id=Number(row.dataset.nid);await rpc('skate_notification_read',{p_name:acct.name,p_token:acct.token,p_id:id});
    notifUnread=notifUnread.filter(n=>Number(n.id)!==id);refreshNotifications();
    const sender=row.dataset.sender,kind=row.dataset.kind;
-   if(kind==='message'&&sender){wrap.remove();openDirectChat(sender)}
+   if(kind==='report'){wrap.remove();laporanScreen()}
+   else if(kind==='message'&&sender){wrap.remove();openDirectChat(sender)}
    else if(sender){wrap.remove();profileBackTarget=roomListScreen;viewPlayerProfile(sender)}
    else{row.style.opacity='.45'}
  });
@@ -5804,7 +5871,7 @@ async function renderOnlineFriends(){
  const el=$('onlineFriends');if(!el||!acct||state!=='rooms')return;
  if(!lbRoom){el.textContent='Menghubungkan ke lobi online...';return}
  const me=acct.name.toLowerCase(),seen=new Map();
- for(const p of lbRoom.peers()){const q=p.presence||{};const nm=cleanTxt(q.u,16);if(!nm)continue;const k=nm.toLowerCase();if(k===me||seen.has(k))continue;seen.set(k,{name:nm,avatar:q.avatar,status:cleanTxt(q.status,60)})}
+ for(const p of lbRoom.peers()){const q=p.presence||{};const nm=cleanTxt(q.u,16);if(!nm)continue;const k=nm.toLowerCase();if(k===me||seen.has(k)||blkHas(k))continue;seen.set(k,{name:nm,avatar:q.avatar,status:cleanTxt(q.status,60)})}
  const list=[...seen.values()];
  if(!list.length){el.textContent='Belum ada pemain lain yang online.';return}
  const fol=await loadFollowingNames();
@@ -5820,7 +5887,7 @@ async function renderMenuFriends_v1(){
  const me=acct.name.toLowerCase(),seen=new Map();
  const r=await rpc('skate_presence_friends',{p_name:acct.name,p_token:acct.token});
  if(r.ok)for(const x of (r.list||[])){const nm=cleanTxt(x.name,16),k=nm.toLowerCase();if(!nm||k===me||(x.status||'offline')==='offline')continue;seen.set(k,{name:nm,avatar:x.avatar,away:x.status==='away'})}
- if(lbRoom)for(const p of lbRoom.peers()){const q=p.presence||{};const nm=cleanTxt(q.u,16),k=nm.toLowerCase();if(!nm||k===me||seen.has(k)||!fol.has(k))continue;seen.set(k,{name:nm,avatar:q.avatar,away:false})}
+ if(lbRoom)for(const p of lbRoom.peers()){const q=p.presence||{};const nm=cleanTxt(q.u,16),k=nm.toLowerCase();if(!nm||k===me||seen.has(k)||!fol.has(k)||blkHas(k))continue;seen.set(k,{name:nm,avatar:q.avatar,away:false})}
  if(state!=='menu'||!acct||!$('menuFriends'))return;
  const box=$('menuFriends').querySelector('.mfList');if(!box)return;
  const L=[...seen.values()];
@@ -5897,7 +5964,7 @@ function handleLobbyChat(m){
  if(t.startsWith('[[INVR]]')){const [to,who,ok,at]=t.slice(8).split('|');if(!to||to.toLowerCase()!==acct.name.toLowerCase())return;if(Date.now()-Number(at)>120000)return;menuToast(ok==='1'?`${who} ikut bergabung ke room.`:`${who} menolak ajakan main.`);return}
  if(!t.startsWith('[[INV]]'))return;
  const [to,from,code,at,nm]=t.slice(7).split('|');
- if(!to||to.toLowerCase()!==acct.name.toLowerCase()||!from||!code)return;
+ if(!to||to.toLowerCase()!==acct.name.toLowerCase()||!from||!code||blkHas(from))return;
  if(Date.now()-Number(at)>120000)return;
  if(['race','count','runup','done','soloWait'].includes(state))return;
  if(online&&olCode===code)return;
@@ -5961,15 +6028,13 @@ function openDirectChat(name){
  <div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #e4e8ee;padding-bottom:10px"><div style="flex:1"><b>💬 ${escapeHTML(dmTarget)}</b><div class="mini">Pesan pribadi • tersimpan</div></div><button id="dmClose" aria-label="Tutup" style="border:0;border-radius:50%;width:34px;height:34px;font-size:20px;background:#edf1f5;cursor:pointer">×</button></div>
  <div style="display:flex;justify-content:flex-end;gap:6px;padding:7px 0"><button id="dmDeleteAll" class="btnS" style="background:#a83232;color:#fff">HAPUS SEMUA PESAN</button></div>
  <div id="dmMessages" style="flex:1;min-height:180px;max-height:48vh;overflow-y:auto;padding:10px 2px;text-align:left;color:#17202b">Memuat riwayat chat...</div>
- <div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button id="dmAttach" class="btnS" title="Kirim gambar atau GIF">＋</button><input id="dmFile" type="file" accept="image/*,.gif" style="display:none"><input id="dmInput" class="playerNameInput" maxlength="500" placeholder="Tulis pesan..." style="flex:1;min-width:0;margin:0"><button id="dmSend" class="btnS">KIRIM</button></div>
+ <div style="display:flex;gap:6px;margin-top:8px;align-items:center"><input id="dmInput" class="playerNameInput" maxlength="500" placeholder="Tulis pesan..." style="flex:1;min-width:0;margin:0"><button id="dmSend" class="btnS">KIRIM</button></div>
  <div id="dmNotice" class="mini" style="margin-top:5px"></div></div>`;
  document.body.appendChild(modal);
  $('dmClose').onclick=closeDirectChat;
  modal.addEventListener('click',e=>{if(e.target===modal)closeDirectChat()});
  $('dmSend').onclick=sendDirectMessage;
  $('dmDeleteAll').onclick=deleteAllDirectMessages;
- $('dmAttach').onclick=()=>$('dmFile').click();
- $('dmFile').onchange=sendDirectMedia;
  $('dmInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendDirectMessage()}});
  loadDirectMessages();dmPoll=setInterval(loadDirectMessages,2500);
 }
@@ -5984,29 +6049,12 @@ async function loadDirectMessages(){
  el.innerHTML=list.length?list.map(m=>{const mine=String(m.sender||'').toLowerCase()===acct.name.toLowerCase(),body=String(m.body||'');let content='';if(body.startsWith('[[MEDIA]]')){const url=body.slice(9).trim();if(/^https:\/\//i.test(url)){const gif=/\.gif(?:$|\?)/i.test(url);content=gif?`<img src="${escapeHTML(url)}" alt="GIF" style="display:block;max-width:220px;max-height:220px;border-radius:9px">`:`<a href="${escapeHTML(url)}" target="_blank" rel="noopener"><img src="${escapeHTML(url)}" alt="Gambar" style="display:block;max-width:220px;max-height:220px;border-radius:9px;object-fit:contain"></a>`}else content='Media tidak valid'}else content=`<div style="overflow-wrap:anywhere;color:#17202b;white-space:pre-wrap">${escapeHTML(body)}</div>`;return `<div style="display:flex;justify-content:${mine?'flex-end':'flex-start'};margin:6px 0"><div style="max-width:85%;padding:8px 10px;border-radius:12px;background:${mine?'#dcecff':'#f0f2f5'};color:#17202b"><b style="font-size:11px;color:#263548">${mine?'Kamu':escapeHTML(m.sender||target)}</b>${content}<small style="display:block;margin-top:4px;opacity:1;color:#667586">${m.created_at?new Date(m.created_at).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'}):''}</small></div></div>`}).join(''):'<div class="mini" style="text-align:center;padding:45px 5px">Belum ada pesan. Mulai percakapan!</div>';
  el.scrollTop=el.scrollHeight;
 }
-async function sendDirectMedia(){
- const file=$('dmFile')?.files?.[0],notice=$('dmNotice');if(!file||!dmTarget)return;
- if(!file.type.startsWith('image/')&& !/\.gif$/i.test(file.name)){if(notice)notice.textContent='Pilih file gambar atau GIF.';return}
- if(file.size>8*1024*1024){if(notice)notice.textContent='Ukuran maksimal gambar/GIF 8 MB.';$('dmFile').value='';return}
- const btn=$('dmAttach');btn.disabled=true;btn.textContent='...';
- try{
-  const ext=(file.name.split('.').pop()||'img').toLowerCase().replace(/[^a-z0-9]/g,'')||'img';
-  const path=`${Date.now()}_${Math.random().toString(36).slice(2,9)}.${ext}`;
-  const response=await fetch(`${SUPABASE_URL}/storage/v1/object/skate-chat-media/${path}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`,'Content-Type':file.type||'application/octet-stream','x-upsert':'false'},body:file});
-  if(!response.ok){const detail=await response.text();throw new Error(detail||'upload')}
-  const url=`${SUPABASE_URL}/storage/v1/object/public/skate-chat-media/${path}`;
-  const r=await rpc('skate_dm_send',{p_name:acct.name,p_token:acct.token,p_target:dmTarget,p_body:'[[MEDIA]]'+url});
-  if(!r.ok)throw new Error('send');
-  if(notice)notice.textContent='Gambar/GIF terkirim.';loadDirectMessages();
- }catch(e){if(notice)notice.textContent='Gagal mengirim media. Pastikan SQL bucket media sudah dijalankan.'}
- finally{btn.disabled=false;btn.textContent='＋';$('dmFile').value=''}
-}
 async function deleteAllDirectMessages(){
- if(!dmTarget||!confirm(`Hapus seluruh pesan dalam percakapan dengan ${dmTarget}? Tindakan ini tidak dapat dibatalkan.`))return;
+ if(!dmTarget||!confirm(`Hapus percakapan dengan ${dmTarget} dari akunmu? ${dmTarget} tetap punya salinannya. Tindakan ini tidak dapat dibatalkan.`))return;
  const b=$('dmDeleteAll'),notice=$('dmNotice');b.disabled=true;b.textContent='MENGHAPUS...';
  const r=await rpc('skate_dm_delete_conversation',{p_name:acct.name,p_token:acct.token,p_target:dmTarget});
  b.disabled=false;b.textContent='HAPUS SEMUA PESAN';
- if(r.ok){if(notice)notice.textContent='Semua pesan pada percakapan ini telah dihapus.';loadDirectMessages()}
+ if(r.ok){if(notice)notice.textContent='Percakapan ini sudah dihapus dari akunmu.';loadDirectMessages()}
  else if(notice)notice.textContent=r.err==='nosetup'?'Fitur hapus pesan belum aktif. Jalankan SQL tambahan yang disertakan.':'Gagal menghapus pesan. Periksa koneksi dan SQL Supabase.';
 }
 async function sendDirectMessage(){
@@ -6016,7 +6064,7 @@ async function sendDirectMessage(){
  const r=await rpc('skate_dm_send',{p_name:acct.name,p_token:acct.token,p_target:dmTarget,p_body:body});
  b.disabled=false;b.textContent='KIRIM';
  if(r.ok){input.value='';if(notice)notice.textContent='Pesan tersimpan.';loadDirectMessages()}
- else if(notice)notice.textContent=r.err==='nosetup'?'Fungsi chat belum ada di Supabase. Jalankan SQL chat versi terbaru.':r.err==='session'?'Sesi login tidak valid. Logout lalu login kembali.':r.err==='notfound'?'Akun teman tidak ditemukan.': 'Gagal mengirim pesan. Periksa koneksi dan SQL chat Supabase.';
+ else if(notice)notice.textContent=blkErr(r)?blkErr(r):r.err==='nosetup'?'Fungsi chat belum ada di Supabase. Jalankan SQL chat versi terbaru.':r.err==='session'?'Sesi login tidak valid. Logout lalu login kembali.':r.err==='notfound'?'Akun teman tidak ditemukan.': 'Gagal mengirim pesan. Periksa koneksi dan SQL chat Supabase.';
 }
 
 async function initSocialPanel(){
@@ -6032,7 +6080,7 @@ async function searchFriends(){
  el.textContent='Mencari...';await loadFollowingNames();
  const r=await rpc('skate_social_search',{p_name:acct.name,p_token:acct.token,p_q:q});
  if(!r.ok){el.textContent='Pencarian belum tersedia. Jalankan SQL fitur sosial.';return}
- el.innerHTML=(r.list||[]).map(x=>`<div class="socialItem socialRow"><button class="btnS" data-profile="${escapeHTML(x.name)}">${escapeHTML(x.name)}</button><button class="btnS" data-follow="${escapeHTML(x.name)}" ${followingNames&&followingNames.has(x.name.toLowerCase())?'disabled':''}>${followingNames&&followingNames.has(x.name.toLowerCase())?'✓ TEMAN':'+ TAMBAH TEMAN'}</button></div>`).join('')||'Pemain tidak ditemukan.';
+ el.innerHTML=(r.list||[]).filter(x=>!blkHas(x.name)).map(x=>`<div class="socialItem socialRow"><button class="btnS" data-profile="${escapeHTML(x.name)}">${escapeHTML(x.name)}</button><button class="btnS" data-follow="${escapeHTML(x.name)}" ${followingNames&&followingNames.has(x.name.toLowerCase())?'disabled':''}>${followingNames&&followingNames.has(x.name.toLowerCase())?'✓ TEMAN':'+ TAMBAH TEMAN'}</button></div>`).join('')||'Pemain tidak ditemukan.';
  el.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>viewPlayerProfile(b.dataset.profile));
  el.querySelectorAll('[data-follow]').forEach(b=>b.onclick=async()=>{const z=await rpc('skate_follow',{p_name:acct.name,p_token:acct.token,p_target:b.dataset.follow});if(z.ok){b.textContent='✓ TEMAN';b.disabled=true;followingNames=null;initSocialPanel();}});
 }
@@ -6098,7 +6146,7 @@ async function viewPlayerProfile(name){
  <div class="mini">Pilih gambar atau GIF dari perangkat. Gambar maksimal 420 px dan 160 KB; GIF animasi maksimal 150 KB.</div>
  <div id="viewMediaPreview" class="mini"></div>
  <button class="btnS" id="viewTestiSend">KIRIM TESTIMONI</button>`}
- <div id="viewTestiList">${t.ok?(t.list||[]).map(x=>`<div class="socialItem"><b>${escapeHTML(x.author)}</b><div>${escapeHTML(x.body||'')}</div>${x.media?`<img src="${escapeHTML(x.media)}" alt="GIF">`:''}${(isOwn||x.author.toLowerCase()===acct.name.toLowerCase())?`<button class="btnS" data-delview="${x.id}">HAPUS</button>`:''}</div>`).join('')||'Belum ada testimoni.':'Gagal memuat testimoni.'}</div></div>`;
+ <div id="viewTestiList">${t.ok?(t.list||[]).map(x=>`<div class="socialItem" data-tid="${Number(x.id)}" data-tau="${escapeHTML(x.author)}"><b>${escapeHTML(x.author)}</b><div>${escapeHTML(x.body||'')}</div>${x.media?`<img src="${escapeHTML(x.media)}" alt="GIF">`:''}${(isOwn||x.author.toLowerCase()===acct.name.toLowerCase())?`<button class="btnS" data-delview="${x.id}">HAPUS</button>`:''}</div>`).join('')||'Belum ada testimoni.':'Gagal memuat testimoni.'}</div></div>`;
  bind('profileFollowers',()=>showSocialList('followers',isOwn));
  bind('profileFollowing',()=>showSocialList('following',isOwn));
  if(isOwn)bind('profileMessages',showConversationHistory);if(isOwn)bind('profileFindFriend',friendSearchScreen);if(!isOwn&&isAdminAcct())bind('viewAdminReset',()=>adminResetScreen('',p.name));
@@ -6115,11 +6163,11 @@ async function viewPlayerProfile(name){
   if(!/^image\/(jpeg|png|webp|gif|avif)$/i.test(f.type)){preview.textContent='Format gambar tidak didukung.';mediaInput.value='';return}
   try{testiMedia=await compressTestimonialMedia(f);preview.textContent='Media siap dikirim ('+Math.round(testMediaBytes(testiMedia)/1024)+' KB).'}catch(e){preview.textContent=e.message;mediaInput.value='';testiMedia='';}
  };
- bind('viewTestiSend',async()=>{const body=cleanTxt($('viewTesti').value,500),media=testiMedia;if(!body&&!media)return;
+ bind('viewTestiSend',async()=>{const body=cleanTxt($('viewTesti').value,500),media=testiMedia;if(!body&&!media)return;if(!aturanDulu(()=>$('viewTestiSend')&&$('viewTestiSend').click()))return;
  const b=$('viewTestiSend');b.disabled=true;b.textContent='MENGIRIM...';
  const z=await rpc('skate_testimonial_add_for',{p_name:acct.name,p_token:acct.token,p_target:p.name,p_body:body,p_media:media});
  b.disabled=false;b.textContent='KIRIM TESTIMONI';
- if(z.ok)viewPlayerProfile(p.name);else alert(z.err==='media'?'Ukuran media terlalu besar atau format tidak didukung.':'Gagal mengirim testimoni. Pastikan SQL sosial terbaru sudah dijalankan.')});
+ if(z.ok)viewPlayerProfile(p.name);else alert(blkErr(z)?blkErr(z):z.err==='media'?'Ukuran media terlalu besar atau format tidak didukung.':'Gagal mengirim testimoni. Pastikan SQL sosial terbaru sudah dijalankan.')});
  }
  el.querySelectorAll('[data-delview]').forEach(b=>b.onclick=async()=>{if(!confirm('Hapus testimoni ini?'))return;const z=await rpc('skate_testimonial_delete',{p_name:acct.name,p_token:acct.token,p_id:Number(b.dataset.delview)});if(z.ok)viewPlayerProfile(p.name)});
 }
@@ -6262,7 +6310,7 @@ function renderLobby(force){
  let action;
  if(host)action=`${individual?'<div class="mini">Nomor individual: peserta akan berlari bergantian. Tidak ada komputer.</div>':`<label class="chk"><input type="checkbox" id="lFill" ${fill?'checked':''}> Isi slot kosong dengan komputer (sampai ${max} pemain)</label>`}<button class="primary" id="lStart" ${canStart?'':'disabled style="opacity:.5"'}>MULAI ${individual?'GILIRAN INDIVIDUAL':'BALAP'} • ${humans.length} pemain${bots?' + '+bots+' komputer':''}</button>${waiting>0?`<div class="mini" style="margin-top:6px">${waiting} pemain berstatus BELUM tidak akan ikut balapan ini.</div>`:''}`;
  else action=`<button class="primary" id="lReady" ${idle?'':'disabled style="opacity:.5"'}>${!idle?'BALAPAN BERLANGSUNG...':(olMyReady?'BATAL SIAP':'SIAP!')}</button><div class="mini" style="margin-top:6px">${m.kt&&olMyReady?'Kamu otomatis SIAP.<br>':''}Menunggu 👑 host memulai balapan.</div>`;
- olDialog(`<h1>${m.pwh?'🔒 ':''}${escapeHTML(m.nm)}</h1><p>Kode room: <b>${olCode.toUpperCase()}</b> • ${m.pwh?'Private':'Publik'}. Ketuk nama pemain untuk melihat profil & statistik.</p><div class="sub">PEMAIN (${ps.length}/${max})</div>${rows}<div class="sub">💬 CHAT ROOM</div><div id="lChatMessages" style="height:150px;overflow-y:auto;background:#f5f6f8;border:1px solid #e1e4e8;border-radius:10px;padding:8px;text-align:left">${olChatMessages.length?olChatMessages.map(x=>`<div class="mini" style="padding:4px 2px;overflow-wrap:anywhere"><b>${escapeHTML(x.n)}</b> <span style="opacity:.55">${new Date(x.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span><div>${escapeHTML(x.t)}</div></div>`).join(''):'<div class="mini" style="opacity:.65;text-align:center;padding:48px 4px">Belum ada pesan. Sapa pemain lain!</div>'}</div><div style="display:flex;gap:6px;margin:7px 0 12px"><input id="lChatInput" class="playerNameInput" maxlength="180" autocomplete="off" placeholder="Tulis pesan..." style="flex:1;min-width:0;margin:0"><button class="btnS" id="lChatSend" style="flex:none">KIRIM</button></div>${ARENA_ONLINE&&arIkut(rc)?`<div class="sub">ARENA LOMBA</div>${arBaris(m.ar,host&&idle,'dipilih 👑 host')}`:''}<div class="sub">JARAK BALAP ${host?'(kamu 👑 yang memilih)':'(dipilih 👑 host)'}</div><div class="choices" style="grid-template-columns:repeat(4,1fr)">${fmt}</div>${rc==='tag'?`<div class="sub">📍 LOKASI ${host?'':'(dipilih 👑 host)'}</div>${host?`<div class="choices" style="grid-template-columns:repeat(3,1fr)">${[...TAG_LOCS.map(l=>[l.id,l.s]),['random','🎲 ACAK']].map(([k,n])=>`<button class="choice ${tagLoc===k?'sel':''}" data-tloc="${k}">${n}</button>`).join('')}</div>`:''}`:''}${action}<button class="secondary" id="lLeave" style="width:100%;margin-top:8px">🚪 KELUAR ROOM</button>`,force);
+ olDialog(`<h1>${m.pwh?'🔒 ':''}${escapeHTML(m.nm)}</h1><p>Kode room: <b>${olCode.toUpperCase()}</b> • ${m.pwh?'Private':'Publik'}. Ketuk nama pemain untuk melihat profil & statistik.</p><div class="sub">PEMAIN (${ps.length}/${max})</div>${rows}<div class="sub">💬 CHAT ROOM</div><div id="lChatMessages" style="height:150px;overflow-y:auto;background:#f5f6f8;border:1px solid #e1e4e8;border-radius:10px;padding:8px;text-align:left">${olChatMessages.length?olChatMessages.map(x=>`<div class="mini" style="padding:4px 2px;overflow-wrap:anywhere">${blkNama(x.n)} <span style="opacity:.55">${new Date(x.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span><div>${escapeHTML(x.t)}</div></div>`).join(''):'<div class="mini" style="opacity:.65;text-align:center;padding:48px 4px">Belum ada pesan. Sapa pemain lain!</div>'}</div><div style="display:flex;gap:6px;margin:7px 0 12px"><input id="lChatInput" class="playerNameInput" maxlength="180" autocomplete="off" placeholder="Tulis pesan..." style="flex:1;min-width:0;margin:0"><button class="btnS" id="lChatSend" style="flex:none">KIRIM</button></div>${ARENA_ONLINE&&arIkut(rc)?`<div class="sub">ARENA LOMBA</div>${arBaris(m.ar,host&&idle,'dipilih 👑 host')}`:''}<div class="sub">JARAK BALAP ${host?'(kamu 👑 yang memilih)':'(dipilih 👑 host)'}</div><div class="choices" style="grid-template-columns:repeat(4,1fr)">${fmt}</div>${rc==='tag'?`<div class="sub">📍 LOKASI ${host?'':'(dipilih 👑 host)'}</div>${host?`<div class="choices" style="grid-template-columns:repeat(3,1fr)">${[...TAG_LOCS.map(l=>[l.id,l.s]),['random','🎲 ACAK']].map(([k,n])=>`<button class="choice ${tagLoc===k?'sel':''}" data-tloc="${k}">${n}</button>`).join('')}</div>`:''}`:''}${action}<button class="secondary" id="lLeave" style="width:100%;margin-top:8px">🚪 KELUAR ROOM</button>`,force);
  $('dialog').querySelectorAll('[data-pf]').forEach(d=>d.onclick=()=>showProfile(d.dataset.pf));
  const colorBtn=$('myColorBtn'),colorDrop=$('myColorDrop');
  if(colorBtn&&colorDrop)colorBtn.onclick=e=>{e.stopPropagation();colorDrop.style.display=colorDrop.style.display==='grid'?'none':'grid'};
@@ -7511,7 +7559,7 @@ bestPlayerTap=async function(name){
 /* Tutup jendela melayang yang paling atas. Jangan pakai offsetParent di sini: nilainya selalu null untuk position:fixed. */
 function backModal(){
  const seen=m=>!!m&&getComputedStyle(m).display!=='none',z=m=>+getComputedStyle(m).zIndex||0;
- const m=['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal','arModal'].map(id=>document.getElementById(id)).filter(seen)
+ const m=['notificationModal','friendActionModal','inviteModal','conversationHistoryModal','directChatModal','exitConfirm','readyPrompt','newsModal','arModal','laporModal'].map(id=>document.getElementById(id)).filter(seen)
   .sort((a,b)=>z(b)-z(a)||((a.compareDocumentPosition(b)&4)?1:-1))[0];
  if(!m)return false;
  const no=$({exitConfirm:'exNo',inviteModal:'invNo',readyPrompt:'rpWait'}[m.id]||'');
@@ -8924,6 +8972,19 @@ function applyLang(){setTimeout(homeRefresh,0);
 
 /* ===== v1.60: terjemahan EN menyeluruh (tetap berlaku setelah pindah layar) ===== */
 const I18N_EN={
+'🚫 BLOKIR':'🚫 BLOCK','⚠ LAPOR':'⚠ REPORT','⚠ LAPORKAN':'⚠ REPORT','BUKA BLOKIR':'UNBLOCK','🚫 DAFTAR BLOKIR':'🚫 BLOCKED PLAYERS','🚫 BLOKIR ATAU LAPORKAN':'🚫 BLOCK OR REPORT','Blokir':'Block','Laporkan':'Report',
+'Dia tidak bisa lagi mengirim pesan, testimoni, atau ajakan main ke kamu, dan chat darinya tidak muncul di layarmu.':"They can no longer send you messages, testimonials or invites, and their chat won't show on your screen.",
+'Kalian tidak berteman lagi. Dia tidak diberi tahu bahwa kamu memblokirnya. Kamu bisa membukanya lagi di profilmu, DAFTAR BLOKIR.':"You are no longer friends. They aren't told that you blocked them. You can undo this in your profile, BLOCKED PLAYERS.",
+'Pemain di daftar ini tidak bisa mengirim pesan, testimoni, atau ajakan main ke kamu.':"Players on this list can't send you messages, testimonials or invites.",'Belum ada pemain yang kamu blokir.':"You haven't blocked anyone.",'Memuat daftar...':'Loading list...',
+'Pemain ini sudah diblokir.':'This player is now blocked.','Blokir dibuka.':'Player unblocked.','Kamu memblokir pemain ini. Buka blokir untuk mengirim pesan.':'You blocked this player. Unblock to send messages.','Kamu memblokir pemain ini.':'You blocked this player.',
+'Percakapan ini sudah dihapus dari akunmu.':'This conversation was removed from your account.','Pesan tidak bisa dikirim ke pemain ini.':"Messages can't be sent to this player.",'Kamu sedang tidak bisa mengirim pesan karena ada laporan.':"You can't send messages right now because of a report.",'Gagal menyimpan. Periksa internet lalu coba lagi.':"Couldn't save. Check your internet and try again.",
+'Apa yang terjadi?':'What happened?','Kata kasar atau menghina':'Rude or insulting words','Mengancam atau menakut-nakuti':'Threats or scaring','Minta foto, alamat, atau nomor HP':'Asked for photos, address or phone number','Gambar atau kata tidak pantas':'Inappropriate pictures or words','Mengganggu terus atau menipu':'Keeps bothering or scamming','Lainnya':'Something else','Ceritakan singkat (boleh kosong)':'Tell us briefly (optional)','Blokir juga pemain ini':'Block this player too',
+'20 pesan terakhir kalian ikut dikirim sebagai bukti. Dia tidak diberi tahu siapa yang melapor.':"Your last 20 messages are sent as evidence. They aren't told who reported.",'Testimoni ini ikut dikirim sebagai bukti. Dia tidak diberi tahu siapa yang melapor.':"This testimonial is sent as evidence. They aren't told who reported.",'Foto, club, lokasi, dan status di profil ini ikut dikirim sebagai bukti. Dia tidak diberi tahu siapa yang melapor.':"The photo, club, location and status on this profile are sent as evidence. They aren't told who reported.",'Chat terakhir dari pemain ini ikut dikirim sebagai bukti. Dia tidak diberi tahu siapa yang melapor.':"This player's latest chat is sent as evidence. They aren't told who reported.",
+'KIRIM LAPORAN':'SEND REPORT','MENGIRIM...':'SENDING...','Pilih dulu apa yang terjadi.':'Choose what happened first.','Kamu sudah mengirim banyak laporan. Coba lagi satu jam lagi.':'You have sent many reports. Try again in an hour.','Laporan belum terkirim. Periksa internet lalu coba lagi.':"Report not sent. Check your internet and try again.",'Isi ini sudah dihapus.':'This was already deleted.',
+'Laporan terkirim':'Report sent','Terima kasih sudah memberi tahu.':'Thank you for telling us.','Terima kasih sudah memberi tahu. Pemain ini juga sudah diblokir.':'Thank you for telling us. This player is now blocked too.','Kalau kamu takut atau tidak nyaman, ceritakan juga ke orang tua atau pelatihmu.':'If you feel scared or uncomfortable, tell your parents or coach too.','OKE':'OK',
+'Aturan main bareng':'Rules for playing together','Sebelum mengirim pesan, testimoni, atau chat, setujui dulu aturan ini.':'Before you send messages, testimonials or chat, please agree to these rules.','Jangan berkata kasar, menghina, atau mengancam.':"Don't be rude, insult or threaten.",'Jangan mengirim gambar atau kata yang tidak pantas.':"Don't send inappropriate pictures or words.",'Jangan menipu, menyamar, atau mengganggu terus-menerus.':"Don't scam, impersonate or keep bothering others.",'Jangan meminta atau memberi alamat, nomor HP, sekolah, password, atau foto pribadi.':"Don't ask for or share addresses, phone numbers, schools, passwords or private photos.",
+'Orang di internet belum tentu seperti pengakuannya. Kalau ada yang membuatmu takut, blokir, laporkan, dan beri tahu orang tua. Pemain yang melanggar bisa dibisukan dan isinya dihapus.':"People online may not be who they say. If someone scares you, block, report and tell your parents. Players who break the rules can be muted and their content removed.",'SAYA SETUJU':'I AGREE',
+'Blokir atau laporkan':'Block or report','Pilih pemainnya.':'Choose the player.','Belum ada pemain lain di lapangan.':'No other players on the field yet.',
 'Pilih mode permainan.':'Choose a game mode.','KASUAL':'CASUAL','SEGERA':'SOON','RANKED':'RANKED','Peringkat resmi musim':'Official season ranking',
 '300 m – Marathon, Battle, Team Sprint & Relay':'300 m – Marathon, Battle, Team Sprint & Relay',
 'MAIN ONLINE':'PLAY ONLINE','GANTI ARENA':'CHANGE ARENA','PILIH ARENA LOBI':'CHOOSE LOBBY ARENA','Hanya berubah di layarmu. Lomba online tetap di Diva Skate Arena':'Only changes on your screen. Online races stay at Diva Skate Arena','PILIH ARENA LOMBA':'CHOOSE RACE ARENA','ARENA LOMBA':'RACE ARENA','KEJUARAAN (3 SERI)':'GRAND PRIX (3 RACES)','WAKTU TERBAIK 200 M':'BEST TIMES 200 M','WAKTU TERBAIK':'BEST TIMES','MISI & STATISTIK':'MISSIONS & STATS',
@@ -9011,9 +9072,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.24';
+const GAME_VER='2.25';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-29',i:'🛡️',t:'v2.25: Blokir dan Lapor Pemain',b:'Ada pemain yang berkata kasar atau membuatmu tidak nyaman? Sekarang kamu bisa memblokir dan melaporkannya dari chat, profil, testimoni, dan lapangan online. Dia tidak diberi tahu. Daftar blokirmu ada di profil. Sebelum mengirim pesan pertama, kamu akan diminta menyetujui aturan main bareng. Gambar di chat dimatikan, dan HAPUS SEMUA PESAN sekarang hanya menghapus di akunmu sendiri. Kebijakan privasi ikut diperbarui. Diva Skate sekarang mencatat kapan kamu masuk, berapa lama game terbuka, dan berapa lama kamu balapan. Catatan tiap login dihapus setelah 30 hari dan hanya dilihat pengelola Diva Skate.'},
  {d:'2026-12-28',i:'⚡',t:'v2.24: Sprint Penuh di Dobbin Sprint',b:'Dobbin Sprint 200 M sekarang selalu mulai dengan Sprint penuh. Sebelumnya, sisa Sprint dari lomba yang baru selesai terbawa ke ancang-ancang, jadi waktumu bisa lebih lambat. Lomba lain dan daftar rekor tidak berubah.',act:'best'},
  {d:'2026-12-28',i:'⏱️',t:'v2.23: Pilih Arena di Waktu Terbaik',b:'Di menu WAKTU TERBAIK sekarang ada tombol GANTI, jadi kamu bisa mengejar rekor 200, 500, dan 1.000 meter di salah satu dari 14 arena, tidak hanya di Diva Skate Arena. Pilihan arenamu diingat. Daftar rekornya tetap satu untuk semua arena, dan rekor lamamu tidak berubah.',act:'best'},
  {d:'2026-12-28',i:'🎵',t:'v2.22: Musik Baru',b:'Sekarang ada musik di menu, lobi, hasil lomba, dan saat jalan-jalan di Kota Bebas, lalu musik yang lebih kencang selama pembukaan drone. Saat lomba tidak ada musik, jadi kamu bisa fokus. Musiknya menyala sendiri dengan suara pelan. Mau mematikan atau mengatur volumenya? Tekan tombol suara di menu utama. Pilihanmu diingat. Lagu menu: Love Love Love oleh HoliznaCC0.'},
@@ -9179,7 +9241,7 @@ const DAPP=(()=>{try{return window.DivaApp&&typeof window.DivaApp.notify==='func
 {const _if=inviteFriend;inviteFriend=async function(name){const before=online&&olCode?olCode:'';await _if(name);try{const code=online&&olCode?olCode:before;if(acct&&code)rpc('skate_dm_send',{p_name:acct.name,p_token:acct.token,p_target:name,p_body:'🎮 Ayo main Diva Skate bareng! Masuk ke room kode '+code+' di MAIN ONLINE.'})}catch(e){}}}
 /* notifikasi Android ditap -> buka chat / daftar notifikasi */
 window.__divaOpenNotif=async function(kind,sender){for(let i=0;i<30&&!acct;i++)await new Promise(r=>setTimeout(r,250));if(!acct)return;
- try{if(kind==='message'&&sender){openDirectChat(sender);return}if(kind==='invite'){showNotifications();return}if(sender){profileBackTarget=()=>menu();viewPlayerProfile(sender);return}showNotifications()}catch(e){}};
+ try{if(kind==='report'){laporanScreen();return}if(kind==='message'&&sender){openDirectChat(sender);return}if(kind==='invite'){showNotifications();return}if(sender){profileBackTarget=()=>menu();viewPlayerProfile(sender);return}showNotifications()}catch(e){}};
 
 /* ===== WAKTU TERBAIK: tab 200 M / 500 M / 1000 M (semua main sendiri tanpa lawan) ===== */
 raceSpecs.tt500={label:'500 M SOLO',count:1,meters:500,laps:3,elim:false,individual:true,runup:false};
@@ -9550,7 +9612,7 @@ function hubClamp(){const L=TRACK.straight/2,R=TRACK.radius-TRACK.width/2-26;
  const up=e=>{const j=HUB.joy;if(!j||j.id!==e.pointerId)return;HUB.joy=null;joy.style.display='none'};t.addEventListener('pointerup',up);t.addEventListener('pointercancel',up);
  addEventListener('keydown',e=>{if(!HUB.on||(e.target&&e.target.tagName==='INPUT'))return;HUB.keys[e.key.toLowerCase()]=1});
  addEventListener('keyup',e=>{HUB.keys[e.key.toLowerCase()]=0});
- $('hubChat').addEventListener('submit',e=>{e.preventDefault();const i=$('hubMsg'),t=cleanTxt(i.value,80);if(!t||!lbRoom)return;i.value='';i.blur();
+ $('hubChat').addEventListener('submit',e=>{e.preventDefault();const i=$('hubMsg'),t=cleanTxt(i.value,80);if(!t||!lbRoom)return;if(blkMuted()){menuToast(blkErr({err:'muted'}));return}if(!aturanDulu(()=>$('hubChat').requestSubmit()))return;i.value='';i.blur();
   HUB.myBub={t,at:Date.now()};lbRoom.presence({b:HUB.myBub});HUB.bub.set('me',{t,until:performance.now()+7000})});
  $('hubHome').onclick=()=>{hubExit(true);menu()};
 })();
@@ -9675,7 +9737,7 @@ function hubDraw(dtc){
   const mv=h.m?1:0;c.v+=(mv-c.v)*Math.min(1,dtc*5);c.ph+=dtc*(2.2+c.v*7);
   const cp=hubDari(c.x,c.z);m.g.scale.setScalar(.75);m.g.position.set(cp.x,lapY()+.35,cp.z);m.g.rotation.order='YXZ';m.g.rotation.x=0;m.g.rotation.y=-c.h;glPose(m,c.ph,c.v>.3?'skate':'idle',Math.max(.3,c.v),0,dtc);m.g.visible=true;
   draws.push({x:cp.x,z:cp.z,name:p.name,col,key:p.id});
-  const b=p.b;if(b&&typeof b.t==='string'&&b.at){const prev=HUB.seenB.get(p.id);if(prev!==b.at){HUB.seenB.set(p.id,b.at);HUB.bub.set(p.id,{t:cleanTxt(b.t,80),until:performance.now()+7000})}}}
+  const b=p.b;if(b&&typeof b.t==='string'&&b.at){const prev=HUB.seenB.get(p.id);if(prev!==b.at){HUB.seenB.set(p.id,b.at);if(hubCatat(p.name,b.t))HUB.bub.set(p.id,{t:cleanTxt(b.t,80),until:performance.now()+7000})}}}
  // tonton pertandingan online yang sedang berjalan
  HUB.liveDraw=[];hubBots(dtc,keep);
  for(const [k,m] of HUB.models)if(!keep.has(k)){GL.sc.remove(m.g);glDisposeSkater(m);HUB.models.delete(k)}
@@ -9760,6 +9822,123 @@ function hubAutoStart(){const a=HUB.autoStart;if(!a)return;const age=Date.now()-
  const b=$('lStart');if(!b||b.disabled||typeof hostStart!=='function'||typeof iAmHost!=='function'||!iAmHost())return;
  let t={jalan:0,siapkan:0};try{t=hubTunggu(a)}catch(e){console.warn('tunggu',e)}
  if((!t.jalan||age>15000)&&(!t.siapkan||age>20000)){HUB.autoStart=null;try{audioReady()}catch(e){}hostStart(true)}}
+
+/* ===== BLOKIR DAN LAPOR =====
+   Aturannya dijaga server (supabase-blokir-lapor.sql): pesan, testimoni, dan pertemanan dari pemain yang diblokir ditolak di sana.
+   Yang hanya disaring di HP ini: chat lapangan, chat room, ajakan main, dan daftar pemain online, karena ketiganya tidak lewat database. */
+let BLK=new Set(),BLK_L=[],BLK_ME={on:true,muted:'',reader:false,open:0};
+const blkKey=n=>String(n||'').trim().toLowerCase(),blkHas=n=>BLK.has(blkKey(n));
+function blkReset(){BLK=new Set();BLK_L=[];BLK_ME={on:true,muted:'',reader:false,open:0}}
+async function blkLoad(){const a=acct;if(!a)return;const r=await rpc('skate_block_list',{p_name:a.name,p_token:a.token});if(acct!==a)return;
+ if(r.err==='nosetup'){BLK_ME.on=false;return}if(!r.ok)return;
+ BLK_L=(r.list||[]).map(x=>cleanTxt(x,16));BLK=new Set(BLK_L.map(blkKey));BLK_ME={on:true,muted:r.muted||'',reader:!!r.reader,open:Number(r.open)||0};
+ olChatMessages=olChatMessages.filter(m=>!blkHas(m.n))}
+const blkMuted=()=>BLK_ME.muted&&(BLK_ME.muted==='infinity'||new Date(BLK_ME.muted)>new Date());
+function blkErr(r){return r&&r.err==='nomedia'?'Gambar tidak bisa dikirim lewat chat.':r&&r.err==='closed'?'Pesan tidak bisa dikirim ke pemain ini.':r&&r.err==='muted'?'Kamu sedang tidak bisa mengirim pesan karena ada laporan.':''}
+{const _s=setAcct;setAcct=function(r,t){_s(r,t);blkReset();blkLoad()};const _l=logout;logout=function(){blkReset();return _l()}}
+
+/* ---------- lembar kecil di atas layar ---------- */
+function blkSheet(html){closeModalById('laporModal');const w=document.createElement('div');w.id='laporModal';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');
+ w.innerHTML=`<div class="lpBox">${html}</div>`;document.body.appendChild(w);w.addEventListener('click',e=>{if(e.target===w)w.remove()});
+ w.querySelectorAll('[data-lpx]').forEach(b=>b.onclick=()=>w.remove());return w}
+const blkNm=n=>`<b data-noi18n>${escapeHTML(n)}</b>`;
+{const st=document.createElement('style');st.textContent=`#laporModal{position:fixed;inset:0;z-index:10035;background:#000a;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 14px max(14px,env(safe-area-inset-bottom,0px))}
+.lpBox{width:min(360px,100%);max-height:100%;overflow:auto;box-sizing:border-box;background:linear-gradient(180deg,#164296,#0a2462);color:#fff;border:2px solid #78c3ff;border-radius:18px;padding:16px;box-shadow:0 12px 40px #0008;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.4}
+.lpBox>*{flex:none}.lpBox h2{margin:0;font-size:18px}.lpBox p{margin:0}.lpBox .lpS{font-size:12.5px;opacity:.9}.lpBox .primary,.lpBox .secondary{margin:0}.lpBox ul{margin:0;padding-left:18px}.lpBox li{margin:3px 0}
+.lpR{display:flex;align-items:center;gap:9px;min-height:42px;padding:6px 12px;box-sizing:border-box;border-radius:11px;background:#ffffff1c;border:1.5px solid #ffffff33;cursor:pointer;font-size:14px}.lpR:has(input:checked){background:#ffd23f;border-color:#ffd23f;color:#17202b;font-weight:700}.lpR input{width:18px;height:18px;margin:0;flex:none;accent-color:#17346e}
+.lpBox textarea{font-family:inherit;width:100%;box-sizing:border-box;margin:0;font-size:15px;color:#17202b;background:#fff;border-radius:10px;border:0;padding:9px;resize:vertical}
+.lpNama{border:0;background:none;padding:2px 0;font:inherit;font-weight:700;text-decoration:underline dotted;cursor:pointer}
+.dmBlk{padding:12px;border-radius:11px;background:#fff1d6;color:#5b3a00;font-size:13px;margin-top:8px;display:flex;gap:9px;align-items:center}.dmBlk span{flex:1}
+.lpCard{background:rgba(255,255,255,.1);border:1px solid rgba(150,205,255,.28);border-radius:13px;padding:11px;margin:9px 0;text-align:left;font-size:13px;line-height:1.4;color:#fff}.lpCard .lpEv{background:#fff;color:#17202b;border-radius:9px;padding:8px;margin:7px 0;max-height:190px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}.lpCard .lpEv div+div{margin-top:5px}.lpCard .lpEv img{display:block;max-width:100%;max-height:200px;border-radius:8px}.lpAct{display:flex;flex-wrap:wrap;gap:6px}`;document.head.appendChild(st)}
+
+/* ---------- blokir ---------- */
+async function blkSet(name,on){const r=await rpc('skate_block',{p_name:acct.name,p_token:acct.token,p_target:name,p_on:on});
+ if(!r.ok){menuToast(r.err==='nosetup'?'Blokir belum aktif di server.':'Gagal menyimpan. Periksa internet lalu coba lagi.');return false}
+ followingNames=null;await blkLoad();if(on)BLK.add(blkKey(name));else BLK.delete(blkKey(name));
+ if(on)olChatMessages=olChatMessages.filter(m=>!blkHas(m.n));
+ try{refreshNotifications()}catch(e){}
+ if(state==='lobby')renderLobby(true);if(state==='rooms')renderRooms();if(state==='menu')renderMenuFriends();if(state==='playerprofile'&&$('publicProfile'))viewPlayerProfile(blkProf||name);if($('directChatModal'))blkDm();return true}
+let blkProf='';
+function blkAsk(name){if(blkHas(name)){blkSet(name,false).then(ok=>{if(ok)menuToast('Blokir dibuka.')});return}
+ const w=blkSheet(`<h2>Blokir ${blkNm(name)}?</h2><p>Dia tidak bisa lagi mengirim pesan, testimoni, atau ajakan main ke kamu, dan chat darinya tidak muncul di layarmu.</p><p class="lpS">Kalian tidak berteman lagi. Dia tidak diberi tahu bahwa kamu memblokirnya. Kamu bisa membukanya lagi di profilmu, DAFTAR BLOKIR.</p><button class="primary" id="lpBlok">🚫 BLOKIR</button><button class="secondary" data-lpx>BATAL</button>`);
+ $('lpBlok').onclick=async()=>{$('lpBlok').disabled=true;if(await blkSet(name,true)){w.remove();menuToast('Pemain ini sudah diblokir.')}else if($('lpBlok'))$('lpBlok').disabled=false}}
+function blkListScreen(){state='blocklist';olDialog(`<h1>🚫 DAFTAR BLOKIR</h1><p>Pemain di daftar ini tidak bisa mengirim pesan, testimoni, atau ajakan main ke kamu.</p><div id="blkRows"><div class="mini">Memuat daftar...</div></div><button class="secondary" id="blkBack">⬅ KEMBALI</button>`,true);
+ bind('blkBack',()=>{profileBackTarget=menu;viewPlayerProfile(acct.name)});
+ blkLoad().then(()=>{const el=$('blkRows');if(state!=='blocklist'||!el)return;
+  el.innerHTML=BLK_L.length?BLK_L.map(n=>`<div class="rowItem"><b style="flex:1;min-width:0" data-noi18n>${escapeHTML(n)}</b><button class="btnS" data-unblk="${escapeHTML(n)}">BUKA BLOKIR</button></div>`).join(''):'<div class="mini" style="padding:14px 2px">Belum ada pemain yang kamu blokir.</div>';
+  el.querySelectorAll('[data-unblk]').forEach(b=>b.onclick=async()=>{b.disabled=true;if(await blkSet(b.dataset.unblk,false))blkListScreen();else b.disabled=false})})}
+
+/* ---------- lapor ---------- */
+const LP_WHY=[['kasar','Kata kasar atau menghina'],['ancam','Mengancam atau menakut-nakuti'],['pribadi','Minta foto, alamat, atau nomor HP'],['tidak_pantas','Gambar atau kata tidak pantas'],['spam','Mengganggu terus atau menipu'],['lain','Lainnya']];
+const LP_SENT={pesan:'20 pesan terakhir kalian ikut dikirim sebagai bukti.',testimoni:'Testimoni ini ikut dikirim sebagai bukti.',profil:'Foto, club, lokasi, dan status di profil ini ikut dikirim sebagai bukti.',lobi:'Chat terakhir dari pemain ini ikut dikirim sebagai bukti.'};
+function lapor(name,place,ref){if(!acct)return;
+ const text=place==='lobi'?[...HUB_LOG,...olChatMessages].filter(m=>blkKey(m.n)===blkKey(name)).sort((a,b)=>a.at-b.at).slice(-20).map(m=>m.t).join('\n').slice(-2000):'';
+ const w=blkSheet(`<h2>Laporkan ${blkNm(name)}</h2><p>Apa yang terjadi?</p>${LP_WHY.map(([k,t])=>`<label class="lpR"><input type="radio" name="lpWhy" value="${k}"><span>${t}</span></label>`).join('')}<textarea id="lpNote" rows="2" maxlength="300" placeholder="Ceritakan singkat (boleh kosong)" aria-label="Cerita singkat"></textarea>${blkHas(name)?'':'<label class="lpR"><input type="checkbox" id="lpAlso" checked><span>Blokir juga pemain ini</span></label>'}<p class="lpS">${LP_SENT[place]} Dia tidak diberi tahu siapa yang melapor.</p><div class="err" id="lpErr" role="alert" style="display:none;margin:0"></div><button class="primary" id="lpGo">KIRIM LAPORAN</button><button class="secondary" data-lpx>BATAL</button>`);
+ const say=t=>{const e=$('lpErr');if(e){e.textContent=t;e.style.display='block';e.scrollIntoView({block:'nearest'})}};
+ w.querySelectorAll('[name=lpWhy]').forEach(i=>i.onchange=()=>{$('lpErr').style.display='none'});
+ $('lpGo').onclick=async()=>{const c=w.querySelector('[name=lpWhy]:checked');if(!c){say('Pilih dulu apa yang terjadi.');return}
+  const b=$('lpGo'),also=$('lpAlso')&&$('lpAlso').checked;b.disabled=true;b.textContent='MENGIRIM...';
+  const r=await rpc('skate_report',{p_name:acct.name,p_token:acct.token,p_target:name,p_place:place,p_ref:ref||null,p_reason:c.value,p_note:cleanTxt($('lpNote').value,300),p_text:text});
+  if(!r.ok){b.disabled=false;b.textContent='KIRIM LAPORAN';say(r.err==='rate'?'Kamu sudah mengirim banyak laporan. Coba lagi satu jam lagi.':r.err==='nosetup'?'Lapor belum aktif di server.':r.err==='session'?'Sesi berakhir. Keluar akun lalu masuk lagi.':r.err==='notfound'?'Isi ini sudah dihapus.':'Laporan belum terkirim. Periksa internet lalu coba lagi.');return}
+  const done=also?await blkSet(name,true):false;
+  blkSheet(`<h2>Laporan terkirim</h2><p>Terima kasih sudah memberi tahu.${done?' Pemain ini juga sudah diblokir.':''}</p><p>Kalau kamu takut atau tidak nyaman, ceritakan juga ke orang tua atau pelatihmu.</p><button class="primary" data-lpx>OKE</button>`)}}
+function pemainMenu(name,place,ref){if(!acct||!BLK_ME.on)return;const w=blkSheet(`<h2>${blkNm(name)}</h2><button class="primary" id="lpA">⚠ LAPORKAN</button><button class="secondary" id="lpB">${blkHas(name)?'BUKA BLOKIR':'🚫 BLOKIR'}</button><button class="secondary" data-lpx>BATAL</button>`);
+ $('lpA').onclick=()=>lapor(name,place,ref);$('lpB').onclick=()=>{w.remove();blkAsk(name)}}
+
+/* ---------- tempat tombolnya ---------- */
+/* chat pribadi */
+function blkDm(){const m=$('directChatModal'),d=$('dmDeleteAll');if(!m||!d||!BLK_ME.on)return;const n=dmTarget,on=blkHas(n);
+ if(!$('dmLapor')){d.insertAdjacentHTML('beforebegin','<button id="dmLapor" class="btnS" style="background:#b35a00;color:#fff">⚠ LAPOR</button><button id="dmBlokir" class="btnS" style="background:#37465a;color:#fff"></button>');d.parentNode.style.flexWrap='wrap';
+  $('dmInput').parentNode.insertAdjacentHTML('afterend','<div class="dmBlk" id="dmBlk"><span>Kamu memblokir pemain ini. Buka blokir untuk mengirim pesan.</span></div>');
+  $('dmLapor').onclick=()=>lapor(dmTarget,'pesan');$('dmBlokir').onclick=()=>blkAsk(dmTarget)}
+ $('dmBlokir').textContent=on?'BUKA BLOKIR':'🚫 BLOKIR';$('dmBlk').style.display=on?'flex':'none';if(on&&$('dmNotice'))$('dmNotice').textContent='';$('dmInput').parentNode.style.display=on?'none':'flex'}
+{const _o=openDirectChat;openDirectChat=function(name){_o(name);blkDm()}}
+/* pop up pemain di daftar online dan waktu terbaik */
+function blkFa(name){const w=$('friendActionModal');if(!w||!acct||!BLK_ME.on||blkKey(name)===blkKey(acct.name))return;const b=document.createElement('button');b.className='secondary';b.id='faLapor';b.textContent='🚫 BLOKIR ATAU LAPORKAN';b.onclick=()=>{w.remove();audioReady();pemainMenu(name,'profil')};
+ const box=w.firstElementChild,x=[...box.children].find(e=>e.dataset&&e.dataset.fa==='close');box.insertBefore(b,x||null)}
+{const _f=showFriendAction;showFriendAction=function(name,av){_f(name,av);blkFa(name)};const _b=bestPlayerTap;bestPlayerTap=async function(name){const p=_b(name);blkFa(cleanTxt(name,16));return p}}
+/* profil dan testimoni */
+{const _v=viewPlayerProfile;viewPlayerProfile=async function(name){blkProf=cleanTxt(name,16);await _v(name);const el=$('publicProfile');if(state!=='playerprofile'||!acct||!el||!BLK_ME.on||el.dataset.blk)return;const pn=el.querySelector('.socialPanel');if(!pn)return;el.dataset.blk='1';const n=blkProf;
+ if(blkKey(n)===blkKey(acct.name)){pn.insertAdjacentHTML('beforeend','<button class="btnS" id="profBlk">🚫 DAFTAR BLOKIR</button>'+(BLK_ME.reader?`<button class="btnS" id="profLap" style="background:#b35a00">⚠ LAPORAN PEMAIN (${BLK_ME.open})</button>`:''));bind('profBlk',blkListScreen);bind('profLap',laporanScreen)}
+ else{pn.insertAdjacentHTML('beforeend',`<div style="display:flex;gap:7px;margin-top:8px"><button class="btnS" id="profBlok" style="background:#37465a">${blkHas(n)?'BUKA BLOKIR':'🚫 BLOKIR'}</button><button class="btnS" id="profLapor" style="background:#b35a00">⚠ LAPORKAN</button></div>`);bind('profBlok',()=>blkAsk(n));bind('profLapor',()=>lapor(n,'profil'));
+  if(blkHas(n)){for(const id of ['viewTesti','viewMedia','viewMediaPreview','viewTestiSend','viewFollow']){const e=$(id);if(e)e.style.display='none'}const e=$('viewTestiSend');if(e){if(e.previousElementSibling&&e.previousElementSibling.previousElementSibling)e.previousElementSibling.previousElementSibling.style.display='none';e.insertAdjacentHTML('afterend','<div class="mini">Kamu memblokir pemain ini.</div>')}}}
+ el.querySelectorAll('[data-tid]').forEach(d=>{const a=d.dataset.tau;if(blkKey(a)===blkKey(acct.name))return;if(blkHas(a)){d.style.display='none';return}const b=document.createElement('button');b.className='btnS';b.style.background='#b35a00';b.style.marginLeft='6px';b.textContent='⚠ LAPORKAN';b.onclick=()=>lapor(a,'testimoni',Number(d.dataset.tid));d.appendChild(b)})}}
+/* chat room: ketuk nama pengirim */
+const blkNama=n=>acct&&BLK_ME.on&&blkKey(n)!==blkKey(acct.name)?`<button type="button" class="lpNama" data-lobi="${escapeHTML(n)}" data-noi18n title="Blokir atau laporkan">${escapeHTML(n)}</button>`:`<b data-noi18n>${escapeHTML(n)}</b>`;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lobi]');if(b){audioReady();pemainMenu(b.dataset.lobi,'lobi')}});
+
+/* lapangan online: chat balon di atas kepala. HUB_LOG = yang terlihat di layar ini, untuk bukti laporan */
+const HUB_LOG=[];
+function hubCatat(n,t){if(blkHas(n))return false;HUB_LOG.push({n,t:cleanTxt(t,80),at:Date.now()});if(HUB_LOG.length>80)HUB_LOG.shift();return true}
+function hubPemain(){const m=new Map();for(const x of [...HUB_LOG].reverse())if(Date.now()-x.at<900000&&!m.has(blkKey(x.n)))m.set(blkKey(x.n),{n:x.n,t:x.t});for(const p of hubPeers())if(!m.has(blkKey(p.name)))m.set(blkKey(p.name),{n:p.name,t:''});
+ const L=[...m.values()].filter(x=>!blkHas(x.n)&&blkKey(x.n)!==blkKey(acct&&acct.name));
+ const w=blkSheet(`<h2>Blokir atau laporkan</h2><p>${L.length?'Pilih pemainnya.':'Belum ada pemain lain di lapangan.'}</p><div style="max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:7px">${L.map((x,i)=>`<button type="button" class="lpR" data-hp="${i}" style="color:#fff;text-align:left;font-family:inherit"><span style="min-width:0;overflow-wrap:anywhere"><b data-noi18n>${escapeHTML(x.n)}</b>${x.t?`<br><span class="lpS" data-noi18n>${escapeHTML(x.t)}</span>`:''}</span></button>`).join('')}</div><button class="secondary" data-lpx>BATAL</button>`);
+ w.querySelectorAll('[data-hp]').forEach(b=>b.onclick=()=>{const x=L[+b.dataset.hp];pemainMenu(x.n,x.t?'lobi':'profil')})}
+{const t=document.querySelector('#hubHud .hubTop');if(t){const b=document.createElement('button');b.className='hubBtn';b.id='hubLapor';b.type='button';b.textContent='⚠ LAPOR';b.onclick=()=>{audioReady();if(!acct)return;if(!BLK_ME.on){menuToast('Lapor belum aktif di server.');return}hubPemain()};t.appendChild(b)}}
+
+/* ---------- aturan main bareng: disetujui sekali sebelum mengirim yang pertama ---------- */
+const ATURAN_VER='1';
+const aturanOk=()=>!acct||lsGet('diva_aturan_'+blkKey(acct.name))===ATURAN_VER;
+function aturanDulu(go){if(aturanOk())return true;blkSheet(`<h2>Aturan main bareng</h2><p>Sebelum mengirim pesan, testimoni, atau chat, setujui dulu aturan ini.</p><ul><li>Jangan berkata kasar, menghina, atau mengancam.</li><li>Jangan mengirim gambar atau kata yang tidak pantas.</li><li>Jangan menipu, menyamar, atau mengganggu terus-menerus.</li><li>Jangan meminta atau memberi alamat, nomor HP, sekolah, password, atau foto pribadi.</li></ul><p class="lpS">Orang di internet belum tentu seperti pengakuannya. Kalau ada yang membuatmu takut, blokir, laporkan, dan beri tahu orang tua. Pemain yang melanggar bisa dibisukan dan isinya dihapus.</p><button class="primary" id="atOk">SAYA SETUJU</button><button class="secondary" data-lpx>BATAL</button>`);
+ $('atOk').onclick=()=>{lsSet('diva_aturan_'+blkKey(acct.name),ATURAN_VER);closeModalById('laporModal');if(go)go()};return false}
+{const _d=sendDirectMessage;sendDirectMessage=async function(){if($('dmInput')&&cleanTxt($('dmInput').value,500)&&!aturanDulu(sendDirectMessage))return;return _d()};
+ const _l=sendLobbyChat;sendLobbyChat=function(){if($('lChatInput')&&$('lChatInput').value.trim()){if(blkMuted()){menuToast(blkErr({err:'muted'}));return}if(!aturanDulu(sendLobbyChat))return}return _l()}}
+
+/* ---------- pembaca laporan ---------- */
+const LP_AT={pesan:'pesan pribadi',profil:'profil',testimoni:'testimoni',lobi:'chat online'};
+async function laporanScreen(){if(!acct)return;state='laporan';olDialog(`<h1>⚠ LAPORAN PEMAIN</h1><div id="lapRows"><div class="mini">Memuat laporan...</div></div><button class="secondary" id="lapBack">⬅ KEMBALI</button>`,true);
+ bind('lapBack',()=>isAdminAcct()?adminChooser():menu());
+ const r=await rpc('skate_admin_reports',{p_admin_name:acct.name,p_admin_token:acct.token}),el=$('lapRows');if(state!=='laporan'||!el)return;
+ if(!r.ok){el.innerHTML='<div class="mini">'+(r.err==='forbidden'?'Akun ini tidak bisa membuka laporan.':r.err==='nosetup'?'Lapor belum aktif di server.':'Laporan belum bisa dimuat. Periksa internet lalu coba lagi.')+'</div>';return}
+ const L=r.list||[],M=r.mutes||[],tgl=t=>t==='infinity'?'seterusnya':new Date(t).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});BLK_ME.open=L.length;
+ const ev=e=>{const t=String(e.text||''),md=t.startsWith('[[MEDIA]]')?t.slice(9).trim():String(e.media||''),img=/^https:\/\//i.test(md)||/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(md);return `<div><b>${escapeHTML(e.who||'')}:</b> ${t.startsWith('[[MEDIA]]')?'':escapeHTML(t)}${img?` <button class="btnS" data-img="${escapeHTML(md)}">LIHAT GAMBAR</button>`:md.startsWith('e:')?escapeHTML(md.slice(2)):''}</div>`};
+ el.innerHTML=(L.length?L.map(x=>`<div class="lpCard" data-lap="${Number(x.id)}"><b>${escapeHTML(x.target||'')}</b> dilaporkan ${escapeHTML(x.reporter||'')}<div>${escapeHTML((LP_WHY.find(w=>w[0]===x.reason)||[])[1]||'')} • ${LP_AT[x.place]||''} • ${tgl(x.at)}</div>${Number(x.total)>1?`<div>${Number(x.total)} pemain berbeda sudah melaporkannya.</div>`:''}${x.note?`<div>Cerita pelapor: ${escapeHTML(x.note)}</div>`:''}<div class="lpEv">${(x.evidence||[]).map(ev).join('')||'Tidak ada isi yang tersimpan.'}</div>${x.place==='lobi'?'<div class="mini">Teks ini dari HP pelapor, server tidak bisa memastikannya.</div>':''}${x.muted?`<div>Sedang dibisukan sampai ${tgl(x.muted)}.</div>`:''}<div class="lpAct"><button class="btnS" data-do="selesai">TIDAK MASALAH</button>${x.place==='testimoni'?'<button class="btnS" data-do="hapus" style="background:#a83232">HAPUS TESTIMONI</button>':x.place==='profil'?'<button class="btnS" data-do="hapus" style="background:#a83232">KOSONGKAN PROFIL</button>':''}<button class="btnS" data-do="bisu7" style="background:#b35a00">BISUKAN 7 HARI</button><button class="btnS" data-do="bisu" style="background:#a83232">BISUKAN SETERUSNYA</button></div></div>`).join(''):'<div class="mini" style="padding:14px 2px">Tidak ada laporan baru.</div>')
+  +(M.length?`<div class="sub">SEDANG DIBISUKAN</div>${M.map(m=>`<div class="rowItem"><div style="flex:1;min-width:0"><b>${escapeHTML(m.name)}</b><div class="mini">sampai ${tgl(m.until)}</div></div><button class="btnS" data-lepas="${escapeHTML(m.name)}">LEPAS</button></div>`).join('')}`:'');
+ el.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>{const i=new Image();i.alt='Gambar yang dilaporkan';i.referrerPolicy='no-referrer';i.src=b.dataset.img;b.replaceWith(i)});
+ el.querySelectorAll('[data-do]').forEach(b=>b.onclick=async()=>{if(!b.dataset.y){b.dataset.y='1';const t=b.textContent;b.textContent='YAKIN? KETUK LAGI';setTimeout(()=>{if(b.isConnected&&!b.disabled){delete b.dataset.y;b.textContent=t}},4000);return}
+  b.disabled=true;const z=await rpc('skate_admin_report_close',{p_admin_name:acct.name,p_admin_token:acct.token,p_id:Number(b.closest('[data-lap]').dataset.lap),p_action:b.dataset.do});menuToast(z.ok?'Laporan sudah ditangani.':'Gagal menyimpan. Periksa internet lalu coba lagi.');if(state==='laporan')laporanScreen()});
+ el.querySelectorAll('[data-lepas]').forEach(b=>b.onclick=async()=>{b.disabled=true;await rpc('skate_admin_unmute',{p_admin_name:acct.name,p_admin_token:acct.token,p_target:b.dataset.lepas});if(state==='laporan')laporanScreen()})}
+{const _a=adminChooser;adminChooser=function(){_a();const b=$('adBack');if(!b||$('adLap')||!BLK_ME.on)return;const n=document.createElement('button');n.className='secondary';n.id='adLap';n.textContent='⚠ LAPORAN PEMAIN'+(BLK_ME.open?' ('+BLK_ME.open+')':'');n.onclick=()=>{audioReady();laporanScreen()};b.parentNode.insertBefore(n,b)}}
 
 /* ---------- sambungan ke loop gambar & navigasi ---------- */
 {const _d=drawGL;drawGL=function(){
