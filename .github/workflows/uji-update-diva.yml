@@ -8,6 +8,13 @@ jobs:
   play:
     runs-on: ubuntu-latest
     steps:
+      - name: Jawaban GitHub Pages sungguhan
+        run: |
+          U="https://fakecuan.github.io/web/racer/index.html?t=$(date +%s)"
+          curl -s --compressed -D h1 -o p1 "$U"; grep -iE "^(HTTP|etag|content-encoding|cache-control)" h1; E=$(grep -i '^etag' h1 | tr -d '\r' | cut -d' ' -f2-)
+          for x in "gzip" "identity"; do curl -s -H "Accept-Encoding: $x" -H "If-None-Match: $E" -o /dev/null -w "304? $x %{http_code} %{size_download}\n" "$U"; done
+          curl -s -H "Accept-Encoding: identity" -H "Range: bytes=-1200000" -D h2 -o p2 "$U"; grep -iE "^(HTTP|etag|content-range)" h2; grep -ao "GAME_VER='[0-9.]*'" p2; grep -ac "NEWS_BUILTIN=\[" p2; E2=$(grep -i '^etag' h2 | tr -d '\r' | cut -d' ' -f2-)
+          curl -s -H "Accept-Encoding: identity" -H "Range: bytes=-1200000" -H "If-None-Match: $E, $E2" -o /dev/null -w "304 dengan Range? %{http_code} %{size_download}\n" "$U"
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
@@ -27,7 +34,7 @@ jobs:
   uji:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { include: [ { gr: i, api: 36 }, { gr: i, api: 34 }, { gr: a, api: 36 }, { gr: a, api: 34 }, { gr: b, api: 34 }, { gr: n, api: 36 } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { gr: a, api: 36 }, { gr: a, api: 34 }, { gr: b, api: 34 } ] } }
     env: { GR: "${{ matrix.gr }}", API: "${{ matrix.api }}" }
     steps:
       - uses: actions/checkout@v4

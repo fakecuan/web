@@ -1,6 +1,6 @@
 // server tiruan: rel/version.json + rel/DivaSkate.apk (rilis), dan /isi/index.html = rel/isi.html dengan ETag, If-None-Match, Range seperti GitHub Pages
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),R=process.argv[2];const sl=m=>new Promise(r=>setTimeout(r,m));
-const log=t=>fs.appendFileSync(R+'/log.txt',t+'\n');
+const log=t=>{try{fs.appendFileSync(R+'/log.txt',t+'\n')}catch(e){}};
 http.createServer(async(q,r)=>{const u=q.url.split('?')[0];
  if(u.startsWith('/isi/')){let d;try{d=fs.readFileSync(R+'/isi.html')}catch(e){log('isi 404');r.writeHead(404);r.end('nf');return}
   const e='"'+crypto.createHash('sha1').update(d).digest('hex').slice(0,16)+'"',inm=(q.headers['if-none-match']||'').split(',').map(x=>x.trim().replace(/^W\//,'')),m=/bytes=-(\d+)/.exec(q.headers.range||'');
