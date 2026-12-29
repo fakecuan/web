@@ -34,7 +34,7 @@ jobs:
   uji:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { include: [ { gr: a, api: 34 } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { gr: r, api: 36 }, { gr: r, api: 34 } ] } }
     env: { GR: "${{ matrix.gr }}", API: "${{ matrix.api }}" }
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
           G=app/src/main/assets/game/index.html; J=app/src/main/java/com/fakecuan/divaskate
           python3 android-racer/game_bundle.py; cp android-racer/$G uji/lama117/android-racer/$G
           [ "$GR" = n ] && bikin android-racer 18 asli.apk
-          if [ "$GR" != n ]; then
+          if [ "$GR" != n ] && [ "$GR" != r ]; then
             keytool -genkeypair -keystore palsu.jks -alias x -storepass ujiuji -keypass ujiuji -keyalg RSA -validity 999 -dname CN=palsu
             python3 uji/isi.py - isi-2.24.html; for v in 9.25 9.26 9.27 9.28 9.29; do python3 uji/isi.py $v isi-$v.html; done
             cp isi-2.24.html racer/index.html; python3 android-racer/game_bundle.py
