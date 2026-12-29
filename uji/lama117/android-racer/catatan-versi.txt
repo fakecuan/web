@@ -1,0 +1,1 @@
+Tombol kembali di Android 16 tidak lagi langsung menutup game.

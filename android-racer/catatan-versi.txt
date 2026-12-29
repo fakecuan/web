@@ -1,1 +1,1 @@
-Tombol kembali di Android 16 tidak lagi langsung menutup game.
+Sekarang ada pemberitahuan setiap isi game diperbarui. Versi baru juga dicek saat aplikasi dibuka kembali, bukan hanya saat baru dinyalakan.

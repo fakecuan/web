@@ -5,10 +5,29 @@ on:
 permissions:
   contents: write
 jobs:
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Versi Google Play bersih
+        run: |
+          cd android-racer; python3 game_bundle.py
+          # urutan sama dengan rilis: APK dulu, lalu AAB di folder yang sama
+          VC=18 gradle --no-daemon -q assembleRelease
+          VC=18 PLAY=1 gradle --no-daemon -q bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab play.aab; bash cek-play.sh play.aab
+          echo "== manifes gabungan Google Play"; cat $(find app/build/intermediates/merged_manifests -name AndroidManifest.xml | head -1) | grep -E "uses-permission|<activity|<service|<receiver|android:name="
+          mkdir -p /tmp/p; unzip -q -o play.aab 'base/dex/*' -d /tmp/p; echo "== kata APK di dex"; cat /tmp/p/base/dex/*.dex | strings | grep -iE "\.apk|releases/|KabarIsi;" | sort -u | head -20
+          VC=18 gradle --no-daemon -q bundleRelease
+          if bash cek-play.sh app/build/outputs/bundle/release/app-release.aab; then echo "##FAIL penjaga tidak menangkap"; exit 1; else echo "##OK penjaga menangkap versi yang salah"; fi
   uji:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { include: [ { gr: p, api: 34, u: a }, { gr: p, api: 34, u: b } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { gr: i, api: 36 }, { gr: i, api: 34 }, { gr: a, api: 36 }, { gr: a, api: 34 }, { gr: b, api: 34 }, { gr: n, api: 36 } ] } }
     env: { GR: "${{ matrix.gr }}", API: "${{ matrix.api }}" }
     steps:
       - uses: actions/checkout@v4
@@ -20,10 +39,34 @@ jobs:
         with: { gradle-version: "8.11.1" }
       - name: Build APK uji
         run: |
-          (cd android-racer && python3 game_bundle.py && VC=17 gradle --no-daemon -q assembleRelease)
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          "$BT/zipalign" -f -p 4 android-racer/app/build/outputs/apk/release/app-release-unsigned.apk a.apk
-          "$BT/apksigner" sign --ks android-racer/signing/diva-skate.jks --ks-key-alias divaskate --ks-pass pass:divaskate2026 --key-pass pass:divaskate2026 --out baru.apk a.apk
+          bikin(){ # folder versi keluaran
+            (cd $1 && VC=$2 gradle --no-daemon -q assembleRelease)
+            "$BT/zipalign" -f -p 4 $1/app/build/outputs/apk/release/app-release-unsigned.apk a.apk
+            "$BT/apksigner" sign --ks android-racer/signing/diva-skate.jks --ks-key-alias divaskate --ks-pass pass:divaskate2026 --key-pass pass:divaskate2026 --out $3 a.apk; }
+          G=app/src/main/assets/game/index.html; J=app/src/main/java/com/fakecuan/divaskate
+          python3 android-racer/game_bundle.py; cp android-racer/$G uji/lama117/android-racer/$G
+          [ "$GR" = n ] && bikin android-racer 18 asli.apk
+          if [ "$GR" != n ]; then
+            keytool -genkeypair -keystore palsu.jks -alias x -storepass ujiuji -keypass ujiuji -keyalg RSA -validity 999 -dname CN=palsu
+            python3 uji/isi.py - isi-2.24.html; for v in 9.25 9.26 9.27 9.28 9.29; do python3 uji/isi.py $v isi-$v.html; done
+            cp isi-2.24.html racer/index.html; python3 android-racer/game_bundle.py
+            for D in android-racer uji/lama117/android-racer; do
+              sed -i 's#static final String REL = .*#static final String REL = "http://127.0.0.1:8765/rel/";#; s#setReadTimeout(30000)#setReadTimeout(300000)#; s#JEDA = 5 \* 60 \* 1000L#JEDA = 5000L#' $D/app/src/apk/java/com/fakecuan/divaskate/UpdateCheck.java
+              sed -i 's#android:allowBackup="false"#android:allowBackup="false" android:usesCleartextTraffic="true"#' $D/app/src/main/AndroidManifest.xml
+              sed -i 's#android:name=".UpdateActivity"#android:name=".UpdateActivity" android:permission="android.permission.DUMP"#' $D/app/src/apk/AndroidManifest.xml
+            done
+            sed -i 's#REMOTE = "[^"]*"#REMOTE = "http://127.0.0.1:8765/isi/index.html"#' android-racer/$J/GameFiles.java; grep -c 127.0.0.1 android-racer/$J/GameFiles.java
+            sed -i 's#JEDA_LATAR = 50 \* 60 \* 1000L#JEDA_LATAR = 0L#' android-racer/$J/KabarIsi.java; grep -c "JEDA_LATAR = 0L" android-racer/$J/KabarIsi.java
+            grep -c "JEDA = 5000L" android-racer/app/src/apk/java/com/fakecuan/divaskate/UpdateCheck.java
+            [ "$GR" = i ] && bikin android-racer 19 baru19.apk
+            bikin android-racer 18 baru.apk
+            if [ "$GR" != i ]; then
+              bikin uji/lama117/android-racer 17 dasar.apk
+              "$BT/apksigner" sign --ks palsu.jks --ks-pass pass:ujiuji --out palsu.apk android-racer/app/build/outputs/apk/release/app-release-unsigned.apk
+              sed -i "s#applicationId 'com.fakecuan.divaskate'#applicationId 'com.fakecuan.lain'#" android-racer/app/build.gradle; bikin android-racer 18 lain.apk
+            fi
+          fi; ls -la *.apk
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -43,4 +86,4 @@ jobs:
         run: |
           [ -d hasil ] || exit 0
           mv hasil /tmp/hasil; git checkout -q -- . ; git config user.name uji; git config user.email uji@users.noreply.github.com
-          mv /tmp/hasil hasil; git add -f hasil && git commit -qm "hasil uji" && git push -q -f origin HEAD:refs/heads/uji-hasil-diva-$GR$API${{ matrix.u }} || true
+          mv /tmp/hasil hasil; git add -f hasil && git commit -qm "hasil uji" && git push -q -f origin HEAD:refs/heads/uji-hasil-diva-${GR}${API} || true

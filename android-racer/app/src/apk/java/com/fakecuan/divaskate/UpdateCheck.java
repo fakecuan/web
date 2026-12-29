@@ -1,6 +1,5 @@
 package com.fakecuan.divaskate;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -17,6 +16,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import org.json.JSONObject;
 
@@ -37,7 +37,10 @@ public class UpdateCheck extends JobService {
     static final String CHANNEL = "app_update_v1";
     static final int JOB_ID = 9311, OLD_JOB_ID = 9301, NOTIF_ID = 9302;
     static final String PREFS = "update_check";
-    static boolean shownThisRun;
+    /** versi yang jendelanya sudah tampil sejak aplikasi dibuka; versi yang masih menunggu menu utama */
+    static int shownCode, turn;
+    static Info waiting;
+    static long lastRun;
 
     static class Info {
         int code;
@@ -106,44 +109,52 @@ public class UpdateCheck extends JobService {
         }
     }
 
-    /** Panggil di onCreate() MainActivity. */
+    /** jarak antar pengecekan selama aplikasi hidup */
+    static final long JEDA = 5 * 60 * 1000L;
+
+    /** Panggil di onResume() MainActivity: saat aplikasi dibuka dan setiap kali dibuka kembali. */
     static void run(MainActivity a) {
         schedule(a);
+        long now = SystemClock.elapsedRealtime();
+        if (lastRun != 0 && now - lastRun < JEDA && waiting == null) return;
+        lastRun = now;
+        Info w = waiting;
+        if (w != null) { // sudah ketahuan, belum sempat ditampilkan
+            offer(a, w, ++turn);
+            return;
+        }
         Context app = a.getApplicationContext();
         new Thread(() -> {
             Info i = newer(app);
-            if (i != null) new Handler(Looper.getMainLooper()).post(() -> offer(a, i));
+            if (i != null) new Handler(Looper.getMainLooper()).post(() -> offer(a, i, ++turn));
         }, "cek-update").start();
     }
 
-    /**
-     * 0 = pemain di menu utama (atau halaman game tidak termuat); selain itu jendela update menunggu.
-     * Keadaan game tidak bisa dibaca dari luar, jadi yang dilihat label versi #gameVer: game hanya menampilkannya di menu utama.
-     */
-    static final String SIBUK = "(function(){var d=document,v=d.getElementById('gameVer'),a=d.getElementById('app');"
-            + "if(v)return v.style.display==='block'?0:1;return a?1:0})()";
-
     /** Tunggu sampai pemain ada di menu utama, baru tampilkan jendela, supaya balapan tidak terganggu. */
-    static void offer(MainActivity a, Info i) {
-        if (shownThisRun || a.isFinishing() || a.isDestroyed()) return;
-        Runnable again = () -> new Handler(Looper.getMainLooper()).postDelayed(() -> offer(a, i), 3000);
-        if (!Notif.foreground) {
+    static void offer(MainActivity a, Info i, int t) {
+        if (t != turn || shownCode == i.code) return;
+        waiting = i;
+        // saat aplikasi ditinggal, berhenti; run() di onResume memulainya lagi
+        if (a.isFinishing() || a.isDestroyed() || !Notif.foreground) return;
+        Runnable again = () -> new Handler(Looper.getMainLooper()).postDelayed(() -> offer(a, i, t), 3000);
+        if (a.adaJendela()) {
             again.run();
             return;
         }
-        a.web.evaluateJavascript(SIBUK, r -> {
-            if ("1".equals(r) || !Notif.foreground) again.run();
+        a.web.evaluateJavascript(MainActivity.SIBUK, r -> {
+            if (t != turn) return;
+            if ("1".equals(r) || !Notif.foreground || a.adaJendela()) again.run();
             else dialog(a, i);
         });
     }
 
-    static void dialog(Activity a, Info i) {
-        if (shownThisRun || a.isFinishing() || a.isDestroyed()) return;
+    static void dialog(MainActivity a, Info i) {
+        waiting = null;
+        if (a.isFinishing() || a.isDestroyed()) return;
         SharedPreferences sp = a.getSharedPreferences(PREFS, MODE_PRIVATE);
         if (System.currentTimeMillis() - sp.getLong("nanti_" + i.code, 0) < 24L * 3600 * 1000) return;
-        shownThisRun = true;
-        try {
-            new AlertDialog.Builder(a)
+        shownCode = i.code;
+        a.jendela(new AlertDialog.Builder(a)
                     .setTitle("Versi baru tersedia")
                     .setMessage("Diva Skate versi " + i.name + " sudah ada (kamu memakai " + name(a) + ")."
                             + (i.notes.isEmpty() ? "" : "\n\n" + i.notes)
@@ -156,10 +167,11 @@ public class UpdateCheck extends JobService {
                         }
                     })
                     .setNegativeButton("Nanti", (d, w) ->
-                            sp.edit().putLong("nanti_" + i.code, System.currentTimeMillis()).apply())
-                    .show();
-        } catch (Exception ignored) {
-        }
+                            sp.edit().putLong("nanti_" + i.code, System.currentTimeMillis()).apply()),
+                () -> { // pemain keburu masuk lomba: tawarkan lagi di menu utama
+                    shownCode = 0;
+                    offer(a, i, ++turn);
+                });
     }
 
     /** cadangan kalau pasang dari dalam aplikasi gagal */

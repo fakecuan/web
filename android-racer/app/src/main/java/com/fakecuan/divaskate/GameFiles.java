@@ -107,8 +107,49 @@ public class GameFiles {
         }
     }
 
+    static volatile String bawaan;
     static String bundledVersion(Context c) {
-        try { return version(read(c.getAssets().open("game/index.html"))); } catch (Exception e) { return null; }
+        if (bawaan == null) try { bawaan = version(read(c.getAssets().open("game/index.html"))); } catch (Exception e) { }
+        return bawaan;
+    }
+
+    /** Versi yang terbuka kalau game dimuat sekarang: unduhan bila lebih baru, kalau tidak bawaan. */
+    static String versiAktif(Context c) {
+        String v = bundledVersion(c), o = null;
+        File f = ota(c);
+        if (f.exists()) try { o = version(read(new FileInputStream(f))); } catch (Exception e) { }
+        return newer(o, v) ? o : v;
+    }
+
+    static String isiAktif(Context c) {
+        try {
+            File f = ota(c);
+            if (f.exists()) { String s = read(new FileInputStream(f)); if (newer(version(s), bundledVersion(c))) return s; }
+            return read(c.getAssets().open("game/index.html"));
+        } catch (Exception e) { return ""; }
+    }
+
+    /** Kabar satu versi isi game: nomor, lalu judul dan teks dari catatan versi (NEWS_BUILTIN) di dalam game. */
+    static final class Isi {
+        final String ver;
+        String judul = "", teks = "";
+        Isi(String v) { ver = v; }
+    }
+
+    static Isi berita(String html, String v) {
+        Isi i = new Isi(v);
+        int n = html.indexOf("NEWS_BUILTIN=[");
+        if (n < 0) return i;
+        Matcher m = Pattern.compile("t:'v" + Pattern.quote(v) + ":((?:[^'\\\\]|\\\\.){1,200})',b:'((?:[^'\\\\]|\\\\.){0,3000})'")
+            .matcher(html.substring(n, Math.min(html.length(), n + 20000)));
+        if (m.find()) { i.judul = bersih(m.group(1), 80); i.teks = bersih(m.group(2), 320); }
+        return i;
+    }
+    static String bersih(String s, int maks) {
+        s = s.replaceAll("\\\\(.)", "$1").replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
+        if (s.length() <= maks) return s;
+        int k = s.lastIndexOf(' ', maks);
+        return s.substring(0, k > maks / 2 ? k : maks) + "…";
     }
 
     /** Pemuat aset: game/index.html memakai versi unduhan bila lebih baru; file lain dari assets/game */
@@ -136,30 +177,63 @@ public class GameFiles {
             .build();
     }
 
-    /** Cek versi terbaru di GitHub Pages (latar belakang). Dipakai saat aplikasi dibuka berikutnya. */
-    static void checkUpdate(final Context c) {
+    static long terakhir;
+
+    /**
+     * Cek versi terbaru di GitHub Pages (latar belakang), saat aplikasi dibuka, dibuka kembali, atau diminta game.
+     * baru dipanggil di thread utama setelah versi yang lebih baru selesai disimpan.
+     */
+    static synchronized void checkUpdate(final Context c, final Runnable baru) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (terakhir != 0 && now - terakhir < 10000) return;
+        terakhir = now;
         new Thread(() -> {
+            if (cek(c, false) != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(baru);
+        }, "cek-isi").start();
+    }
+
+    /**
+     * Isi yang lebih baru dari versi aktif, atau null (sudah terbaru / tidak ada internet). Jalankan di thread latar.
+     * Biasa: isinya diunduh dan disimpan. hemat: hanya ujung berkas yang dibaca untuk tahu nomor versinya, tidak disimpan.
+     * ETag dari jawaban terakhir dikirim balik, jadi selama belum ada yang baru server hanya menjawab "tidak berubah".
+     */
+    static Isi cek(Context c, boolean hemat) {
+        synchronized (KUNCI) {
             HttpURLConnection h = null;
             try {
+                android.content.SharedPreferences p = c.getSharedPreferences("isi_game", 0);
+                String cur = versiAktif(c);
+                KabarIsi.patokan(c, cur);
+                String tag = newer(p.getString("ver", "0"), cur) ? "" : p.getString("etag", ""), ujung = p.getString("etag_ujung", "");
+                if (hemat && !ujung.isEmpty()) tag = tag.isEmpty() ? ujung : tag + ", " + ujung;
                 h = (HttpURLConnection) new URL(REMOTE + "?t=" + System.currentTimeMillis()).openConnection();
                 h.setConnectTimeout(8000); h.setReadTimeout(20000);
+                h.setUseCaches(false);
                 h.setRequestProperty("Cache-Control", "no-cache");
-                if (h.getResponseCode() != 200) return;
-                String html = read(h.getInputStream());
-                String v = version(html);
+                if (!tag.isEmpty()) h.setRequestProperty("If-None-Match", tag);
+                if (hemat) { h.setRequestProperty("Accept-Encoding", "identity"); h.setRequestProperty("Range", "bytes=-1200000"); }
+                int kode = h.getResponseCode();
+                if (kode != (hemat ? 206 : 200)) return null;
+                String html = read(h.getInputStream()), v = version(html), e = h.getHeaderField("ETag");
+                if (e == null) e = "";
                 // halaman harus lengkap dan memang game Diva Skate
-                if (v == null || html.length() < 200000 || !html.contains("</html>")) return;
-                String cur = bundledVersion(c);
-                File f = ota(c);
-                if (f.exists()) { try { String o = version(read(new FileInputStream(f))); if (newer(o, cur)) cur = o; } catch (Exception e) { } }
-                if (!newer(v, cur)) return;
-                File dir = f.getParentFile(); if (!dir.exists()) dir.mkdirs();
-                File tmp = new File(dir, "index.tmp");
-                try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(transform(html).getBytes(StandardCharsets.UTF_8)); }
-                if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f); }
+                if (v == null || html.length() < 200000 || !html.contains("</html>")) return null;
+                if (hemat) {
+                    p.edit().putString("etag_ujung", e).apply();
+                    return newer(v, cur) ? berita(html, v) : null;
+                }
+                if (newer(v, cur)) {
+                    File f = ota(c), dir = f.getParentFile(); if (!dir.exists()) dir.mkdirs();
+                    File tmp = new File(dir, "index.tmp");
+                    try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(transform(html).getBytes(StandardCharsets.UTF_8)); }
+                    if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) return null; }
+                }
+                p.edit().putString("etag", e).putString("ver", v).apply();
+                return newer(v, cur) ? berita(html, v) : null;
             } catch (Exception e) {
-                // tanpa internet: tetap pakai versi yang ada
+                return null; // tanpa internet: tetap pakai versi yang ada
             } finally { if (h != null) h.disconnect(); }
-        }).start();
+        }
     }
+    static final Object KUNCI = new Object();
 }

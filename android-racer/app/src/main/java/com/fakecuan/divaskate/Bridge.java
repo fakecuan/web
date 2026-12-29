@@ -19,7 +19,9 @@ public class Bridge {
     @JavascriptInterface public void notify(String key, String title, String body, String kind, String sender) {
         Notif.show(c, key, title, body, kind, sender);
     }
-    @JavascriptInterface public int version() { return 4; }
+    @JavascriptInterface public int version() { return 5; }
+    /** Game minta isi terbaru dicek sekarang (dipanggil saat kembali ke game dan di layar MEMPERBARUI GAME). */
+    @JavascriptInterface public void cekIsi() { act.runOnUiThread(act::cekIsi); }
     /** Data lama (localStorage alamat web lama) untuk dipindahkan sekali ke game tertanam. */
     @JavascriptInterface public String takeMigration() {
         android.content.SharedPreferences p = c.getSharedPreferences("migrasi", 0);
