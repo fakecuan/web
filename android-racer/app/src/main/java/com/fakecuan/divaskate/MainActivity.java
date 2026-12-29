@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override
-            public void onPageFinished(WebView v, String url) { kirimNotifTap(); }
+            public void onPageFinished(WebView v, String url) { kirimNotifTap(); KabarIsi.layar(MainActivity.this); }
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) {
@@ -89,9 +89,7 @@ public class MainActivity extends Activity {
             }
         });
         if (b != null) web.restoreState(b); else GameFiles.migrateOld(this, () -> web.loadUrl(GameFiles.START));
-        GameFiles.checkUpdate(this);
         pending = getIntent();
-        Pembaruan.mulai(this);
         Notif.channel(this);
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11);
@@ -170,7 +168,62 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() { Notif.foreground = false; super.onPause(); web.onPause(); web.evaluateJavascript("window.dispatchEvent(new Event('blur'))", null); }
-    @Override protected void onResume() { Notif.foreground = true; super.onResume(); web.onResume(); immersive(); }
+    /** Dipanggil saat aplikasi dibuka dan setiap kali dibuka kembali: cek isi game dan APK, lalu kabari di menu utama. */
+    @Override protected void onResume() {
+        Notif.foreground = true; super.onResume(); web.onResume(); immersive();
+        cekIsi();
+        Pembaruan.mulai(this);
+        KabarIsi.layar(this);
+    }
+
+    // ---------- isi game baru ----------
+
+    /**
+     * 0 = pemain di menu utama (atau halaman game tidak termuat); selain itu jendela pemberitahuan menunggu.
+     * Keadaan game tidak bisa dibaca dari luar, jadi yang dilihat label versi #gameVer: game hanya menampilkannya di menu utama.
+     */
+    static final String SIBUK = "(function(){var d=document,v=d.getElementById('gameVer'),a=d.getElementById('app');"
+        + "if(v)return v.style.display==='block'?0:1;return a?1:0})()";
+
+    void cekIsi() { GameFiles.checkUpdate(getApplicationContext(), this::muatIsi); }
+
+    /**
+     * Isi baru sudah tersimpan. Game memuatnya sendiri saat pemain diam di menu utama, tetapi makin lama makin jarang mengecek.
+     * Peristiwa ini membuatnya mengecek lagi sekarang. Saat balapan ditunggu sampai kembali ke menu.
+     */
+    void muatIsi() {
+        if (isFinishing() || isDestroyed() || !Notif.foreground) return; // saat dibuka kembali, game mengecek sendiri
+        web.evaluateJavascript(SIBUK + "?1:(document.dispatchEvent(new Event('visibilitychange')),0)", r -> {
+            if ("1".equals(r)) web.postDelayed(this::muatIsi, 3000);
+        });
+    }
+
+    // ---------- jendela pemberitahuan: satu saja, dan tidak pernah tinggal di atas balapan ----------
+
+    android.app.AlertDialog jendela;
+
+    boolean adaJendela() { return jendela != null && jendela.isShowing(); }
+
+    /** tergusur dijalankan kalau game keburu keluar dari menu utama selagi jendelanya terbuka. */
+    void jendela(android.app.AlertDialog.Builder b, Runnable tergusur) {
+        try { jendela = b.show(); } catch (Exception e) { return; }
+        jaga(jendela, tergusur, 0);
+    }
+
+    /** 1 = halaman sudah lengkap dan game tidak lagi di menu utama. Saat halaman dimuat ulang nilainya 0, jadi jendelanya tetap. */
+    static final String TINGGAL = "(function(){var v=document.getElementById('gameVer');"
+        + "return document.readyState==='complete'&&v&&v.style.display!=='block'?1:0})()";
+
+    void jaga(android.app.AlertDialog d, Runnable tergusur, int kali) {
+        web.postDelayed(() -> {
+            if (isFinishing() || isDestroyed() || !d.isShowing()) return;
+            web.evaluateJavascript(TINGGAL, r -> {
+                if (!d.isShowing()) return;
+                int n = "1".equals(r) ? kali + 1 : 0;
+                if (n >= 3) { d.dismiss(); tergusur.run(); } else jaga(d, tergusur, n);
+            });
+        }, 1000);
+    }
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
-    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (adaJendela()) jendela.dismiss(); if (web != null) web.destroy(); super.onDestroy(); }
 }

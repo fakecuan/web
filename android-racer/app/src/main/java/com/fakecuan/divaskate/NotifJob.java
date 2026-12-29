@@ -18,7 +18,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** Cek notifikasi akun (pesan, ajakan main, teman baru) di latar belakang, kira-kira tiap 15 menit. */
+/** Cek notifikasi akun (pesan, ajakan main, teman baru) di latar belakang, kira-kira tiap 15 menit. Isi game baru (KabarIsi) ikut dicek di sini. */
 public class NotifJob extends JobService {
     static final int ID = 7101;
     static final String URL_RPC = "https://yngyyoqmftslhcuqmgrn.supabase.co/rest/v1/rpc/skate_notifications_list";
@@ -37,7 +37,7 @@ public class NotifJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
-        new Thread(() -> { try { check(getApplicationContext()); } catch (Exception e) { } jobFinished(params, false); }).start();
+        new Thread(() -> { try { check(getApplicationContext()); } catch (Exception e) { } try { KabarIsi.latar(getApplicationContext()); } catch (Exception e) { } jobFinished(params, false); }).start();
         return true;
     }
 
