@@ -10,7 +10,10 @@ const until=async(f,ms,step=500)=>{const t=Date.now();for(;;){let v=null;try{v=a
 const notifs=()=>{const d=sh('dumpsys notification --noredact');const out=[];for(const b of d.split('NotificationRecord(').slice(1)){if(!b.includes('pkg='+PKG))continue;const g=k=>(new RegExp('android\\.'+k+'=(?:String|SpannableString|CharSequence) \\(([^\\n]*)\\)').exec(b)||[])[1]||'';const o={t:g('title'),x:g('text'),ch:(/channel=(\S+)/.exec(b)||[])[1]};if(!out.some(q=>q.t===o.t&&q.x===o.x))out.push(o)}return out};
 const crypto2=crypto,REL='rel/';
 const publish=(apk,code,extra={})=>{fs.mkdirSync(REL,{recursive:true});const b=fs.readFileSync(apk);fs.writeFileSync(REL+'DivaSkate.apk',b);fs.writeFileSync(REL+'version.json',JSON.stringify(Object.assign({versionCode:code,versionName:'1.'+code,size:b.length,sha256:crypto2.createHash('sha256').update(b).digest('hex'),notes:'Catatan uji versi baru.'},extra)))};
-const dump0=()=>{sh('uiautomator dump /sdcard/u.xml');return sh('cat /sdcard/u.xml')};
+/* berkas lama dihapus dulu: kalau dump gagal (layar terus bergerak), jangan sampai isi layar sebelumnya yang terbaca */
+let gagalDump=0;const dump0=()=>{for(let i=0;i<4;i++){sh('rm -f /sdcard/u.xml');sh('uiautomator dump /sdcard/u.xml');const x=sh('cat /sdcard/u.xml 2>/dev/null');if(/<hierarchy/.test(x))return x;gagalDump++}return ''};
+/* jumlah jendela Android milik MainActivity: 1 = game saja, 2 = ada dialog di atasnya */
+const nJendela=()=>new Set((sh('dumpsys window windows').match(/Window #\d+ Window\{\S+ u0 com\.fakecuan\.divaskate\/com\.fakecuan\.divaskate\.MainActivity\}/g)||[]).map(x=>/Window\{(\S+)/.exec(x)[1])).size;
 /* dialog "Pixel Launcher isn't responding" milik HP tiruan menutupi layar: tutup dulu */
 const dump=()=>{let x=dump0();for(let i=0;i<3&&/isn.{1,6}t responding/.test(x);i++){const m=/text="(?:Close app|Wait)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x);console.log('##INFO dialog macet HP tiruan ditutup');if(m)sh('input tap '+((+m[1]+ +m[3])>>1)+' '+((+m[2]+ +m[4])>>1));execSync('sleep 1');x=dump0()}return x};
 const texts=x=>[...x.matchAll(/ text=(?:"([^"]+)"|'([^']+)')/g)].map(m=>m[1]||m[2]).join(' | ');
@@ -35,7 +38,7 @@ const KEJADIAN=()=>adb('logcat','-d','-b','events,system,crash').split('\n').fil
  const depan=()=>/divaskate/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')),pref=f=>sh('cat /data/data/'+PKG+'/shared_prefs/'+f+'.xml 2>/dev/null');
  const lbl=()=>top(`(document.getElementById('gameVer')||{textContent:''}).textContent`),verIsi=async()=>(/v([0-9.]+)/.exec(await lbl().catch(()=>'')||'')||[])[1];
  const isi=v=>fs.copyFileSync('isi-'+v+'.html',REL+'isi.html'),log=()=>{try{return fs.readFileSync(REL+'log.txt','utf8').trim().split('\n')}catch(e){return[]}},potong=()=>{try{fs.unlinkSync(REL+'log.txt')}catch(e){}};
- const jendela=()=>texts(dump()),tidak=async(re,ms)=>{const t=Date.now();while(Date.now()-t<ms){const x=jendela();if(re.test(x))return x.slice(0,300);await sl(1500)}return ''};
+ const jendela=()=>texts(dump()),tidak=async(re,ms)=>{const t=Date.now();while(Date.now()-t<ms){if(nJendela()>1)return 'dialog terbuka: '+jendela().slice(0,300);const x=jendela();if(re.test(x))return x.slice(0,300);await sl(1500)}return ''};
  const kabar=v=>new RegExp('Game sudah diperbarui ke v'+v.replace('.','\\.')),nIsi=v=>notifs().find(x=>x.t==='Diva Skate v'+v+' sudah ada');
  fs.mkdirSync(REL,{recursive:true});
  if(GR==='n'){
@@ -53,7 +56,7 @@ const KEJADIAN=()=>adb('logcat','-d','-b','events,system,crash').split('\n').fil
  potong();stop();await sl(500);await mulai();await sl(4000);ok('dibuka lagi: server menjawab tidak berubah',log().includes('isi 304')&&!log().includes('isi 200'),log());
  /* dibuka kembali dari latar */
  await sl(8000);const p0=pid();home();await sl(3000);isi(B);potong();front();const d1=await seen(kabar(B),90000);
- ok('dibuka kembali: jendela kabar versi baru',d1&&/Kabar Uji 9\.25/.test(d1)&&/Catatan uji pertama, dengan tebal dan tanda 'petik'|petik/.test(d1)&&!/<b>/.test(d1),d1);ok('aplikasi yang sama, bukan dibuka dari awal',pid()===p0&&log().includes('isi 200'),[p0,pid(),log()]);await sl(1500);shot('i1-kabar');
+ ok('dibuka kembali: jendela kabar versi baru',d1&&/Kabar Uji 9\.25/.test(d1)&&/Catatan uji pertama, dengan tebal dan tanda 'petik'|petik/.test(d1)&&!/<b>/.test(d1),d1);ok('dialog terhitung sebagai jendela kedua',nJendela()===2,nJendela());ok('aplikasi yang sama, bukan dibuka dari awal',pid()===p0&&log().includes('isi 200'),[p0,pid(),log()]);await sl(1500);shot('i1-kabar');
  ok('game yang berjalan memang versi baru',(await verIsi())===B,await verIsi());await sl(6000);ok('jendela tidak hilang sendiri',kabar(B).test(jendela()));
  sh('input keyevent BACK');await sl(1500);ok('tombol kembali menutup jendela saja',depan()&&!kabar(B).test(jendela()));
  home();await sl(11000);front();ok('dibuka kembali: tidak muncul lagi',!(await tidak(/sudah diperbarui/,14000)));
@@ -177,7 +180,7 @@ const KEJADIAN=()=>adb('logcat','-d','-b','events,system,crash').split('\n').fil
  await top(`localStorage.setItem('uji_lama','A1');1`);await sl(9000);
  publish('baru.apk',18);stop();front();
  const dl=await seen(/Versi baru tersedia/,90000);ok('jendela versi baru: nomor, catatan, tombol',dl&&/versi 1\.18/.test(dl)&&/memakai 1\.17/.test(dl)&&/Catatan uji/.test(dl)&&/Perbarui/i.test(dl)&&/Nanti/i.test(dl),dl);await sl(3000);shot('1-jendela');
- await tap(/^Nanti$/i);await sl(1000);stop();await mulai();await sl(6000);ok('setelah Nanti: tidak muncul lagi',!/Versi baru tersedia/.test(texts(dump())));
+ await tap(/^Nanti$/i);await sl(1000);stop();await mulai();await sl(6000);ok('setelah Nanti: tidak muncul lagi',nJendela()===1&&!/Versi baru tersedia/.test(texts(dump())),[nJendela(),texts(dump()).slice(0,300)]);
  const l0=await LS();await top(`localStorage.setItem('uji_terakhir','B2');1`);
  await buka();const pm=await seen(/tak dikenal/);ok('link APK di Kabar membuka layar update, izin dijelaskan',pm,pm);shot('2-izin');
  await tap(/Buka pengaturan/i);await sl(3000);shot('3-pengaturan');ok('saklar izin Android',await tap(/^Allow from this source$/i));await sl(1500);sh('input keyevent BACK');await sl(1200);shot('4-unduh');
@@ -197,11 +200,11 @@ const KEJADIAN=()=>adb('logcat','-d','-b','events,system,crash').split('\n').fil
  fs.rmSync(REL,{recursive:true});upd();ok('tanpa server: pesan jelas',await seen(/Periksa koneksi internet/));shot('b1-tanpa-server');stop();ok('tetap 1.17',ver()==='1.17');
  /* jendela tidak memotong balapan */
  publish('baru.apk',18);fs.writeFileSync(REL+'tahan','1');console.log('game',await mulai());await klik('hRace');await sl(1500);await klik('hPlay');await sl(8000);
- let s=await st();ok('balapan berjalan (app.playing)',/LAIN.*playing/.test(s),s);fs.rmSync(REL+'tahan');let muncul=false;for(let i=0;i<6;i++){await sl(3000);if(/Versi baru/.test(texts(dump())))muncul=true}
+ let s=await st();ok('balapan berjalan (app.playing)',/LAIN.*playing/.test(s),s);fs.rmSync(REL+'tahan');let muncul=false;for(let i=0;i<6;i++){await sl(3000);if(nJendela()>1||/Versi baru/.test(texts(dump())))muncul=true}
  s=await st();ok('saat balapan jendela tidak muncul',!muncul&&/LAIN.*playing/.test(s),s);shot('b2-balapan');
  await klik('offlineExit');await sl(1500);await klik('exYes');await sl(1500);console.log('keluar',await st());for(let i=0;i<4&&!/UTAMA/.test(await st());i++){await top('__divaBack();1');await sl(1500)}ok('kembali ke menu utama: jendela muncul',await seen(/Versi baru tersedia/,20000));shot('b3-menu');await tap(/^Nanti$/i);await sl(800);
  /* cek berkala di latar */
  home();await sl(1000);console.log(sh('cmd jobscheduler run -f '+PKG+' 9311'));const n=await until(()=>notifs().find(x=>/Diva Skate 1\.18 sudah ada/.test(x.t)),30000);ok('notifikasi versi baru',n,notifs());sh('cmd statusbar expand-notifications');await sl(1500);shot('b4-notifikasi');
  ok('ketuk notifikasi',await tap(/Diva Skate 1\.18 sudah ada/));ok('layar pasang Android muncul',await seen(ASK,60000));await tap(INSTALL);ok('terpasang 1.18',await until(()=>ver()==='1.18',60000,1000),ver());
  }
- console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)})().catch(e=>{console.log('##ERROR',e.stack);console.log(KEJADIAN());shot('error-'+process.env.GR);console.log('##LAYAR',texts(dump()).slice(0,800));console.log(adb('logcat','-d','-t','600').split('\n').filter(x=>/divaskate|AndroidRuntime|PackageInstaller|FATAL/i.test(x)).join('\n').slice(-5000));console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)});
+ console.log('##INFO dump gagal',gagalDump);console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)})().catch(e=>{console.log('##ERROR',e.stack);console.log(KEJADIAN());shot('error-'+process.env.GR);console.log('##LAYAR',texts(dump()).slice(0,800));console.log(adb('logcat','-d','-t','600').split('\n').filter(x=>/divaskate|AndroidRuntime|PackageInstaller|FATAL/i.test(x)).join('\n').slice(-5000));console.log('##LULUS',pass,'GAGAL',fail);process.exit(0)});
