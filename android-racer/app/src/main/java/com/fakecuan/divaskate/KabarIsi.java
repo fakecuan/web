@@ -60,15 +60,15 @@ final class KabarIsi {
             NotificationChannel ch = new NotificationChannel(CH, "Game versi baru", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription("Pemberitahuan saat isi game Diva Skate diperbarui");
             nm.createNotificationChannel(ch);
-            String t = (i.judul.isEmpty() ? "" : i.judul + "\n") + "Ketuk untuk membuka. Game diperbarui sendiri.";
+            String ajak = "Ketuk untuk membuka. Game diperbarui sendiri.";
             Intent buka = new Intent(c, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             nm.notify(NOTIF_ID, new Notification.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setColor(0xFF1B5CC4)
                 .setContentTitle("Diva Skate v" + i.ver + " sudah ada")
-                .setContentText(t)
-                .setStyle(new Notification.BigTextStyle().bigText(t))
+                .setContentText(i.judul.isEmpty() ? ajak : i.judul)
+                .setStyle(new Notification.BigTextStyle().bigText((i.judul.isEmpty() ? "" : i.judul + "\n") + ajak))
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, NOTIF_ID, buka, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .build());
