@@ -4,6 +4,7 @@ P=com.fakecuan.divaskate
 case "$GR" in
  a|b) adb install dasar.apk;;
  r) adb install uji/rilis117.apk;;
+ q) curl -sfL -o rilis.apk https://github.com/fakecuan/web/releases/download/diva-skate-latest/DivaSkate.apk; adb install rilis.apk;;
  n) adb install uji/rilis117.apk; adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell am start -n $P/.MainActivity; sleep 25
     adb install -r asli.apk && echo "##OK   1.18 terpasang menimpa rilis 1.17" || echo "##FAIL menimpa rilis";;
  *) adb install baru.apk;;

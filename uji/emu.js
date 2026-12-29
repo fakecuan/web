@@ -142,6 +142,12 @@ const KEJADIAN=()=>adb('logcat','-d','-b','events,system,crash').split('\n').fil
  /* menu utama */
  await utama();await sl(2500);await bk();ok('Menu utama: sekali tekan tetap di game',depan()&&(await S()).mm);await sl(2500);let kali=0;for(;kali<4&&depan();kali++){sh('input keyevent 4 && sleep 0.3 && input keyevent 4');await sl(3500)}ok('Menu utama: dua kali tekan menutup game',!depan());
  }else
+ if(GR==='q'){
+ /* APK 1.18 dari rilis, isi game 2.25 sungguhan dari GitHub Pages */
+ const lbl=()=>top(`(document.getElementById('gameVer')||{textContent:''}).textContent`);
+ console.log('game',await mulai());console.log('##INFO versi awal',await lbl());const d=await seen(/Game sudah diperbarui ke v/,150000);console.log('##INFO isi jendela',(d||'').slice(0,900));ok('kabar isi game sungguhan',d&&/diperbarui ke v2\.25/.test(d),d);await sl(1500);shot('q1');
+ ok('game yang berjalan 2.25',/v2\.25/.test(await lbl()),await lbl());await tap(/^Oke$/i);await sl(2000);stop();await mulai();await sl(9000);ok('dibuka lagi: tanpa kabar',nJendela()===1&&/v2\.25/.test(await lbl()));shot('q2');
+ }else
  if(GR==='r'){
  console.log('game',await mulai());await top(`localStorage.setItem('uji_nyata','C3');1`);
  const d=await seen(/Versi baru tersedia/,60000);ok('jendela dari rilis sungguhan',d&&/versi 1\.18/.test(d)&&/memakai 1\.17/.test(d)&&/pemberitahuan/.test(d),d);await sl(1500);shot('n1-jendela');
