@@ -5717,13 +5717,14 @@ async function showNotifications(){
  wrap.style.cssText='position:fixed;inset:0;z-index:10020;background:#0008;display:flex;align-items:flex-start;justify-content:center;padding:70px 12px 12px';
  wrap.innerHTML=`<div style="width:min(420px,100%);max-height:75vh;overflow:auto;background:white;color:#18202b;border-radius:15px;padding:12px;box-shadow:0 12px 40px #0005"><div style="display:flex;align-items:center"><b style="flex:1">NOTIFIKASI</b><button id="notifClose" style="border:0;border-radius:50%;width:32px;height:32px;font-size:20px">×</button></div><div id="notifRows">${list.length?list.map(n=>`<div class="notifRow" data-nid="${Number(n.id)}" data-kind="${escapeHTML(n.kind||'')}" data-sender="${escapeHTML(n.sender||'')}"><b>${escapeHTML(n.title||'Notifikasi')}</b><div class="mini">${escapeHTML(n.preview||'')}</div><small class="mini">${n.created_at?new Date(n.created_at).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'}):''}</small></div>`).join(''):'<div class="mini" style="padding:22px;text-align:center">Tidak ada notifikasi baru.</div>'}</div></div>`;
  document.body.appendChild(wrap);
- $('notifClose').onclick=()=>wrap.remove();
+ $('notifClose').onclick=()=>wrap.remove();kabPilih(wrap);
  wrap.addEventListener('click',e=>{if(e.target===wrap)wrap.remove()});
  wrap.querySelectorAll('[data-nid]').forEach(row=>row.onclick=async()=>{
    const id=Number(row.dataset.nid);await rpc('skate_notification_read',{p_name:acct.name,p_token:acct.token,p_id:id});
    notifUnread=notifUnread.filter(n=>Number(n.id)!==id);refreshNotifications();
    const sender=row.dataset.sender,kind=row.dataset.kind;
    if(kind==='report'){wrap.remove();laporanScreen()}
+   else if(kind==='record'||kind==='announce'){wrap.remove();kabBuka(kind,row.querySelector('b').textContent)}
    else if(kind==='message'&&sender){wrap.remove();openDirectChat(sender)}
    else if(sender){wrap.remove();profileBackTarget=roomListScreen;viewPlayerProfile(sender)}
    else{row.style.opacity='.45'}
@@ -9073,9 +9074,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.27';
+const GAME_VER='2.28';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-29',i:'🔔',t:'v2.28: Notifikasi Rekor Baru dan Pengumuman',b:'Kalau rekor Waktu Terbaik pindah tangan, kabarnya bisa muncul di notifikasi HP. Pengumuman dan pemenang sayembara juga. Notifikasinya hanya datang siang hari, dan bisa kamu matikan di tombol ✉ di atas. Berlaku di aplikasi Android, setelah masuk akun.'},
  {d:'2026-12-29',i:'🎟️',t:'v2.27: Kode Undangan',b:'Sekarang kamu punya kode undangan sendiri di tombol BAGIKAN. Teman yang membuat akun lewat link atau kodemu akan terhitung, dan jumlahnya bisa kamu lihat di sana. Kebijakan privasi ikut diperbarui: Diva Skate mencatat siapa yang mengajak dan berapa lomba yang diselesaikan akun baru itu, paling lama 6 bulan.'},
  {d:'2026-12-29',i:'📣',t:'v2.26: Bagikan Diva Skate ke Teman',b:'Mau main bareng teman? Tekan BAGIKAN di menu utama, lalu pilih WhatsApp atau aplikasi lain. Pesannya sudah berisi link Diva Skate, jadi temanmu tinggal menekannya.'},
  {d:'2026-12-29',i:'🛡️',t:'v2.25: Blokir dan Lapor Pemain',b:'Ada pemain yang berkata kasar atau membuatmu tidak nyaman? Sekarang kamu bisa memblokir dan melaporkannya dari chat, profil, testimoni, dan lapangan online. Dia tidak diberi tahu. Daftar blokirmu ada di profil. Sebelum mengirim pesan pertama, kamu akan diminta menyetujui aturan main bareng. Gambar di chat dimatikan, dan HAPUS SEMUA PESAN sekarang hanya menghapus di akunmu sendiri. Kebijakan privasi ikut diperbarui. Diva Skate sekarang mencatat kapan kamu masuk, berapa lama game terbuka, dan berapa lama kamu balapan. Catatan tiap login dihapus setelah 30 hari dan hanya dilihat pengelola Diva Skate.'},
@@ -9208,22 +9210,79 @@ nwsBuild();
 
 /* ===== ADMIN: tulis pengumuman ===== */
 {const _ac=adminChooser;adminChooser=function(){_ac();const b=$('adBack');if(!b||$('adNews'))return;const n=document.createElement('button');n.className='secondary';n.id='adNews';n.textContent='📢 PENGUMUMAN';n.onclick=()=>{audioReady();adminNewsScreen()};b.parentNode.insertBefore(n,b)}}
-function adminNewsScreen(){if(!isAdminAcct()){menu();return}state='adminnews';
+/* ===== KABAR REKOR DAN PENGUMUMAN: lonceng, notifikasi HP yang ditekan, dan form ADMIN =====
+   Notifikasinya dibuat server (supabase-notifikasi.sql). Aplikasi menampilkan yang baru di bar notifikasi HP, jadi tidak perlu APK baru. */
+const kabAuth=()=>({p_name:acct.name,p_token:acct.token});
+/* buka halaman yang dimaksud notifikasinya. judul = dari daftar lonceng (barisnya sudah ditandai); kosong = ditekan di HP, semua yang sejenis ditandai sudah dibaca */
+async function kabBuka(kind,judul){
+ if(kind==='announce'&&!bestBusy()){await nwsLoad(true);const L=[...NWS.adm].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)),n=(judul&&L.find(x=>judul.endsWith(x.title)))||L[0];nwsOpen(n?'adm'+n.id:'')}
+ else if(kind==='record'&&state==='menu'){const n=(notifUnread||[]).find(x=>x.kind==='record'),t=judul||(n?String(n.title):'');lsSet('bestTab',/1\.000 m/.test(t)?'1000':/500 m/.test(t)?'500':'200');menuBest200()}
+ else{showNotifications();return}
+ if(judul||!acct)return;const L=(notifUnread||[]).filter(n=>n.kind===kind);
+ await Promise.all(L.map(n=>rpc('skate_notification_read',{...kabAuth(),p_id:Number(n.id)})));refreshNotifications()}
+/* sakelar pemain di bawah daftar lonceng */
+async function kabPilih(w){const h=w.querySelector('#notifRows');if(!h||!acct)return;const r=await rpc('skate_notif_pref',kabAuth());if(!r.ok||!w.isConnected)return;
+ const en=homeEn(),d=document.createElement('div');d.className='kbP';d.dataset.noi18n='';
+ d.innerHTML=`<b>${en?'Notify me about':'Kirim notifikasi untuk'}</b>${[['record',en?'New records':'Rekor baru'],['info',en?'Diva Skate announcements':'Pengumuman Diva Skate']].map(([k,t])=>`<label><span>${t}</span><input type="checkbox" role="switch" data-kp="${k}" ${r[k]?'checked':''}></label>`).join('')}<small>${en?'Messages and friend requests are not affected.':'Pesan dan teman baru tetap masuk.'}</small>`;
+ h.after(d);d.querySelectorAll('[data-kp]').forEach(c=>c.onchange=async()=>{c.disabled=true;const v=c.checked,q=await rpc('skate_notif_pref',{...kabAuth(),['p_'+c.dataset.kp]:v});c.disabled=false;
+  if(!q.ok){c.checked=!v;menuToast(en?'Could not save. Check your connection.':'Belum tersimpan. Periksa koneksimu.');return}
+  if(!v)w.querySelectorAll('.notifRow[data-kind="'+(c.dataset.kp==='info'?'announce':'record')+'"]').forEach(e=>e.remove());refreshNotifications()})}
+/* ---------- ADMIN: tulis pengumuman ---------- */
+const KBA={jenis:'umum',menang:[],yakin:0};
+const kbaNama=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' dan '+L[L.length-1];
+const kbaErr=(r,n)=>({forbidden:'Masuk dulu dengan akun admin.',judul:'Judul wajib diisi.',nama:'Akun "'+(r.nama||'')+'" tidak ditemukan.',banyak:'Paling banyak 5 pemenang.',kembar:'Pengumuman dengan judul ini baru saja terkirim.',rate:n||'Sudah 3 pengumuman dalam 24 jam. Coba lagi besok.',panjang:'Isi terlalu panjang.',nosetup:'Bagian servernya belum dipasang.'})[r&&r.err]||'Gagal mengirim. Periksa koneksi, lalu coba lagi.';
+function adminNewsScreen(){if(!isAdminAcct()){menu();return}state='adminnews';KBA.jenis='umum';KBA.menang=[];KBA.yakin=0;KBA.d=null;
  const icons=['📢','🆕','🏆','🎉','⚠️','🛠️','🎁','📅'];
- olDialog(`<h1>📢 PENGUMUMAN</h1><p class="mini">Tulisan ini muncul di frame Pemberitahuan halaman utama semua pemain.</p>
-  <div style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0" id="anIc">${icons.map((x,i)=>`<button type="button" class="btnS" data-ic="${x}" style="min-width:42px;font-size:18px;${i?'':'outline:3px solid #ffd23f'}">${x}</button>`).join('')}</div>
-  <input id="anTitle" maxlength="90" placeholder="Judul (wajib), mis. Turnamen Sabtu jam 19.00" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:0;font:700 14px system-ui;margin-bottom:6px">
-  <textarea id="anBody" maxlength="600" rows="3" placeholder="Isi (opsional)" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:0;font:600 13px system-ui;resize:vertical"></textarea>
-  <label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:800"><input type="checkbox" id="anPin"> 📌 Sematkan di atas</label>
-  <button class="primary" id="anSend">KIRIM PENGUMUMAN</button><div id="anMsg" class="mini" style="min-height:16px;margin:4px 0"></div>
+ olDialog(`<h1>📢 PENGUMUMAN</h1><div class="aps kbA"><div class="apsSeg" role="group" aria-label="Jenis"><button type="button" data-kj="umum" aria-pressed="true">PENGUMUMAN</button><button type="button" data-kj="juara" aria-pressed="false">PEMENANG SAYEMBARA</button></div>
+  <div id="kbW" hidden><label class="kbL" for="kbCari">Nama akun pemenang</label><div class="kbC"><input id="kbCari" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ketik nama akun"></div><div id="kbH"></div><div id="kbM"></div></div>
+  <div class="kbI" id="anIc">${icons.map((x,i)=>`<button type="button" data-ic="${x}" aria-pressed="${!i}">${x}</button>`).join('')}</div>
+  <label class="kbL" for="anTitle">Judul</label><input id="anTitle" maxlength="90" placeholder="Misalnya: Turnamen Sabtu jam 19.00">
+  <label class="kbL" for="anBody">Isi (boleh kosong)</label><textarea id="anBody" maxlength="600" rows="3"></textarea>
+  <div id="kbN" hidden><label class="kbL" for="kbNote">Pesan khusus untuk pemenang</label><textarea id="kbNote" maxlength="240" rows="2"></textarea></div>
+  <label class="kbS"><input type="checkbox" id="anPin"><span>Sematkan di atas Pemberitahuan</span></label>
+  <label class="kbS"><input type="checkbox" id="kbHP" checked><span>Kirim juga ke notifikasi HP pemain</span></label>
+  <div id="kbV"></div></div>
+  <button class="secondary" id="kbCoba">COBA KE HP SAYA DULU</button><button class="primary" id="anSend">KIRIM</button><div id="anMsg" class="mini" role="status" style="min-height:18px;margin:4px 0"></div>
+  <div class="aps kbA" id="kbR"></div>
   <button class="secondary" id="anList">📋 LIHAT / HAPUS PENGUMUMAN</button><button class="secondary" id="anBack">⬅ KEMBALI</button>`,true);
- let ic='📢';$('anIc').querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{ic=b.dataset.ic;$('anIc').querySelectorAll('[data-ic]').forEach(x=>x.style.outline='');b.style.outline='3px solid #ffd23f'});
- bind('anBack',()=>adminChooser());bind('anList',async()=>{await nwsLoad(true);nwsOpen()});
- bind('anSend',async()=>{const t=$('anTitle').value.trim();if(!t){$('anMsg').textContent='Judul wajib diisi.';return}$('anSend').disabled=true;$('anMsg').textContent='Mengirim…';
-  const r=await rpc('skate_news_post',{p_name:acct.name,p_token:acct.token,p_icon:ic,p_title:t,p_body:$('anBody').value.trim(),p_pinned:$('anPin').checked});
-  $('anSend').disabled=false;
-  if(r&&r.ok){$('anMsg').textContent='✅ Terkirim! Sudah tampil di halaman utama.';$('anTitle').value='';$('anBody').value='';nwsLoad(true)}
-  else $('anMsg').textContent=(r&&r.err==='nosetup')?'❌ Database belum disiapkan: jalankan racer/supabase-news.sql di Supabase.':'❌ Gagal mengirim'+(r&&r.err?' ('+r.err+')':'')+'.'})}
+ const say=t=>{const e=$('anMsg');if(e)e.textContent=t},on=()=>state==='adminnews'&&!!$('kbV'),hp=()=>$('kbHP').checked&&!!KBA.d;let ic='📢',otoT='',otoB='',cari=0,sibuk=false;
+ const setIc=x=>{ic=x;$('anIc').querySelectorAll('[data-ic]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ic===x))};
+ const kartu=(ke,t,b)=>`<small class="kbK">${ke}</small><div class="kbHp"><i>DS</i><div><b>${escapeHTML(t)}</b><span>${escapeHTML(b||'Buka Diva Skate untuk melihat')}</span></div></div>`;
+ const lihat=()=>{if(!on())return;KBA.yakin=0;const t=$('anTitle').value.trim(),b=$('anBody').value.trim(),p=b.slice(0,240);
+  $('kbV').innerHTML=hp()&&t?`<b class="kbL">Tampilan di HP</b>${KBA.menang.length?kartu('Untuk '+kbaNama(KBA.menang),'🏆 Kamu menang sayembara!',$('kbNote').value.trim()||p):''}${kartu(KBA.menang.length?'Untuk pemain lain':'Untuk semua pemain',ic+' '+t,p)}${KBA.d.awake?'':'<p class="apsN">Sekarang jam tenang. Notifikasinya muncul di HP mulai jam 07.00 WIB.</p>'}`:'';
+  $('kbCoba').hidden=!hp();$('anSend').textContent=hp()?'KIRIM KE SEMUA PEMAIN':'TAMPILKAN DI PEMBERITAHUAN'};
+ const isi=()=>{const L=KBA.menang,j=KBA.jenis==='juara',t=j&&L.length?'Pemenang sayembara: '+kbaNama(L):'',b=j&&L.length?`Selamat untuk ${kbaNama(L)}! Terima kasih untuk semua yang sudah ikut.`:'';
+  if($('anTitle').value===otoT)$('anTitle').value=t.slice(0,90);if($('anBody').value===otoB)$('anBody').value=b;otoT=t.slice(0,90);otoB=b;
+  $('kbM').innerHTML=L.map((n,i)=>`<button type="button" data-kx="${i}" aria-label="Hapus ${escapeHTML(n)}">🏆 ${escapeHTML(n)} ×</button>`).join('');$('kbM').querySelectorAll('[data-kx]').forEach(x=>x.onclick=()=>{L.splice(+x.dataset.kx,1);isi()});lihat()};
+ document.querySelectorAll('[data-kj]').forEach(b=>b.onclick=()=>{KBA.jenis=b.dataset.kj;const j=KBA.jenis==='juara';document.querySelectorAll('[data-kj]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('kbW').hidden=$('kbN').hidden=!j;if(!j)KBA.menang=[];
+  if(j&&!$('kbNote').value)$('kbNote').value='Selamat! Hadiahnya diurus lewat orang tuamu, jadi beri tahu mereka, ya.';setIc(j?'🏆':'📢');say('');isi()});
+ $('kbCari').oninput=async()=>{const id=++cari,q=$('kbCari').value.trim();if(q.length<2){$('kbH').innerHTML='';return}await new Promise(r=>setTimeout(r,250));if(id!==cari)return;const r=await rpc('skate_list_players',{p_q:q});if(id!==cari||!on())return;
+  const L=(r.list||[]).map(x=>cleanTxt(x.name,16)).filter(x=>x&&!KBA.menang.includes(x)).slice(0,6);$('kbH').innerHTML=L.length?L.map(x=>`<button type="button" data-kn="${escapeHTML(x)}">${escapeHTML(x)}</button>`).join(''):`<p class="apsN">${r.ok?'Tidak ada akun dengan nama itu.':'Daftar akun tidak terbaca. Periksa koneksi.'}</p>`;
+  $('kbH').querySelectorAll('[data-kn]').forEach(b=>b.onclick=()=>{if(KBA.menang.length>=5){say('Paling banyak 5 pemenang.');return}KBA.menang.push(b.dataset.kn);$('kbCari').value='';$('kbH').innerHTML='';say('');isi()})};
+ $('anIc').querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{setIc(b.dataset.ic);lihat()});['anTitle','anBody','kbNote'].forEach(i=>$(i).addEventListener('input',lihat));$('kbHP').onchange=()=>{if($('kbHP').checked&&!KBA.d){$('kbHP').checked=false;say('Notifikasi HP belum bisa dipakai. Servernya belum siap atau koneksinya terputus.')}lihat()};
+ const muat=async()=>{const r=await rpc('skate_admin_notif',{p_admin_name:acct.name,p_admin_token:acct.token});if(!on())return;KBA.d=r.ok?r:null;if(!r.ok)$('kbHP').checked=false;
+  $('kbR').innerHTML=r.ok?`<div class="apsSeg kbO"><span>Notifikasi otomatis saat ada rekor baru</span><button type="button" id="kbRec" aria-pressed="${!!r.record_on}">${r.record_on?'NYALA':'MATI'}</button></div>${(r.list||[]).length?`<b class="kbL">Terakhir dikirim ke HP</b>${r.list.map(x=>`<div class="kbT"><span><b>${escapeHTML(x.title)}</b><small>${new Date(x.at).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}, ${x.x?'sudah ditarik':x.sent+' akun'}</small></span>${x.x?'':`<button type="button" data-ku="${x.id}">TARIK</button>`}</div>`).join('')}`:''}`:`<p class="apsN">${r.err==='nosetup'?'Notifikasi HP belum dipasang di server.':'Notifikasi HP tidak terbaca. Periksa koneksi.'}</p>`;
+  if(r.ok){$('kbRec').onclick=async()=>{$('kbRec').disabled=true;await rpc('skate_admin_notif',{p_admin_name:acct.name,p_admin_token:acct.token,p_record:!r.record_on});muat()};
+   $('kbR').querySelectorAll('[data-ku]').forEach(b=>b.onclick=async()=>{if(!b.dataset.y){b.dataset.y=1;b.textContent='YAKIN?';return}b.disabled=true;const q=await rpc('skate_admin_announce_undo',{p_admin_name:acct.name,p_admin_token:acct.token,p_id:+b.dataset.ku});if(!on())return;say(q.ok?'Pengumuman ditarik. HP yang sudah menampilkannya tidak berubah.':kbaErr(q));nwsLoad(true);muat()})}
+  lihat()};
+ const kirim=async coba=>{if(sibuk)return;const t=$('anTitle').value.trim(),b=$('anBody').value.trim();if(KBA.jenis==='juara'&&!KBA.menang.length){say('Pilih dulu akun pemenangnya.');return}if(!t){say('Judul wajib diisi.');return}
+  if(!coba&&hp()&&!KBA.yakin){KBA.yakin=1;$('anSend').textContent=`YAKIN? TEKAN LAGI UNTUK MENGIRIM`;say('Periksa dulu tampilannya di atas. Notifikasi yang sudah muncul di HP tidak bisa ditarik.');return}
+  sibuk=true;$('anSend').disabled=$('kbCoba').disabled=true;say('Mengirim…');
+  const r=coba||hp()?await rpc('skate_admin_announce',{p_admin_name:acct.name,p_admin_token:acct.token,p_icon:ic,p_title:t,p_body:b,p_pinned:$('anPin').checked,p_winners:KBA.menang,p_note:KBA.menang.length?$('kbNote').value.trim():'',p_test:!!coba})
+   :await rpc('skate_news_post',{p_name:acct.name,p_token:acct.token,p_icon:ic,p_title:t,p_body:b,p_pinned:$('anPin').checked});
+  sibuk=false;if(!on())return;$('anSend').disabled=$('kbCoba').disabled=false;KBA.yakin=0;
+  if(!r||!r.ok){lihat();say(kbaErr(r,coba?'Sudah 10 kali coba dalam satu jam. Tunggu sebentar.':''));return}
+  if(coba){lihat();say('Terkirim ke akunmu saja. Tutup aplikasinya, lalu tunggu sekitar 15 menit'+(r.awake?'.':', mulai jam 07.00 WIB.'));return}
+  const m=r.sent!=null?`Terkirim ke ${r.sent} akun dan tampil di Pemberitahuan.`:'Sudah tampil di Pemberitahuan.';KBA.menang=[];$('anTitle').value=$('anBody').value=otoT=otoB='';$('anPin').checked=false;isi();say(m);nwsLoad(true);muat()};
+ bind('anBack',()=>adminChooser());bind('anList',async()=>{await nwsLoad(true);nwsOpen()});bind('anSend',()=>kirim(false));bind('kbCoba',()=>kirim(true));lihat();muat()}
+{const st=document.createElement('style');st.textContent=`#notificationModal .mini{color:#46525f!important}#notifClose{color:#17202b!important}.kbP{border-top:1px solid #e3e7ee;margin-top:6px;padding:10px 4px 2px;text-align:left;font-size:14px}.kbP label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.kbP span{flex:1}.kbP small{color:#5a6675;font-size:12.5px}
+.kbP input{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;margin:0;border-radius:99px;background:#a9b3c1;position:relative;cursor:pointer;transition:background .15s}.kbP input:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}.kbP input:checked{background:#1f8a4c}.kbP input:checked:after{transform:translateX(20px)}.kbP input:focus-visible{outline:3px solid #1b5cc4;outline-offset:2px}
+.kbA .apsSeg button{min-width:min-content;padding:4px 8px}#kbV{margin-bottom:14px}.kbA [hidden]{display:none!important}.kbA .kbL{display:block;margin:10px 0 4px;font-size:13px;font-weight:700;color:#cfe2ff}.kbA input:not([type=checkbox]),.kbA textarea{box-sizing:border-box;width:100%;min-height:46px;margin:0;padding:10px 12px;border:0;border-radius:12px;background:#fff;color:#17202b;font:600 15px/1.35 system-ui,sans-serif!important;resize:vertical}
+.kbI{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:10px 0 0}.kbI button{min-width:0;height:44px;padding:0;border-radius:11px;border:1.5px solid #ffffff3d;background:#ffffff14;font-size:19px}.kbI button[aria-pressed=true]{background:#ffd23f;border-color:#ffd23f}
+.kbS{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:700;cursor:pointer}.kbS input{flex:none;width:22px;height:22px;margin:0;accent-color:#ffd23f}
+#kbH,#kbM{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#kbH p{margin:0}#kbH button,#kbM button{min-height:44px;padding:0 13px;border-radius:11px;border:1.5px solid #ffffff55;background:#ffffff1c;font-weight:700;font-size:14px}#kbM button{background:#ffd23f;border-color:#ffd23f;color:#17202b}
+.kbK{display:block;margin:7px 0 3px;font-size:12.5px;color:#cfe2ff}.kbHp{display:flex;gap:10px;background:#f1f3f8;color:#17202b;border-radius:18px;padding:11px 13px}.kbHp i{flex:none;width:26px;height:26px;border-radius:50%;background:#1b5cc4;color:#fff;display:grid;place-items:center;font:700 10px system-ui}.kbHp div{min-width:0;overflow-wrap:anywhere}.kbHp b{display:block;font:700 14.5px/1.3 system-ui}.kbHp span{font:400 14px/1.35 system-ui}
+.kbO{align-items:center;margin-top:12px}.kbO span{flex:1;font-size:14px;font-weight:700}.kbO button{flex:none!important;min-width:76px}.kbT{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #ffffff24}.kbT span{flex:1;min-width:0}.kbT b{display:block;overflow-wrap:anywhere;font-size:14px}.kbT small{font-size:12.5px;color:#cfe2ff}.kbT button{flex:none;min-height:44px;padding:0 13px;border-radius:11px;border:1px solid #ffffff55;background:#ffffff1c;font-weight:700;font-size:13px}`;document.head.appendChild(st)}
 
 /* ===== MASUK OTOMATIS dengan akun terakhir + NOTIFIKASI ANDROID (aplikasi APK) ===== */
 const DAPP=(()=>{try{return window.DivaApp&&typeof window.DivaApp.notify==='function'?window.DivaApp:null}catch(e){return null}})();
@@ -9244,7 +9303,7 @@ const DAPP=(()=>{try{return window.DivaApp&&typeof window.DivaApp.notify==='func
 {const _if=inviteFriend;inviteFriend=async function(name){const before=online&&olCode?olCode:'';await _if(name);try{const code=online&&olCode?olCode:before;if(acct&&code)rpc('skate_dm_send',{p_name:acct.name,p_token:acct.token,p_target:name,p_body:'🎮 Ayo main Diva Skate bareng! Masuk ke room kode '+code+' di MAIN ONLINE.'})}catch(e){}}}
 /* notifikasi Android ditap -> buka chat / daftar notifikasi */
 window.__divaOpenNotif=async function(kind,sender){for(let i=0;i<30&&!acct;i++)await new Promise(r=>setTimeout(r,250));if(!acct)return;
- try{if(kind==='report'){laporanScreen();return}if(kind==='message'&&sender){openDirectChat(sender);return}if(kind==='invite'){showNotifications();return}if(sender){profileBackTarget=()=>menu();viewPlayerProfile(sender);return}showNotifications()}catch(e){}};
+ try{if(kind==='report'){laporanScreen();return}if(kind==='record'||kind==='announce'){await refreshNotifications();await kabBuka(kind);return}if(kind==='message'&&sender){openDirectChat(sender);return}if(kind==='invite'){showNotifications();return}if(sender){profileBackTarget=()=>menu();viewPlayerProfile(sender);return}showNotifications()}catch(e){}};
 
 /* ===== WAKTU TERBAIK: tab 200 M / 500 M / 1000 M (semua main sendiri tanpa lawan) ===== */
 raceSpecs.tt500={label:'500 M SOLO',count:1,meters:500,laps:3,elim:false,individual:true,runup:false};
