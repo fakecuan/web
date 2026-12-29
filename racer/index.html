@@ -5627,12 +5627,12 @@ const apsDays=(from,step,n)=>Array.from({length:n},(_,i)=>{const a=apsDay(from+i
 async function adminStatsScreen(){
  if(!isAdminAcct()){menu();return}
  state='adminstats';APS.more=30;APS.open='';
- olDialog(`<h1>📊 STATISTIK PEMAIN</h1><div class="aps"><div class="apsTop"><span id="apsAt" role="status"></span><button type="button" id="apsRe">🔄 MUAT ULANG</button></div><div class="apsSeg" role="group" aria-label="Isi laporan"><button type="button" data-tab="p">PEMAIN</button><button type="button" data-tab="r">RIWAYAT LOGIN</button></div><div id="apsBody"></div></div><button class="secondary" id="stBack">⬅ KEMBALI</button>`,true);
+ olDialog(`<h1>📊 STATISTIK PEMAIN</h1><div class="aps"><div class="apsTop"><span id="apsAt" role="status"></span><button type="button" id="apsRe">🔄 MUAT ULANG</button></div><div class="apsSeg" role="group" aria-label="Isi laporan"><button type="button" data-tab="p">PEMAIN</button><button type="button" data-tab="r">RIWAYAT LOGIN</button><button type="button" data-tab="u">UNDANGAN</button></div><div id="apsBody"></div></div><button class="secondary" id="stBack">⬅ KEMBALI</button>`,true);
  bind('stBack',()=>{APS.id++;APS.d=null;adminChooser()});bind('apsRe',()=>apsLoad());
  $('dialog').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{APS.tab=b.dataset.tab;apsTab()});
  APS.d=null;apsTab()}
 function apsTab(){$('dialog').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===APS.tab));if(APS.tab==='p'&&APS.d){APS.id++;apsPlayers()}else apsLoad()}
-function apsLoad(){return APS.tab==='p'?apsLoadPlayers():apsLogins()}
+function apsLoad(){return APS.tab==='p'?apsLoadPlayers():APS.tab==='u'?undAdmin():apsLogins()}
 async function apsLoadPlayers(){const id=++APS.id;$('apsAt').textContent='Memuat data...';if(!APS.d)$('apsBody').innerHTML=apsMsg('Memuat data pemain...');
  const r=await rpc('skate_admin_report',apsAuth());if(!apsHere(id))return;
  if(!r.ok){$('apsAt').textContent='';APS.d=null;$('apsBody').innerHTML=apsMsg(apsErr(r.err),r.err!=='nosetup');bind('apsAgain',()=>apsLoad());return}
@@ -5769,7 +5769,7 @@ function authScreen(mode,msg){
  olDialog(`<h1>🌐 Multiplayer Online</h1><p>${reg?'Buat akun baru. Nama akun harus unik.':'Pilih nama dari daftar pemain atau ketik namamu, lalu isi password.'}</p><div class="tabs"><button class="tab ${reg?'':'sel'}" id="tLogin">MASUK</button><button class="tab ${reg?'sel':''}" id="tReg">DAFTAR</button></div>
 <div class="sub">NAMA AKUN</div><input id="aName" class="playerNameInput" maxlength="16" autocomplete="username" placeholder="Nama akun" value="${s0&&!reg?escapeHTML(s0.name):''}">
 <div class="sub">PASSWORD</div><input id="aPass" type="password" class="playerNameInput" maxlength="30" autocomplete="${reg?'new-password':'current-password'}" placeholder="Password">
-${reg?`<div class="sub">ULANGI PASSWORD</div><input id="aPass2" type="password" class="playerNameInput" maxlength="30" autocomplete="new-password" placeholder="Ulangi password">`:''}
+${reg?`<div class="sub">ULANGI PASSWORD</div><input id="aPass2" type="password" class="playerNameInput" maxlength="30" autocomplete="new-password" placeholder="Ulangi password">${undKolom()}`:''}
 <div id="aMsg">${msg?`<div class="err">⚠ ${escapeHTML(msg)}</div>`:''}</div>
 <button class="primary" id="aGo" style="margin-top:10px">${reg?'DAFTAR & MASUK':'MASUK'}</button>
 ${reg?'':`<div class="sub">PEMAIN TERDAFTAR</div><input id="aSearch" class="playerNameInput" maxlength="16" autocomplete="off" placeholder="Cari nama pemain..."><div id="aList" style="margin-top:7px"><div class="mini">Memuat daftar...</div></div>`}
@@ -5782,9 +5782,10 @@ ${reg?'':`<div class="sub">PEMAIN TERDAFTAR</div><input id="aSearch" class="play
   if(pw.length<4){say('Password minimal 4 karakter.');return}
   if(reg&&pw!==$('aPass2').value){say('Ulangi password tidak sama.');return}
   busy=true;$('aGo').textContent='Memproses...';say('');
+  if(reg&&!await undCek(say)){busy=false;if($('aGo'))$('aGo').textContent='DAFTAR & MASUK';return}
   const r=await rpc(reg?'skate_register':'skate_login',{p_name:name,p_hash:passHash(name,pw)});
   busy=false;if(state!=='auth')return;
-  if(r.ok){setAcct(r,r.token);menu();return}
+  if(r.ok){setAcct(r,r.token);if(reg)undCatat();menu();return}
   $('aGo').textContent=reg?'DAFTAR & MASUK':'MASUK';say(errText(r,name))};
  bind('aGo',go);
  ['aName','aPass','aPass2'].forEach(id=>{const e=$(id);if(e)e.addEventListener('keydown',ev=>{if(ev.key==='Enter')go()})});
@@ -9072,9 +9073,10 @@ function pollGamepad(){
   }catch(e){}
 }
 
-const GAME_VER='2.26';
+const GAME_VER='2.27';
 /* catatan versi / mode baru (terbaru di atas) */
 const NEWS_BUILTIN=[
+ {d:'2026-12-29',i:'🎟️',t:'v2.27: Kode Undangan',b:'Sekarang kamu punya kode undangan sendiri di tombol BAGIKAN. Teman yang membuat akun lewat link atau kodemu akan terhitung, dan jumlahnya bisa kamu lihat di sana. Kebijakan privasi ikut diperbarui: Diva Skate mencatat siapa yang mengajak dan berapa lomba yang diselesaikan akun baru itu, paling lama 6 bulan.'},
  {d:'2026-12-29',i:'📣',t:'v2.26: Bagikan Diva Skate ke Teman',b:'Mau main bareng teman? Tekan BAGIKAN di menu utama, lalu pilih WhatsApp atau aplikasi lain. Pesannya sudah berisi link Diva Skate, jadi temanmu tinggal menekannya.'},
  {d:'2026-12-29',i:'🛡️',t:'v2.25: Blokir dan Lapor Pemain',b:'Ada pemain yang berkata kasar atau membuatmu tidak nyaman? Sekarang kamu bisa memblokir dan melaporkannya dari chat, profil, testimoni, dan lapangan online. Dia tidak diberi tahu. Daftar blokirmu ada di profil. Sebelum mengirim pesan pertama, kamu akan diminta menyetujui aturan main bareng. Gambar di chat dimatikan, dan HAPUS SEMUA PESAN sekarang hanya menghapus di akunmu sendiri. Kebijakan privasi ikut diperbarui. Diva Skate sekarang mencatat kapan kamu masuk, berapa lama game terbuka, dan berapa lama kamu balapan. Catatan tiap login dihapus setelah 30 hari dan hanya dilihat pengelola Diva Skate.'},
  {d:'2026-12-28',i:'⚡',t:'v2.24: Sprint Penuh di Dobbin Sprint',b:'Dobbin Sprint 200 M sekarang selalu mulai dengan Sprint penuh. Sebelumnya, sisa Sprint dari lomba yang baru selesai terbawa ke ancang-ancang, jadi waktumu bisa lebih lambat. Lomba lain dan daftar rekor tidak berubah.',act:'best'},
@@ -9404,7 +9406,7 @@ ${old?`<p class="mini">Masukkan nama akun dan password lamamu sekali saja. Setel
 <div class="sub">NAMA AKUN</div><input id="gName" class="playerNameInput" maxlength="16" autocomplete="username" placeholder="Nama akun lama">
 <div class="sub">PASSWORD</div><input id="gPass" type="password" class="playerNameInput" maxlength="30" autocomplete="current-password" placeholder="Password lama">`
 :`<p class="mini">Pilih nama pemain. Nama harus unik dan tidak bisa diubah.</p>
-<div class="sub">NAMA AKUN</div><input id="gName" class="playerNameInput" maxlength="16" autocomplete="off" placeholder="Nama pemain">`}
+<div class="sub">NAMA AKUN</div><input id="gName" class="playerNameInput" maxlength="16" autocomplete="off" placeholder="Nama pemain">${undKolom()}`}
 <div id="aMsg">${msg?`<div class="err">⚠ ${escapeHTML(msg)}</div>`:''}</div>
 <button class="primary" id="gGo" style="margin-top:10px">${old?'🔗 HUBUNGKAN & MASUK':'BUAT AKUN & MASUK'}</button>
 <button class="secondary" id="gBack">⬅ KEMBALI</button>`,true);
@@ -9415,9 +9417,9 @@ ${old?`<p class="mini">Masukkan nama akun dan password lamamu sekali saja. Setel
   let r;busy=true;$('gGo').textContent='Memproses...';say('');
   if(old){const pw=$('gPass').value;if(!pw){busy=false;$('gGo').textContent='🔗 HUBUNGKAN & MASUK';say('Isi password lama.');return}
    r=await gCall('link_pw',{id_token:tok,name,hash:passHash(name,pw)})}
-  else r=await gCall('register',{id_token:tok,name});
+  else{if(!await undCek(say)){busy=false;if($('gGo'))$('gGo').textContent='BUAT AKUN & MASUK';return}r=await gCall('register',{id_token:tok,name})}
   busy=false;if(state!=='auth')return;
-  if(r.ok){setAcct(r,r.token);menu();return}
+  if(r.ok){setAcct(r,r.token);if(!old)undCatat();menu();return}
   $('gGo').textContent=old?'🔗 HUBUNGKAN & MASUK':'BUAT AKUN & MASUK';
   if(r.err==='gtoken'){authScreen('login','Waktu login Google habis. Tekan tombol Google lagi.');return}
   say(gErr(r))};
@@ -9952,15 +9954,18 @@ function shrTeks(atas){const en=homeEn(),L=[en?'Come race inline skates with me 
  if(atas)L.push(en?'Tap the link above to play right in your browser (HTML).':'Tekan link di atas untuk main langsung di browser (HTML).');
  else L.push(en?'Play right in your browser (HTML):':'Main langsung di browser (HTML):',shrLink());
  if(!shrPlay())L.push('',en?'Download the Android app (APK):':'Download aplikasi Android (APK):',SHR_APK);
+ if(shrKode)L.push('',(en?'My invite code: ':'Kode undanganku: ')+shrKode+(en?' (enter it when you sign up)':' (isi saat daftar akun)'));
  return L.join('\n')}
-async function bagikanGame(){const text=shrTeks();
+async function bagikanGame(){if(acct){bagikanSheet();undMuat().then(ok=>{if($('shText')&&ok)bagikanSheet()});return}const text=shrTeks();
  try{if(window.DivaApp&&typeof window.DivaApp.bagikan==='function'){window.DivaApp.bagikan(text);return}}catch(e){}/* aplikasi yang sudah mendukung: menu bagikan HP */
  if(!shrApp()&&typeof navigator.share==='function'){
   try{await navigator.share({title:'Diva Skate',text});return}
   catch(e){if(e&&(e.name==='AbortError'||e.name==='InvalidStateError'))return}}/* batal atau menunya masih terbuka: diam saja */
  bagikanSheet()}
+/* menu bagikan HP: di browser navigator.share, di aplikasi hanya kalau aplikasinya sudah mendukung */
+const shrHP=()=>window.DivaApp?typeof window.DivaApp.bagikan==='function':!shrApp()&&typeof navigator.share==='function';
 function bagikanSheet(){const en=homeEn(),q=encodeURIComponent,t=shrTeks(),I=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
- const w=blkSheet(`<h2>${en?'SHARE THE GAME':'BAGIKAN GAME'}</h2><div class="shG">
+ const w=blkSheet(`<h2>${en?'SHARE THE GAME':'BAGIKAN GAME'}</h2>${undBaris()}<div class="shG">${acct&&shrHP()?`<button type="button" class="shB nt" id="shNat">${hIc('share')}${en?'CHOOSE AN APP':'PILIH APLIKASI'}</button>`:''}
 <a class="shB wa" href="https://wa.me/?text=${q(t)}" target="_blank" rel="noopener">${I('<path d="M4 20l1.300-4A8 8 0 1 1 8.200 19z"/>')}WhatsApp</a>
 <a class="shB tg" href="https://t.me/share/url?url=${q(shrLink())}&text=${q(shrTeks(true))}" target="_blank" rel="noopener">${I('<path d="M21 4 3 11l6 2.500L11.500 20 21 4zM9 13.500 21 4"/>')}Telegram</a>
 <a class="shB ln" href="https://line.me/R/share?text=${q(t)}" target="_blank" rel="noopener">${I('<path d="M12 4c5 0 9 3 9 7s-4.500 7-9 9v-2.500C7 17.500 3 15 3 11s4-7 9-7z"/>')}LINE</a>
@@ -9969,8 +9974,9 @@ function bagikanSheet(){const en=homeEn(),q=encodeURIComponent,t=shrTeks(),I=d=>
 <textarea id="shText" readonly rows="4" aria-label="${en?'Message text':'Teks ajakan'}"></textarea><button type="button" class="secondary" data-lpx>${en?'CLOSE':'TUTUP'}</button>`);
  w.querySelector('.lpBox').setAttribute('data-noi18n','');w.setAttribute('aria-label',en?'Share the game':'Bagikan game');
  const T=w.querySelector('#shText'),info=w.querySelector('#shInfo');T.value=t;T.style.height=T.scrollHeight+4+'px';
- w.querySelectorAll('a.shB').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>w.remove(),400)));
- w.querySelector('#shCopy').onclick=async()=>{let ok=false;
+ w.querySelectorAll('a.shB').forEach(a=>a.addEventListener('click',()=>{undTekan();setTimeout(()=>w.remove(),400)}));
+ if($('shNat'))$('shNat').onclick=async()=>{undTekan();try{if(window.DivaApp)window.DivaApp.bagikan(t);else await navigator.share({title:'Diva Skate',text:t});w.remove()}catch(e){if(!(e&&(e.name==='AbortError'||e.name==='InvalidStateError'))){$('shNat').remove();info.textContent=en?'Pick an app here, or copy the text.':'Pilih aplikasi di sini, atau salin teksnya.'}}};
+ w.querySelector('#shCopy').onclick=async()=>{undTekan();let ok=false;
   try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{T.focus();T.select();T.setSelectionRange(0,t.length);ok=document.execCommand('copy')}catch(x){}}
   if(ok){info.textContent=en?'✓ Copied. Now paste it in your chat.':'✓ Tersalin. Sekarang tempel di chat.';w.querySelector('#shCopy span').textContent=en?'✓ COPIED':'✓ TERSALIN'}
   else{info.textContent=en?"Couldn't copy by itself. Press and hold the text below, then choose Copy.":'Tidak bisa menyalin sendiri. Tekan lama teks di bawah ini, lalu pilih Salin.';T.focus();T.select()}}}
@@ -9982,6 +9988,68 @@ function bagikanSheet(){const en=homeEn(),q=encodeURIComponent,t=shrTeks(),I=d=>
 .shB.wa{background:#0b7a43}.shB.tg{background:#1673ad}.shB.ln{background:#047a2f}.shB.cp{background:#b34700}
 #shText{width:100%;box-sizing:border-box;resize:none;border:1px solid #78c3ff88;border-radius:10px;padding:9px;background:#06183f;color:#dcecff;font:12.5px/1.4 system-ui,sans-serif;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 @media(max-height:480px){#laporModal:has(.shG) .lpBox{width:min(600px,100%);padding:11px 14px;gap:7px}.shG{grid-template-columns:repeat(4,1fr)}.shB{min-height:42px;font-size:12px;gap:5px;padding:6px 4px}.shB svg{width:17px;height:17px}#shText{font-size:11.5px;line-height:1.3}}`;document.head.appendChild(st)}
+
+/* ===== UNDANGAN: kode milik pemain di link bagikan, kode pengajak saat daftar akun, hitungan di ADMIN =====
+   Yang memutuskan sah atau tidak hanya server (supabase-undangan.sql). Tanpa akun tidak ada yang dicatat. */
+const UND={k:'',n:0,v:0,d:0,r:0,stop:'',st:''},undKey=()=>'diva_kode_'+(acct?acct.name.toLowerCase():''),undAuth=()=>({p_name:acct.name,p_token:acct.token}),undNorm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+/* datang lewat link ajakan: simpan kodenya di HP ini paling lama 30 hari, lalu bersihkan alamatnya */
+{try{const u=new URL(location.href),k=undNorm(u.searchParams.get('u'));if(u.searchParams.has('u')){if(/^[A-Z0-9]{6}$/.test(k))lsSet('diva_undang',JSON.stringify({k,t:Date.now()}));u.searchParams.delete('u');history.replaceState(history.state,'',u.pathname+u.search+u.hash)}}catch(e){}}
+function undLink(){try{const x=JSON.parse(lsGet('diva_undang')||'null');return x&&Date.now()-x.t<2592e6?undNorm(x.k):''}catch(e){return''}}
+/* --- daftar akun --- */
+function undKolom(){const en=homeEn();return `<div class="sub" data-noi18n>${en?'INVITE CODE (OPTIONAL)':'KODE UNDANGAN (BOLEH KOSONG)'}</div><input id="aKode" class="playerNameInput" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${en?'Code from a friend':'Kode dari teman'}" value="${undLink()}">`}
+async function undCek(say){const e=$('aKode'),k=undNorm(e&&e.value);if(!k||k===undLink())return true;
+ const r=await rpc('skate_invite_check',{p_code:k});if(r.ok&&!r.known){say(homeEn()?"That invite code isn't known. Check it, or leave it empty.":'Kode undangan tidak dikenal. Periksa lagi, atau kosongkan.');return false}return true}
+function undCatat(){const e=$('aKode'),k=undNorm(e&&e.value);if(k&&acct)lsSet('diva_undang_kirim',JSON.stringify({a:acct.name.toLowerCase(),k,via:k===undLink()?'link':'kode',t:Date.now()}));undKirim()}
+async function undKirim(){let x;try{x=JSON.parse(lsGet('diva_undang_kirim')||'null')}catch(e){}if(!x||!acct||x.a!==acct.name.toLowerCase())return;
+ if(Date.now()-x.t>864e5){lsDel('diva_undang_kirim');return}
+ const r=await rpc('skate_invite_use',{...undAuth(),p_code:x.k,p_via:x.via});
+ if(r.ok||['code','self','old','already'].includes(r.err)){lsDel('diva_undang_kirim');lsDel('diva_undang')}
+ if(r.ok)menuToast(homeEn()?'Invite code saved.':'Kode undangan tercatat.')}
+{const _s=setAcct;setAcct=function(r,t){_s(r,t);UND.k=lsGet(undKey())||'';UND.n=UND.v=0;UND.stop='';shrKode=UND.k;setTimeout(undKirim,1500)};const _l=logout;logout=function(){shrKode=UND.k='';return _l()}}
+/* --- lomba selesai: server hanya menyimpannya untuk akun yang datang dari ajakan --- */
+async function undLomba(){if(!acct||UND.stop===acct.name)return;const n=acct.name,r=await rpc('skate_invite_race',undAuth());if(r.ok&&r.more===false||r.err==='nosetup')UND.stop=n}
+setInterval(()=>{if(state!==UND.st){if(state==='done'&&['race','soloWait'].includes(UND.st))undLomba();UND.st=state}},300);
+/* --- isi lembar bagikan untuk pemain yang masuk akun --- */
+function undBaris(){const en=homeEn();if(!acct)return `<p class="lpS">${en?'Log in first, so friends who join through you can be counted.':'Masuk akun dulu, supaya teman yang bergabung lewat ajakanmu bisa dihitung.'}</p>`;
+ const c=!UND.n?(en?'No friends have joined yet.':'Belum ada teman yang bergabung.'):en?`${UND.n} joined${UND.d||UND.r?`, ${UND.v} already active`:''}.`:`${UND.n} teman bergabung${UND.d||UND.r?`, ${UND.v} sudah aktif main`:''}.`;
+ return `<div class="shK"><span>${en?'Your invite code':'Kode undanganmu'}<b>${UND.k||'...'}</b></span><small>${UND.k?c:en?'Getting your code ready...':'Menyiapkan kodemu...'}</small></div>`}
+async function undMuat(){if(!acct)return;const r=await rpc('skate_invite_mine',undAuth());if(!acct||!r.ok)return false;Object.assign(UND,{k:undNorm(r.code),n:+r.n||0,v:+r.v||0,d:+r.d||0,r:+r.r||0});shrKode=UND.k;lsSet(undKey(),UND.k);return true}
+const undTekan=()=>{if(acct)rpc('skate_invite_press',undAuth()).catch(()=>{})};
+{const st=document.createElement('style');st.textContent=`.shK{background:#ffffff18;border-radius:12px;padding:8px 12px}.shK span{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}.shK b{font-size:21px;letter-spacing:2px;color:#ffd23f}.shK small{display:block;font-size:12.5px;color:#dcecff}.shB.nt{grid-column:1/-1;background:linear-gradient(180deg,#ffd75a,#ff9d1c);color:#3a1c00}@media(max-height:480px){.shK{display:flex;align-items:center;gap:14px;padding:4px 12px}.shK span{flex:none}.shK b{font-size:17px}}`;document.head.appendChild(st)}
+
+/* ---------- ADMIN: tab UNDANGAN di STATISTIK PEMAIN ---------- */
+const UA={from:'',to:'',sort:'v',open:'',more:30,d:null,list:null};
+const UA_SORT={v:['Paling banyak sah',(a,b)=>b.v-a.v||b.a-a.a],a:['Paling banyak akun baru',(a,b)=>b.a-a.a||b.v-a.v],p:['Paling sering membagikan',(a,b)=>b.p-a.p],t:['Ajakan terbaru',(a,b)=>b.t-a.t],w:['Paling banyak tanda',(a,b)=>b.w-a.w||b.a-a.a]};
+const UA_TANDA={rapat:'Dibuat kurang dari 10 menit dari akun ajakan yang lain',dekat:'Dibuat tidak lama setelah pengajaknya keluar dari game, mungkin di HP yang sama',diam:'Belum pernah main',mirip:'Namanya mirip akun ajakan yang lain'};
+const uaIso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+{const st=document.createElement('style');st.textContent=`.uaT{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px}.uaT label{min-width:0;font-size:13px;color:#cfe2ff}.uaT input{display:block;box-sizing:border-box;width:100%;min-width:0;height:46px;margin-top:3px;border-radius:12px;border:1.5px solid #ffffff55;background:#fff;color:#17202b;padding:0 7px!important;font:600 14px system-ui,sans-serif!important;color-scheme:light}
+.uaI{padding:9px 0;border-top:1px solid #ffffff24;font-size:14px}.uaI:first-child{border-top:0}.uaI .h{display:flex;gap:8px;align-items:center}.uaI .h b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px}.uaP{flex:none;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:#ffffff2b}.uaP.ok{background:#1f8a4c}.uaP.no{background:#a3262e}
+.aps .uaI p{margin:3px 0!important;font-size:13px;line-height:1.35;color:#cfe2ff}.aps .uaI p.w{color:#ffd98a}.aps .uaI p.g{color:#a9f0c4}.uaI button{min-height:42px;margin-top:5px;padding:0 14px;border-radius:11px;border:1px solid #ffffff55;background:#ffffff1c;font-weight:700;font-size:13px}.uaI.x .h b{text-decoration:line-through;opacity:.75}`;document.head.appendChild(st)}
+const uaArg=()=>{const a=UA.from?new Date(UA.from+'T00:00:00'):null,b=UA.to?new Date(UA.to+'T00:00:00'):null;if(b)b.setDate(b.getDate()+1);return{p_from:a&&!isNaN(a)?a.toISOString():null,p_to:b&&!isNaN(b)?b.toISOString():null}};
+const uaSyarat=D=>!D.d&&!D.r?'Sah = akun sudah dibuat.':`Sah = sudah ${[D.r?'menyelesaikan '+D.r+' lomba':'',D.d>1?'main di '+D.d+' hari berbeda':D.d&&!D.r?'main 1 hari':''].filter(Boolean).join(' dan ')}.`;
+async function undAdmin(keep){const id=++APS.id;if(!UA.from&&!UA.to){const s=(lsGet('diva_ua_tgl')||'').split('|');UA.from=s[0]||uaIso(apsDay(-29));UA.to=s[1]||uaIso(apsDay(0))}
+ $('apsAt').textContent='Memuat data...';if(!keep){UA.d=null;UA.list=null;UA.open='';$('apsBody').innerHTML=apsMsg('Memuat undangan...')}
+ const r=await rpc('skate_admin_invites',{...apsAuth(),...uaArg()});if(!apsHere(id)||APS.tab!=='u')return;
+ if(!r.ok){$('apsAt').textContent='';$('apsBody').innerHTML=apsMsg(r.err==='nosetup'?'Penghitung undangan belum dipasang di server.':apsErr(r.err),r.err!=='nosetup');bind('apsAgain',()=>apsLoad());return}
+ UA.d={d:+r.d||0,r:+r.r||0,keep:+r.keep||0,rows:(r.rows||[]).map(x=>({n:cleanTxt(x.n,16),p:+x.p||0,a:+x.a||0,v:+x.v||0,x:+x.x||0,w:+x.w||0,t:Date.parse(x.t||x.pl)||0}))};
+ $('apsAt').textContent='Data server '+apsWkt(r.now);uaGambar()}
+function uaGambar(){const D=UA.d,S=k=>apsNum(D.rows.reduce((s,x)=>s+x[k],0));
+ $('apsBody').innerHTML=`<div class="uaT"><label>Dari tanggal<input type="date" id="uaA" value="${UA.from}" max="${UA.to}"></label><label>Sampai tanggal<input type="date" id="uaB" value="${UA.to}" min="${UA.from}"></label></div>
+ <div class="apsK"><div><b>${S('v')}</b>undangan sah</div><div><b>${S('a')}</b>akun baru dari ajakan</div><div><b>${apsNum(D.rows.filter(x=>x.p).length)}</b>pemain membagikan</div><div><b>${S('p')}</b>kali tombol ditekan</div></div>
+ <p class="apsN">${uaSyarat(D)} Tanggal dihitung dari hari akunnya dibuat.${D.keep?` Catatan dihapus setelah ${D.keep} hari.`:''}</p>
+ <div class="apsF"><select id="uaS" aria-label="Urutkan">${Object.entries(UA_SORT).map(([k,v])=>`<option value="${k}"${k===UA.sort?' selected':''}>${v[0]}</option>`).join('')}</select></div><div id="uaL"></div>`;
+ const tgl=()=>{UA.from=$('uaA').value;UA.to=$('uaB').value;if(UA.from&&UA.to&&UA.from>UA.to)UA.to=UA.from;lsSet('diva_ua_tgl',UA.from+'|'+UA.to);undAdmin()};$('uaA').onchange=tgl;$('uaB').onchange=tgl;
+ $('uaS').onchange=()=>{UA.sort=$('uaS').value;UA.more=30;uaDaftar()};uaDaftar()}
+function uaDaftar(){const el=$('uaL'),D=UA.d;if(!el||!D)return;const L=D.rows.slice().sort((a,b)=>UA_SORT[UA.sort][1](a,b)||b.t-a.t||a.n.localeCompare(b.n));
+ if(!L.length){el.innerHTML=apsMsg('Belum ada yang membagikan pada tanggal ini.');return}
+ el.innerHTML='<p class="apsN">Ketuk nama untuk melihat akun yang diajaknya.</p>'+L.slice(0,UA.more).map(x=>{const o=UA.open===x.n;return `<button type="button" class="apsR" data-i="${escapeHTML(x.n)}" aria-expanded="${o}"><span class="a"><span data-noi18n>${escapeHTML(x.n)}</span><span>${UA.sort==='p'?apsNum(x.p)+' kali':UA.sort==='a'?apsNum(x.a)+' akun':apsNum(x.v)+' sah'}</span></span><span class="c">${apsNum(x.a)} akun baru, ${apsNum(x.v)} sah • membagikan ${apsNum(x.p)} kali${x.x?` • ${apsNum(x.x)} dibatalkan`:''}${x.w?` • <b style="color:#ffd98a">⚠ ${apsNum(x.w)} perlu dicek</b>`:''}</span></button>${o?'<div class="apsD" id="uaD"></div>':''}`}).join('')+(L.length>UA.more?`<button type="button" class="apsMore" id="uaMore">TAMPILKAN ${apsNum(Math.min(30,L.length-UA.more))} LAGI</button>`:'');
+ el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const n=b.dataset.i;UA.open=UA.open===n?'':n;UA.list=null;uaDaftar();const f=[...el.querySelectorAll('[data-i]')].find(z=>z.dataset.i===n);if(f)f.focus({preventScroll:true})});
+ bind('uaMore',()=>{UA.more+=30;uaDaftar()});if($('uaD'))uaRinci()}
+async function uaRinci(){const box=$('uaD'),n=UA.open,id=APS.id;if(!box)return;if(!UA.list){box.textContent='Memuat akun...';const r=await rpc('skate_admin_invited',{...apsAuth(),p_inviter:n,...uaArg()});if(!apsHere(id)||UA.open!==n||!box.isConnected)return;if(!r.ok){box.textContent=apsErr(r.err);return}UA.list=r.list||[]}
+ const D=UA.d;box.innerHTML=UA.list.length?UA.list.map((x,i)=>{const w=(x.w||[]).filter(k=>UA_TANDA[k]);return `<div class="uaI${x.x?' x':''}"><div class="h"><b data-noi18n>${escapeHTML(cleanTxt(x.n,16))}</b><span class="uaP ${x.x?'no':x.v?'ok':''}">${x.x?'DIBATALKAN':x.v?'SAH':'BELUM SAH'}</span></div>
+ <p>Bergabung ${apsWkt(x.t)}, ${x.via==='link'?'lewat link':'dengan mengisi kode'}</p><p>${apsNum(x.races)}${+x.races>=20?'+':''} lomba selesai di ${apsNum(x.days)} hari, total main ${apsDur(+x.ps)}</p>${x.g?'<p class="g">✓ Terhubung ke akun Google</p>':''}${w.map(k=>`<p class="w">⚠ ${UA_TANDA[k]}</p>`).join('')}<button type="button" data-b="${i}">${x.x?'KEMBALIKAN':'BATALKAN'}</button></div>`}).join('')+'<p class="apsN" style="margin:8px 0 0">Tanda ⚠ hanya petunjuk, bisa juga kakak adik yang main bareng. Membatalkan tidak menghapus akunnya.</p>':'Belum ada akun baru dari ajakannya pada tanggal ini.';
+ box.querySelectorAll('[data-b]').forEach(b=>b.onclick=async()=>{const x=UA.list[+b.dataset.b];b.disabled=true;b.textContent='MENYIMPAN...';const r=await rpc('skate_admin_invite_cancel',{...apsAuth(),p_invitee:x.n,p_cancel:!x.x});if(!apsHere(id))return;
+  if(!r.ok){b.disabled=false;b.textContent='GAGAL, COBA LAGI';return}UA.list=null;undAdmin(true)})}
 
 /* ---------- sambungan ke loop gambar & navigasi ---------- */
 {const _d=drawGL;drawGL=function(){
