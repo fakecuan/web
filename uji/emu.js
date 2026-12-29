@@ -27,7 +27,7 @@ const INSTALL=/^(Update|Install)$/i,ASK=/(Do you want to (update|install)|Update
 const st=()=>top(`(function(){var v=document.getElementById('gameVer'),a=document.getElementById('app');return v&&a?(v.style.display==='block'?'UTAMA':'LAIN')+'|'+a.className:'x'})()`);
 const klik=id=>top(`(function(){var b=document.getElementById('${id}');if(!b)return 0;b.click();return 1})()`);
 const siap=()=>until(async()=>{const s=await st();return /UTAMA/.test(s||'')?s:null},120000,1500);
-const mulai=async()=>{front();await attach();const s=await siap();await sl(4000);return s};
+const mulai=async()=>{for(let i=0;i<5;i++){front();await sl(3500);dump();if(/divaskate/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')))break;console.log('##INFO aplikasi belum di depan, dibuka lagi')}await attach();const s=await siap();await sl(4000);return s};
 const LS=()=>top(`JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))`);
 const buka=async()=>{await top(`(()=>{const a=document.createElement('a');a.id='ujiA';a.href='http://127.0.0.1:8765/rel/DivaSkate.apk';a.target='_blank';a.rel='noopener';a.textContent='TAUTAN UJI';a.style.cssText='position:fixed;left:20px;top:45%;z-index:99999;background:#fff;color:#000;font-size:30px;padding:20px';document.body.append(a);return 1})()`);await sl(800);const r=await tap(/TAUTAN UJI/);await sl(500);return r};
 const KEJADIAN=()=>adb('logcat','-d','-b','events,system,crash').split('\n').filter(x=>/divaskate|nexuslauncher|am_anr|am_crash|am_kill|am_low/i.test(x)).slice(-90).map(x=>'##KEJ '+x.slice(0,260)).join('\n');
